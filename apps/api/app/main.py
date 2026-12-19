@@ -10,8 +10,22 @@ from psycopg import Error as PgError
 from .config import get_settings
 from .db import close_pool, open_pool
 from .errors import database_error_handler
-from .routers import (audit, budgets, controlling, dashboard, diary, documents, finance, invitations, me, organizations,
-                      projects, public, stock, workforce)
+from .routers import (
+    audit,
+    budgets,
+    controlling,
+    dashboard,
+    diary,
+    documents,
+    finance,
+    invitations,
+    me,
+    organizations,
+    projects,
+    public,
+    stock,
+    workforce,
+)
 
 
 @asynccontextmanager
