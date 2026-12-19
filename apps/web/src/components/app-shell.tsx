@@ -1,0 +1,69 @@
+import Link from "next/link";
+import { Building2, ClipboardList, LayoutDashboard, LogOut, ScrollText, Users } from "lucide-react";
+import type { Me, Membership } from "@/lib/types";
+import { can } from "@/lib/permissions";
+import { NavLinks, type NavItem } from "./nav-links";
+import { switchOrganization, logoutEverywhere } from "@/app/(app)/actions";
+import { signOut } from "@/app/(auth)/actions";
+
+export function AppShell({ me, membership, children }: { me: Me; membership: Membership; children: React.ReactNode }) {
+  // Menu obsahuje iba moduly, ktoré sú implementované a na ktoré má používateľ oprávnenie.
+  const items: NavItem[] = [
+    { href: "/dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
+    { href: "/projects", label: "Projekty", icon: <ClipboardList size={18} /> },
+    ...(can(membership, "users.read") ? [{ href: "/settings/users", label: "Používatelia", icon: <Users size={18} /> }] : []),
+    ...(can(membership, "org.settings.manage") ? [{ href: "/settings/organization", label: "Nastavenia firmy", icon: <Building2 size={18} /> }] : []),
+    ...(can(membership, "audit.read") ? [{ href: "/audit", label: "Audit", icon: <ScrollText size={18} /> }] : []),
+  ];
+
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+      <aside className="hidden bg-navy-900 text-slate-200 lg:flex lg:flex-col">
+        <Link href="/dashboard" className="px-5 py-5 text-lg font-bold text-white">AI Construction<span className="text-accent-600"> Manager</span></Link>
+        <NavLinks items={items} variant="side" />
+      </aside>
+
+      <div className="flex min-w-0 flex-col pb-20 lg:pb-0">
+        <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur lg:px-8">
+          <span className="font-bold text-navy-900 lg:hidden">AI CM</span>
+          {me.memberships.length > 1 ? (
+            <form action={switchOrganization} className="flex items-center gap-2">
+              <label htmlFor="organization_id" className="sr-only">Firma</label>
+              <select id="organization_id" name="organization_id" defaultValue={membership.organization_id}
+                className="min-h-10 max-w-56 rounded-lg border border-slate-300 bg-white px-2 text-sm font-semibold">
+                {me.memberships.map((m) => <option key={m.organization_id} value={m.organization_id}>{m.organization_name}</option>)}
+              </select>
+              <button className="min-h-10 rounded-lg px-2 text-sm text-accent-700 hover:bg-slate-100">Prepnúť</button>
+            </form>
+          ) : (
+            <span className="text-sm font-semibold text-slate-800">{membership.organization_name}</span>
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            <details className="relative">
+              <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-2 text-sm hover:bg-slate-100">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-navy-800 text-xs font-bold text-white">
+                  {(me.full_name || me.email).slice(0, 2).toUpperCase()}
+                </span>
+                <span className="hidden max-w-40 truncate sm:inline">{me.full_name || me.email}</span>
+              </summary>
+              <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+                <p className="truncate px-3 py-2 text-xs text-slate-500">{me.email}</p>
+                <form action={signOut}>
+                  <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"><LogOut size={16} />Odhlásiť</button>
+                </form>
+                <form action={logoutEverywhere}>
+                  <button className="w-full rounded-lg px-3 py-2 text-left text-sm text-crit-600 hover:bg-red-50">Odhlásiť zo všetkých zariadení</button>
+                </form>
+              </div>
+            </details>
+          </div>
+        </header>
+        <main className="flex-1 px-4 py-6 lg:px-8">{children}</main>
+      </div>
+
+      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white lg:hidden" aria-label="Hlavné menu">
+        <NavLinks items={items.slice(0, 5)} variant="bottom" />
+      </nav>
+    </div>
+  );
+}
