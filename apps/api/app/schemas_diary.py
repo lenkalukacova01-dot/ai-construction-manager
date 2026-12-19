@@ -85,6 +85,7 @@ class DiaryEntry(BaseModel):
 
 class DiaryEntryDetail(DiaryEntry):
     addenda: list[Addendum]
+    photos: list["Photo"] = []
 
 
 class SignBody(StrictModel):
@@ -149,3 +150,64 @@ class Task(BaseModel):
 class Assignable(BaseModel):
     user_id: UUID
     full_name: str
+
+
+# ------------------------------------------------------------ fotky a zdieľanie
+class PhotoMime(StrEnum):
+    jpeg = "image/jpeg"
+    png = "image/png"
+
+
+class PhotoUploadStart(StrictModel):
+    file_name: str = Field(min_length=1, max_length=255, pattern=r"^[^/\\]+$")
+    mime_type: PhotoMime
+    size_bytes: int = Field(gt=0, le=15 * 1024 * 1024)
+    caption: str | None = Field(None, max_length=300)
+
+
+class PhotoUploadTicket(BaseModel):
+    photo_id: UUID
+    upload_url: str
+    method: str
+    headers: dict[str, str]
+    expires_in: int
+
+
+class Photo(BaseModel):
+    id: UUID
+    file_name: str
+    caption: str | None
+    created_at: datetime
+    author_name: str | None
+    after_signing: bool
+    url: str | None = None
+
+
+class ShareCreate(StrictModel):
+    label: str = Field(min_length=2, max_length=120)
+    date_from: date | None = None
+    date_to: date | None = None
+    include_photos: bool = True
+    valid_days: int = Field(30, ge=1, le=90)
+
+
+class Share(BaseModel):
+    id: UUID
+    label: str
+    date_from: date | None
+    date_to: date | None
+    include_photos: bool
+    expires_at: datetime
+    revoked_at: datetime | None
+    access_count: int
+    last_accessed_at: datetime | None
+    created_at: datetime
+    created_by_name: str | None
+    active: bool
+
+
+class ShareCreated(Share):
+    token: str  # zobrazí sa iba raz, v databáze je len jeho odtlačok
+
+
+DiaryEntryDetail.model_rebuild()

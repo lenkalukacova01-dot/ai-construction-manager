@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { api, toFormState, type FormState } from "@/lib/api";
+import { api, ApiError, toFormState, type FormState } from "@/lib/api";
 import type { DiaryEntry } from "@/lib/types-diary";
 
 const UUID = /^[0-9a-f-]{36}$/;
@@ -120,4 +120,75 @@ export async function deleteTask(_: FormState | undefined, fd: FormData): Promis
   }
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+// ------------------------------------------------------------------ fotky
+type PhotoTicket = { photo_id: string; upload_url: string; method: string; headers: Record<string, string>; expires_in: number };
+
+export async function startPhotoUpload(input: { entryId: string; fileName: string; mimeType: string; size: number; caption?: string }):
+  Promise<{ ok: true; ticket: PhotoTicket } | { ok: false; message: string }> {
+  if (!UUID.test(input.entryId)) return { ok: false, message: "Neplatný záznam." };
+  try {
+    const ticket = await api<PhotoTicket>(`/diary/${input.entryId}/photos/uploads`, {
+      method: "POST", body: { file_name: input.fileName, mime_type: input.mimeType, size_bytes: input.size, caption: input.caption || null },
+    });
+    return { ok: true, ticket };
+  } catch (e) {
+    if (e instanceof ApiError) return { ok: false, message: e.fieldErrors[0]?.message ?? e.message };
+    throw e;
+  }
+}
+
+export async function completePhotoUpload(projectId: string, photoId: string): Promise<{ ok: boolean; message?: string }> {
+  if (!UUID.test(projectId) || !UUID.test(photoId)) return { ok: false, message: "Neplatná fotka." };
+  try {
+    await api(`/diary-photos/${photoId}/complete`, { method: "POST" });
+  } catch (e) {
+    if (e instanceof ApiError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath(`/projects/${projectId}/diary`, "layout");
+  return { ok: true };
+}
+
+export async function deletePhoto(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  const projectId = id(fd, "project_id");
+  try {
+    await api(`/diary-photos/${id(fd, "photo_id")}`, { method: "DELETE" });
+  } catch (err) {
+    return toFormState(err);
+  }
+  revalidatePath(`/projects/${projectId}/diary`, "layout");
+  return { ok: true };
+}
+
+// ------------------------------------------------------------------ zdieľanie
+export type ShareResult = FormState & { token?: string };
+
+export async function createShare(_: ShareResult | undefined, fd: FormData): Promise<ShareResult> {
+  const projectId = id(fd, "project_id");
+  try {
+    const r = await api<{ token: string }>(`/projects/${projectId}/diary/shares`, {
+      method: "POST",
+      body: {
+        label: text(fd, "label") ?? "", date_from: text(fd, "date_from"), date_to: text(fd, "date_to"),
+        include_photos: fd.get("include_photos") === "on", valid_days: Number(fd.get("valid_days") ?? 30),
+      },
+    });
+    revalidatePath(`/projects/${projectId}/diary`);
+    return { ok: true, message: "Odkaz bol vytvorený. Skopírujte si ho teraz, neskôr sa už nezobrazí.", token: r.token };
+  } catch (err) {
+    return toFormState(err);
+  }
+}
+
+export async function revokeShare(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  const projectId = id(fd, "project_id");
+  try {
+    await api(`/diary-shares/${id(fd, "share_id")}/revoke`, { method: "POST" });
+  } catch (err) {
+    return toFormState(err);
+  }
+  revalidatePath(`/projects/${projectId}/diary`);
+  return { ok: true, message: "Odkaz bol zrušený." };
 }

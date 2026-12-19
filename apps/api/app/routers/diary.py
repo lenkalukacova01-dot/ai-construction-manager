@@ -1,12 +1,18 @@
 """Stavebný denník (denné záznamy, podpis, doplnky) a úlohy na stavbe.
 Oprávnenia, nemennosť podpísaných záznamov a pravidlá úloh vynucuje databáza."""
+import json
 from datetime import date
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection, sql
 
+from .. import storage
+from ..config import get_settings
 from ..deps import user_db
+from ..diary_pdf import build_pdf
 from ..schemas_diary import (
     Addendum,
     AddendumCreate,
@@ -15,6 +21,12 @@ from ..schemas_diary import (
     DiaryEntry,
     DiaryEntryDetail,
     DiaryUpdate,
+    Photo,
+    PhotoUploadStart,
+    PhotoUploadTicket,
+    Share,
+    ShareCreate,
+    ShareCreated,
     SignBody,
     Task,
     TaskCreate,
@@ -104,7 +116,7 @@ async def get_entry(entry_id: UUID, conn: AsyncConnection = Depends(user_db)) ->
     rows = await (await conn.execute(
         "SELECT a.id, a.text, a.created_at, core.colleague_name(a.organization_id, a.created_by) AS author_name"
         " FROM diary.addenda a WHERE a.entry_id = %s ORDER BY a.created_at", [entry_id])).fetchall()
-    return DiaryEntryDetail(**e.model_dump(), addenda=[Addendum(**r) for r in rows])
+    return DiaryEntryDetail(**e.model_dump(), addenda=[Addendum(**r) for r in rows], photos=await _photos(conn, entry_id))
 
 
 @router.post("/projects/{project_id}/diary", response_model=DiaryEntry, status_code=201, summary="Nový denný záznam")
@@ -215,3 +227,137 @@ async def delete_task(task_id: UUID, conn: AsyncConnection = Depends(user_db)) -
     if cur.rowcount != 1:
         raise HTTPException(403, "Úlohu môže zmazať iba vedenie stavby.")
     return Response(status_code=204)
+
+
+# ------------------------------------------------------------ fotky
+PHOTO_SELECT = """
+SELECT ph.id, ph.file_name, ph.caption, ph.created_at, ph.storage_key, ph.mime_type,
+       core.colleague_name(ph.organization_id, ph.created_by) AS author_name,
+       (e.signed_at IS NOT NULL AND ph.created_at > e.signed_at) AS after_signing
+FROM diary.photos ph JOIN diary.entries e ON e.id = ph.entry_id
+"""
+MAGIC = {"image/jpeg": (b"\xff\xd8\xff",), "image/png": (b"\x89PNG\r\n\x1a\n",)}
+
+
+async def _photos(conn: AsyncConnection, entry_id: UUID) -> list[Photo]:
+    rows = await (await conn.execute(PHOTO_SELECT + " WHERE ph.entry_id = %s AND ph.status = 'ready' ORDER BY ph.created_at",
+                                     [entry_id])).fetchall()
+    if not rows:
+        return []
+    configured = bool(get_settings().s3_bucket)
+    return [Photo(**{k: v for k, v in r.items() if k not in ("storage_key", "mime_type")},
+                  url=storage.presign_view(r["storage_key"], r["mime_type"]) if configured else None) for r in rows]
+
+
+@router.post("/diary/{entry_id}/photos/uploads", response_model=PhotoUploadTicket, status_code=201,
+             summary="Začať nahrávanie fotky k dennému záznamu")
+async def start_photo(entry_id: UUID, body: PhotoUploadStart, conn: AsyncConnection = Depends(user_db)) -> PhotoUploadTicket:
+    storage.ensure_configured()
+    row = await (await conn.execute("SELECT * FROM diary.begin_photo(%s, %s, %s, %s, %s)",
+                                    [entry_id, body.file_name, body.mime_type.value, body.size_bytes, body.caption])).fetchone()
+    t = storage.presign_upload(row["storage_key"], body.mime_type.value, body.size_bytes)
+    return PhotoUploadTicket(photo_id=row["photo_id"], upload_url=t["url"], method=t["method"], headers=t["headers"],
+                             expires_in=get_settings().s3_url_ttl_seconds)
+
+
+@router.post("/diary-photos/{photo_id}/complete", response_model=Photo, summary="Dokončiť nahrávanie fotky (overí súbor)")
+async def complete_photo(photo_id: UUID, conn: AsyncConnection = Depends(user_db)):
+    storage.ensure_configured()
+    ph = await (await conn.execute("SELECT id, entry_id, storage_key, mime_type, size_bytes, status FROM diary.photos WHERE id = %s",
+                                   [photo_id])).fetchone()
+    if ph is None:
+        raise HTTPException(404, "Fotka neexistuje alebo k nej nemáte prístup.")
+    if ph["status"] != "pending":
+        raise HTTPException(409, "Nahrávanie tejto fotky už bolo ukončené.")
+    obj = storage.stat_object(ph["storage_key"])
+    if obj is None:
+        raise HTTPException(409, "Fotka sa v úložisku zatiaľ nenachádza. Nahrajte ju a skúste to znova.")
+    head = storage.read_bytes(ph["storage_key"], 16, first=16)
+    if obj["size"] != ph["size_bytes"] or not head.startswith(MAGIC[ph["mime_type"]]):
+        await conn.execute("SELECT diary.finish_photo(%s, false)", [photo_id])
+        # Odpoveď (nie výnimka), aby sa označenie neúspešného nahrávania uložilo.
+        return JSONResponse(status_code=422, content={
+            "detail": "Nahratý súbor nie je platný obrázok JPEG alebo PNG ohlásenej veľkosti."})
+    await conn.execute("SELECT diary.finish_photo(%s, true)", [photo_id])
+    photos = await _photos(conn, ph["entry_id"])
+    return next(p for p in photos if p.id == photo_id)
+
+
+@router.delete("/diary-photos/{photo_id}", status_code=204, summary="Zmazať fotku nepodpísaného záznamu")
+async def delete_photo(photo_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+    exists = await (await conn.execute("SELECT 1 FROM diary.photos WHERE id = %s", [photo_id])).fetchone()
+    if exists is None:
+        raise HTTPException(404, "Fotka neexistuje alebo k nej nemáte prístup.")
+    cur = await conn.execute("DELETE FROM diary.photos WHERE id = %s", [photo_id])
+    if cur.rowcount != 1:
+        raise HTTPException(403, "Túto fotku nemáte oprávnenie zmazať.")
+    return Response(status_code=204)
+
+
+# ------------------------------------------------------------ export do PDF
+def _photo_loader():
+    if not get_settings().s3_bucket:
+        return lambda key: None
+
+    def load(key: str) -> bytes | None:
+        try:
+            return storage.read_bytes(key, 16 * 1024 * 1024)
+        except HTTPException:
+            return None
+    return load
+
+
+async def pdf_response(data: dict, file_stub: str) -> Response:
+    # Sťahovanie fotiek a skladanie PDF je blokujúce – beží mimo event loopu.
+    body = await run_in_threadpool(build_pdf, data, _photo_loader())
+    return Response(body, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{file_stub}.pdf"'})
+
+
+@router.get("/projects/{project_id}/diary/export.pdf", summary="Export stavebného denníka do PDF")
+async def export_pdf(project_id: UUID, date_from: date | None = None, date_to: date | None = None, signed_only: bool = False,
+                     conn: AsyncConnection = Depends(user_db)) -> Response:
+    await _project_org(conn, project_id)
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(422, "Dátum od musí byť pred dátumom do.")
+    row = await (await conn.execute("SELECT diary.export_data(%s, %s, %s, %s)::text AS j",
+                                    [project_id, date_from, date_to, signed_only])).fetchone()
+    data = json.loads(row["j"])
+    stub = "stavebny-dennik-" + "".join(c if c.isalnum() or c in "-_" else "-" for c in data["project"]["project_number"])
+    return await pdf_response(data, stub)
+
+
+# ------------------------------------------------------------ zdieľanie
+SHARE_SELECT = """
+SELECT s.id, s.label, s.date_from, s.date_to, s.include_photos, s.expires_at, s.revoked_at, s.access_count,
+       s.last_accessed_at, s.created_at, core.colleague_name(s.organization_id, s.created_by) AS created_by_name,
+       (s.revoked_at IS NULL AND s.expires_at > now()) AS active
+FROM diary.share_links s
+"""
+
+
+@router.get("/projects/{project_id}/diary/shares", response_model=list[Share], summary="Zdieľacie odkazy denníka")
+async def list_shares(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Share]:
+    await _project_org(conn, project_id)
+    rows = await (await conn.execute(SHARE_SELECT + " WHERE s.project_id = %s ORDER BY s.created_at DESC", [project_id])).fetchall()
+    return [Share(**r) for r in rows]
+
+
+@router.post("/projects/{project_id}/diary/shares", response_model=ShareCreated, status_code=201,
+             summary="Vytvoriť zdieľací odkaz (iba podpísané záznamy)")
+async def create_share(project_id: UUID, body: ShareCreate, conn: AsyncConnection = Depends(user_db)) -> ShareCreated:
+    await _project_org(conn, project_id)
+    if body.date_from and body.date_to and body.date_from > body.date_to:
+        raise HTTPException(422, "Dátum od musí byť pred dátumom do.")
+    row = await (await conn.execute("SELECT * FROM diary.create_share(%s, %s, %s, %s, %s, %s)",
+                                    [project_id, body.label, body.date_from, body.date_to, body.include_photos,
+                                     body.valid_days])).fetchone()
+    s = await (await conn.execute(SHARE_SELECT + " WHERE s.id = %s", [row["share_id"]])).fetchone()
+    return ShareCreated(**s, token=row["token"])
+
+
+@router.post("/diary-shares/{share_id}/revoke", response_model=Share, summary="Zrušiť zdieľací odkaz")
+async def revoke_share(share_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Share:
+    await conn.execute("SELECT diary.revoke_share(%s)", [share_id])
+    s = await (await conn.execute(SHARE_SELECT + " WHERE s.id = %s", [share_id])).fetchone()
+    return Share(**s)

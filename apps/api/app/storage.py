@@ -59,3 +59,27 @@ def stat_object(key: str) -> dict | None:
             return None
         raise HTTPException(502, "Úložisko dokumentov neodpovedá. Skúste to znova.") from None
     return {"size": head["ContentLength"], "content_type": head.get("ContentType")}
+
+
+def presign_view(key: str, mime: str) -> str:
+    """Krátkodobá URL na zobrazenie obrázka v prehliadači (inline)."""
+    return _client().generate_presigned_url(
+        "get_object", Params={"Bucket": _bucket(), "Key": key, "ResponseContentDisposition": "inline",
+                              "ResponseContentType": mime},
+        ExpiresIn=get_settings().s3_url_ttl_seconds)
+
+
+def read_bytes(key: str, max_bytes: int, first: int | None = None) -> bytes:
+    """Načíta objekt (alebo jeho začiatok). Väčší objekt ako max_bytes odmietne."""
+    from botocore.exceptions import ClientError
+
+    params = {"Bucket": _bucket(), "Key": key}
+    if first is not None:
+        params["Range"] = f"bytes=0-{first - 1}"
+    try:
+        obj = _client().get_object(**params)
+    except ClientError:
+        raise HTTPException(502, "Úložisko neodpovedá alebo súbor chýba.") from None
+    if first is None and obj["ContentLength"] > max_bytes:
+        raise HTTPException(422, "Súbor v úložisku je príliš veľký.")
+    return obj["Body"].read(max_bytes)

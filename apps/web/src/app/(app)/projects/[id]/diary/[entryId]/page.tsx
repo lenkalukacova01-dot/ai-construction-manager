@@ -7,7 +7,8 @@ import { WEATHER_LABEL, type DiaryEntryDetail } from "@/lib/types-diary";
 import { Alert, Badge, Card } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
 import { AddendumForm, DiaryForm } from "@/components/diary-form";
-import { deleteDiaryEntry, signDiaryEntry } from "../../../../diary-actions";
+import { PhotoUpload } from "@/components/photo-upload";
+import { deleteDiaryEntry, deletePhoto, signDiaryEntry } from "../../../../diary-actions";
 import { loadProject } from "../../context";
 
 export const metadata: Metadata = { title: "Denný záznam" };
@@ -64,6 +65,28 @@ export default async function DiaryEntryPage({ params }: { params: Promise<{ id:
           </div>
         )}
       </Card>
+      {(e.photos.length > 0 || e.can_edit || e.can_add_addendum) && (
+        <Card title={`Fotky (${e.photos.length})`}>
+          {e.photos.length > 0 && (
+            <ul className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {e.photos.map((ph) => (
+                <li key={ph.id} className="flex flex-col gap-1">
+                  {ph.url ? (
+                    <a href={ph.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-lg border border-slate-200">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- krátkodobá podpísaná URL z úložiska */}
+                      <img src={ph.url} alt={ph.caption ?? ph.file_name} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+                    </a>
+                  ) : <div className="flex aspect-[4/3] items-center justify-center rounded-lg bg-slate-100 text-xs text-slate-500">náhľad nedostupný</div>}
+                  <p className="text-xs text-slate-700">{ph.caption ?? ph.file_name}</p>
+                  <p className="text-[11px] text-slate-500">{ph.author_name ?? "—"} · {formatDateTime(ph.created_at)}{ph.after_signing && " · pridané po podpise"}</p>
+                  {e.can_edit && <ActionButton action={deletePhoto} variant="ghost" pendingText="…" confirm="Zmazať fotku?" fields={{ project_id: id, photo_id: ph.id }}>Zmazať</ActionButton>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {(e.can_edit || e.can_add_addendum) && <PhotoUpload projectId={id} entryId={e.id} signed={e.status === "signed"} />}
+        </Card>
+      )}
       {(e.addenda.length > 0 || e.can_add_addendum) && (
         <Card title={`Doplnky a opravy (${e.addenda.length})`}>
           {e.addenda.length > 0 && (

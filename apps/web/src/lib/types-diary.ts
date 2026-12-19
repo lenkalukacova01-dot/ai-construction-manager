@@ -11,7 +11,13 @@ export type DiaryEntry = {
   can_edit: boolean; can_sign: boolean; can_add_addendum: boolean;
 };
 export type Addendum = { id: string; text: string; created_at: string; author_name: string | null };
-export type DiaryEntryDetail = DiaryEntry & { addenda: Addendum[] };
+export type Photo = { id: string; file_name: string; caption: string | null; created_at: string; author_name: string | null; after_signing: boolean; url: string | null };
+export type DiaryEntryDetail = DiaryEntry & { addenda: Addendum[]; photos: Photo[] };
+export type Share = {
+  id: string; label: string; date_from: string | null; date_to: string | null; include_photos: boolean; expires_at: string;
+  revoked_at: string | null; access_count: number; last_accessed_at: string | null; created_at: string;
+  created_by_name: string | null; active: boolean;
+};
 
 export const TASK_STATUSES = ["open", "in_progress", "done", "cancelled"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
