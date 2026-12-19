@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { t } from "@/lib/i18n";
+import { can } from "@/lib/permissions";
 import { projectStatusTone } from "@/lib/status";
 import { Badge, PageHeader } from "@/components/ui";
 import { loadProject } from "./context";
@@ -7,13 +8,15 @@ import { ProjectTabs } from "./tabs";
 
 export default async function ProjectLayout({ children, params }: { children: ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { project, may } = await loadProject(id);
+  const { project, may, membership, assigned } = await loadProject(id);
   const tabs = [
     { slug: "", label: "Prehľad" },
     ...(may("budget.read") ? [{ slug: "budget", label: "Rozpočet" }] : []),
     ...(may("cost.read") ? [{ slug: "costs", label: "Náklady" }] : []),
     ...(may("controlling.read") ? [{ slug: "economics", label: "Ekonomika" }] : []),
     ...(may("document.read") ? [{ slug: "documents", label: "Dokumentácia" }] : []),
+    ...(may("diary.read") ? [{ slug: "diary", label: "Denník" }] : []),
+    ...(may("tasks.read") || (can(membership, "tasks.own") && assigned) ? [{ slug: "tasks", label: "Úlohy" }] : []),
   ];
   return (
     <>

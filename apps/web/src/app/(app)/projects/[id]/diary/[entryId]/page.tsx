@@ -1,0 +1,84 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { api, ApiError } from "@/lib/api";
+import { formatDate, formatDateTime, formatNumber } from "@/lib/i18n";
+import { WEATHER_LABEL, type DiaryEntryDetail } from "@/lib/types-diary";
+import { Alert, Badge, Card } from "@/components/ui";
+import { ActionButton } from "@/components/action-button";
+import { AddendumForm, DiaryForm } from "@/components/diary-form";
+import { deleteDiaryEntry, signDiaryEntry } from "../../../../diary-actions";
+import { loadProject } from "../../context";
+
+export const metadata: Metadata = { title: "Denný záznam" };
+
+function Section({ label, text }: { label: string; text: string | null }) {
+  if (!text) return null;
+  return <div><dt className="text-xs font-semibold uppercase text-slate-500">{label}</dt><dd className="mt-1 whitespace-pre-line text-sm text-slate-800">{text}</dd></div>;
+}
+
+export default async function DiaryEntryPage({ params }: { params: Promise<{ id: string; entryId: string }> }) {
+  const { id, entryId } = await params;
+  const { may } = await loadProject(id);
+  if (!may("diary.read") || !/^[0-9a-f-]{36}$/.test(entryId)) notFound();
+  let e: DiaryEntryDetail;
+  try {
+    e = await api<DiaryEntryDetail>(`/diary/${entryId}`);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) notFound();
+    throw err;
+  }
+  if (e.project_id !== id) notFound();
+  const meta = [e.weather && WEATHER_LABEL[e.weather],
+    e.temperature_min !== null || e.temperature_max !== null ? `${formatNumber(e.temperature_min, 1)} až ${formatNumber(e.temperature_max, 1)} °C` : null,
+    e.workers_count !== null ? `${e.workers_count} pracovníkov` : null].filter(Boolean).join(" · ");
+
+  return (
+    <div className="grid gap-6">
+      <Link href={`/projects/${id}/diary`} className="text-sm text-accent-700 hover:underline">← Späť na denník</Link>
+      <Card title={`Denný záznam ${formatDate(e.entry_date)}`}
+        actions={e.status === "signed" ? <Badge tone="ok">Podpísané</Badge> : <Badge tone="warn">Návrh</Badge>}>
+        {e.status === "signed" && (
+          <div className="mb-4"><Alert tone="info">Podpísal(a) {e.signed_by_name ?? "—"} dňa {formatDateTime(e.signed_at as string)}. Záznam je uzamknutý, opravy sa zapisujú ako doplnky.</Alert></div>
+        )}
+        {e.can_edit ? <DiaryForm projectId={id} entry={e} /> : (
+          <dl className="grid gap-4">
+            {meta && <p className="text-sm text-slate-600">{meta}</p>}
+            <Section label="Vykonané práce" text={e.work_description} />
+            <Section label="Materiál a dodávky" text={e.materials} />
+            <Section label="Mechanizmy" text={e.machinery} />
+            <Section label="Kontroly a zápisy dozoru" text={e.inspections} />
+            <Section label="Udalosti, prekážky, úrazy" text={e.events} />
+          </dl>
+        )}
+        <p className="mt-4 text-xs text-slate-500">Zapísal(a): {e.author_name ?? "—"}</p>
+        {(e.can_sign || e.can_edit) && (
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+            {e.can_sign && (
+              <ActionButton action={signDiaryEntry} fields={{ project_id: id, entry_id: e.id, version: e.version }}
+                confirm="Podpísať záznam? Po podpise ho už nebude možné zmeniť ani zmazať.">Podpísať a uzamknúť</ActionButton>
+            )}
+            {e.can_edit && (
+              <ActionButton action={deleteDiaryEntry} variant="ghost" fields={{ project_id: id, entry_id: e.id }} confirm="Zmazať nepodpísaný záznam?">Zmazať návrh</ActionButton>
+            )}
+          </div>
+        )}
+      </Card>
+      {(e.addenda.length > 0 || e.can_add_addendum) && (
+        <Card title={`Doplnky a opravy (${e.addenda.length})`}>
+          {e.addenda.length > 0 && (
+            <ol className="mb-4 flex flex-col gap-3">
+              {e.addenda.map((a) => (
+                <li key={a.id} className="rounded-lg bg-slate-50 p-3">
+                  <p className="whitespace-pre-line text-sm text-slate-800">{a.text}</p>
+                  <p className="mt-1 text-xs text-slate-500">{a.author_name ?? "—"} · {formatDateTime(a.created_at)}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+          {e.can_add_addendum && <AddendumForm projectId={id} entryId={e.id} />}
+        </Card>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,151 @@
+"""Schémy pre stavebný denník a úlohy."""
+from datetime import date, datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import Annotated
+from uuid import UUID
+
+from pydantic import BaseModel, Field, model_validator
+
+from .schemas import StrictModel
+
+Temp = Annotated[Decimal, Field(ge=-50, le=60, max_digits=4, decimal_places=1)]
+LongText = Annotated[str, Field(max_length=5000)]
+
+
+class Weather(StrEnum):
+    sunny = "sunny"
+    cloudy = "cloudy"
+    rain = "rain"
+    storm = "storm"
+    snow = "snow"
+    fog = "fog"
+    wind = "wind"
+    frost = "frost"
+
+
+class DiaryFields(StrictModel):
+    weather: Weather | None = None
+    temperature_min: Temp | None = None
+    temperature_max: Temp | None = None
+    workers_count: int | None = Field(None, ge=0, le=10000)
+    materials: LongText | None = None
+    machinery: LongText | None = None
+    inspections: LongText | None = None
+    events: LongText | None = None
+
+    @model_validator(mode="after")
+    def _temps(self):
+        if self.temperature_min is not None and self.temperature_max is not None and self.temperature_min > self.temperature_max:
+            raise ValueError("Minimálna teplota nemôže byť vyššia ako maximálna.")
+        return self
+
+
+class DiaryCreate(DiaryFields):
+    entry_date: date
+    work_description: str = Field(min_length=1, max_length=10000)
+
+
+class DiaryUpdate(DiaryFields):
+    entry_date: date | None = None
+    work_description: str | None = Field(None, min_length=1, max_length=10000)
+    version: int
+
+
+class Addendum(BaseModel):
+    id: UUID
+    text: str
+    created_at: datetime
+    author_name: str | None
+
+
+class DiaryEntry(BaseModel):
+    id: UUID
+    project_id: UUID
+    entry_date: date
+    weather: Weather | None
+    temperature_min: Decimal | None
+    temperature_max: Decimal | None
+    workers_count: int | None
+    work_description: str
+    materials: str | None
+    machinery: str | None
+    inspections: str | None
+    events: str | None
+    status: str
+    signed_at: datetime | None
+    signed_by_name: str | None
+    author_name: str | None
+    addenda_count: int
+    version: int
+    can_edit: bool
+    can_sign: bool
+    can_add_addendum: bool
+
+
+class DiaryEntryDetail(DiaryEntry):
+    addenda: list[Addendum]
+
+
+class SignBody(StrictModel):
+    version: int
+
+
+class AddendumCreate(StrictModel):
+    text: str = Field(min_length=3, max_length=5000)
+
+
+# ------------------------------------------------------------ úlohy
+class TaskStatus(StrEnum):
+    open = "open"
+    in_progress = "in_progress"
+    done = "done"
+    cancelled = "cancelled"
+
+
+class TaskPriority(StrEnum):
+    low = "low"
+    normal = "normal"
+    high = "high"
+    urgent = "urgent"
+
+
+class TaskCreate(StrictModel):
+    title: str = Field(min_length=3, max_length=200)
+    description: LongText | None = None
+    assignee_id: UUID | None = None
+    due_date: date | None = None
+    priority: TaskPriority = TaskPriority.normal
+
+
+class TaskUpdate(StrictModel):
+    title: str | None = Field(None, min_length=3, max_length=200)
+    description: LongText | None = None
+    assignee_id: UUID | None = None
+    due_date: date | None = None
+    priority: TaskPriority | None = None
+    status: TaskStatus | None = None
+    version: int
+
+
+class Task(BaseModel):
+    id: UUID
+    project_id: UUID
+    project_number: str | None
+    project_name: str | None
+    title: str
+    description: str | None
+    assignee_id: UUID | None
+    assignee_name: str | None
+    due_date: date | None
+    priority: TaskPriority
+    status: TaskStatus
+    completed_at: datetime | None
+    overdue: bool
+    version: int
+    can_manage: bool
+
+
+class Assignable(BaseModel):
+    user_id: UUID
+    full_name: str
