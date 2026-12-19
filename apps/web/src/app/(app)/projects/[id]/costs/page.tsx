@@ -48,11 +48,12 @@ export default async function CostsPage({ params, searchParams }: { params: Prom
                     <td className="py-2 pr-3 text-slate-500">{[c.supplier_name, c.document_number].filter(Boolean).join(" · ") || "—"}</td>
                     <td className="py-2 pr-3 text-right font-medium tabular-nums">{formatMoney(c.amount, cur)}</td>
                     {canWrite && <td className="py-1 no-underline">
+                      {c.source === "warehouse" ? <span className="text-xs text-slate-400" title="Náklad zo skladu sa ruší stornom výdajky v sklade">zo skladu</span> :
                       <ActionButton action={setCostArchived} variant="ghost" pendingText="…"
                         confirm={c.archived ? undefined : "Stornovať tento náklad? Zostane v histórii, ale nebude sa započítavať."}
                         fields={{ project_id: id, cost_id: c.id, version: c.version, archived: String(!c.archived) }}>
                         {c.archived ? "Obnoviť" : "Stornovať"}
-                      </ActionButton>
+                      </ActionButton>}
                     </td>}
                   </tr>
                 ))}
