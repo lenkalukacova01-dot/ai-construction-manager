@@ -49,3 +49,19 @@ export type ProjectDocument = {
   archived: boolean; version: number; created_at: string; updated_at: string;
 };
 export type DocumentDetail = ProjectDocument & { versions: DocumentVersion[] };
+
+export type OverviewProject = {
+  project_id: string; project_number: string; name: string; status: string; currency: string;
+  contract_value: string | null; has_budget: boolean; planned_cost: string | null; actual_cost: string;
+  forecast_cost: string; unbudgeted_cost: string; budget_consumption_pct: string | null;
+  forecast_margin: string | null; forecast_margin_pct: string | null;
+};
+export type OverviewTotals = {
+  currency: string; project_count: number; contract_value: string | null; planned_cost: string | null;
+  actual_cost: string; forecast_cost: string; unbudgeted_cost: string; over_budget_count: number;
+  negative_forecast_count: number; forecast_margin: string | null; forecast_margin_pct: string | null;
+};
+export type CompanyOverview = {
+  margin_visible: boolean; totals: OverviewTotals[]; projects: OverviewProject[];
+  monthly_costs: { month: string; currency: string; amount: string }[]; month_from: string; month_to: string;
+};

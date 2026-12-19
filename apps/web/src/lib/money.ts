@@ -14,3 +14,6 @@ export function fromCents(c: bigint): string {
 export function subMoney(a: string, b: string): string {
   return fromCents(toCents(a) - toCents(b));
 }
+export function sumMoney(values: string[]): string {
+  return fromCents(values.reduce((s, v) => s + toCents(v), BigInt(0)));
+}

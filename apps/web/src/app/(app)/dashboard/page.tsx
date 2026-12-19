@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { getActiveMembership } from "@/lib/session";
-import { can } from "@/lib/permissions";
-import { formatMoney, t } from "@/lib/i18n";
+import { can, canAny } from "@/lib/permissions";
+import { formatMoney, formatPct, t } from "@/lib/i18n";
+import { sumMoney } from "@/lib/money";
 import { PROJECT_STATUSES, type Member, type Page, type Project } from "@/lib/types";
-import { Card, EmptyState, ButtonLink, PageHeader } from "@/components/ui";
+import type { CompanyOverview } from "@/lib/types-economy";
+import { Alert, Badge, Card, EmptyState, ButtonLink, PageHeader, cx } from "@/components/ui";
+import { MonthlyBars } from "@/components/monthly-bars";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -22,18 +25,32 @@ function Kpi({ label, value, href, note }: { label: string; value: string; href:
   );
 }
 
-export default async function DashboardPage() {
+const SCOPES: Record<string, { label: string; statuses: string[] }> = {
+  open: { label: "Rozpracované", statuses: [...OPEN] },
+  active: { label: "V realizácii", statuses: [...ACTIVE] },
+  all: { label: "Všetky", statuses: [] },
+};
+const neg = (v: string | null) => v !== null && v.trim().startsWith("-");
+
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ scope?: string }> }) {
   const { me, membership } = await getActiveMembership();
   const orgId = membership.organization_id;
-  const [projects, members] = await Promise.all([
+  const scopeKey = (await searchParams).scope ?? "open";
+  const scope = SCOPES[scopeKey] ?? SCOPES.open;
+  const seesEconomy = canAny(membership, "controlling.read.all", "controlling.read.assigned");
+  const qs = new URLSearchParams(scope.statuses.map((s) => ["status", s])).toString();
+  const [projects, members, economy] = await Promise.all([
     api<Page<Project>>(`/organizations/${orgId}/projects`, { query: { limit: "200" } }),
     can(membership, "users.read") ? api<Member[]>(`/organizations/${orgId}/members`) : Promise.resolve(null),
+    seesEconomy ? api<CompanyOverview>(`/organizations/${orgId}/dashboard/economics${qs ? "?" + qs : ""}`) : Promise.resolve(null),
   ]);
   const items = projects.items;
   const active = items.filter((p) => ACTIVE.has(p.status));
   const open = items.filter((p) => OPEN.has(p.status));
   const withValue = open.filter((p) => p.contract_value !== null);
-  const contractTotal = withValue.reduce((s, p) => s + Number(p.contract_value), 0);
+  // Sčítanie presne v centoch; tu iba projekty v EUR (iné meny sa nesčítavajú bez kurzu).
+  const eurWithValue = withValue.filter((p) => p.currency === "EUR");
+  const contractTotal = sumMoney(eurWithValue.map((p) => p.contract_value as string));
   const byStatus = PROJECT_STATUSES.map((s) => ({ s, n: items.filter((p) => p.status === s).length })).filter((x) => x.n > 0);
   const max = Math.max(1, ...byStatus.map((x) => x.n));
 
@@ -45,7 +62,7 @@ export default async function DashboardPage() {
         <Kpi label="Aktívne stavby" value={String(active.length)} href="/projects?status=in_progress" note="Realizácia a odovzdávanie" />
         <Kpi label="Rozpracované zákazky" value={String(open.length)} href="/projects" />
         {withValue.length > 0 && (
-          <Kpi label="Zmluvná hodnota rozpracovaných" value={formatMoney(contractTotal)} href="/projects" note={`${withValue.length} z ${open.length} zákaziek s cenou`} />
+          <Kpi label="Zmluvná hodnota rozpracovaných" value={formatMoney(contractTotal)} href="/projects" note={`${eurWithValue.length} z ${open.length} zákaziek s cenou v EUR`} />
         )}
         {members && <Kpi label="Používatelia" value={String(members.filter((m) => m.status === "active").length)} href="/settings/users" note="aktívne členstvá" />}
       </div>
@@ -81,7 +98,84 @@ export default async function DashboardPage() {
           )}
         </Card>
       </div>
-      <p className="mt-6 text-xs text-slate-400">Náklady, marža, cash flow a dochádzka sa zobrazia po spustení modulov rozpočet, controlling a dochádzka.</p>
+      {economy && <EconomySection economy={economy} scopeKey={SCOPES[scopeKey] ? scopeKey : "open"} />}
+      <p className="mt-6 text-xs text-slate-400">Cash flow, faktúry a dochádzka sa zobrazia po spustení ďalších modulov.</p>
     </>
+  );
+}
+
+function EconomySection({ economy, scopeKey }: { economy: CompanyOverview; scopeKey: string }) {
+  const risky = economy.projects.filter((p) => neg(p.forecast_margin) ||
+    (p.budget_consumption_pct !== null && Number(p.budget_consumption_pct) > 100));
+  return (
+    <section className="mt-8 flex flex-col gap-6" aria-labelledby="economy-h">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="economy-h" className="text-lg font-bold text-navy-900">Ekonomika projektov</h2>
+        <nav aria-label="Rozsah projektov" className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
+          {Object.entries(SCOPES).map(([k, v]) => (
+            <Link key={k} href={k === "open" ? "/dashboard" : `/dashboard?scope=${k}`} aria-current={k === scopeKey ? "page" : undefined}
+              className={cx("rounded-md px-3 py-1.5", k === scopeKey ? "bg-white font-semibold shadow-sm" : "text-slate-600 hover:text-slate-900")}>{v.label}</Link>
+          ))}
+        </nav>
+      </div>
+      {economy.projects.length === 0 ? (
+        <Card><EmptyState title="V tomto rozsahu nie sú projekty s ekonomikou" text="Ekonomika sa zobrazí po zadaní rozpočtu alebo nákladov na projektoch, ku ktorým máte prístup." /></Card>
+      ) : economy.totals.map((tot) => {
+        const months = economy.monthly_costs.filter((m) => m.currency === tot.currency);
+        return (
+          <div key={tot.currency} className="flex flex-col gap-6">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Kpi label={`Zmluvná hodnota (${tot.currency})`} value={formatMoney(tot.contract_value, tot.currency)} href="/projects" note={`${tot.project_count} projektov`} />
+              <Kpi label="Plánované náklady" value={formatMoney(tot.planned_cost, tot.currency)} href="/projects" note="zo schválených rozpočtov" />
+              <Kpi label="Skutočné náklady" value={formatMoney(tot.actual_cost, tot.currency)} href="/projects"
+                note={Number(tot.unbudgeted_cost) !== 0 ? `z toho mimo rozpočtu ${formatMoney(tot.unbudgeted_cost, tot.currency)}` : undefined} />
+              {economy.margin_visible
+                ? <Kpi label="Prognóza marže" value={formatMoney(tot.forecast_margin, tot.currency)} href="/projects" note={`${formatPct(tot.forecast_margin_pct)} zo zmluvnej hodnoty`} />
+                : <Kpi label="Prognóza nákladov" value={formatMoney(tot.forecast_cost, tot.currency)} href="/projects" />}
+            </div>
+            {(tot.over_budget_count > 0 || tot.negative_forecast_count > 0) && (
+              <Alert tone="warn">
+                <span aria-hidden>⚠ </span>
+                {tot.over_budget_count > 0 && <>Nad rozpočtom: <strong>{tot.over_budget_count}</strong> {tot.over_budget_count === 1 ? "projekt" : "projekty"}. </>}
+                {tot.negative_forecast_count > 0 && <>So zápornou prognózou marže: <strong>{tot.negative_forecast_count}</strong>.</>}
+              </Alert>
+            )}
+            <Card title={`Skutočné náklady po mesiacoch (${tot.currency})`}><MonthlyBars data={months} currency={tot.currency} /></Card>
+          </div>
+        );
+      })}
+      {economy.projects.length > 0 && (
+        <Card title={`Projekty (${economy.projects.length})${risky.length ? ` · rizikové ${risky.length}` : ""}`}>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] text-sm">
+              <thead><tr className="text-left text-xs uppercase text-slate-500">
+                <th className="py-2 pr-3">Projekt</th><th className="py-2 pr-3">Stav</th><th className="py-2 pr-3 text-right">Zmluvná cena</th>
+                <th className="py-2 pr-3 text-right">Plán. náklady</th><th className="py-2 pr-3 text-right">Skut. náklady</th>
+                <th className="py-2 pr-3 text-right">Čerpanie</th><th className="py-2 pr-3 text-right">Prognóza marže</th>
+              </tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {economy.projects.map((p) => {
+                  const over = p.budget_consumption_pct !== null && Number(p.budget_consumption_pct) > 100;
+                  return (
+                    <tr key={p.project_id} className="hover:bg-slate-50">
+                      <td className="py-2 pr-3"><Link href={`/projects/${p.project_id}/economics`} className="font-medium text-accent-700 hover:underline">{p.name}</Link>
+                        <span className="ml-2 text-xs text-slate-400">{p.project_number}</span></td>
+                      <td className="py-2 pr-3"><Badge>{t(`projectStatus.${p.status}`)}</Badge></td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{formatMoney(p.contract_value, p.currency)}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{p.has_budget ? formatMoney(p.planned_cost, p.currency) : <span className="text-slate-400">bez rozpočtu</span>}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{formatMoney(p.actual_cost, p.currency)}</td>
+                      <td className={cx("py-2 pr-3 text-right tabular-nums", over && "font-semibold text-crit-600")}>{over && <span aria-hidden>▲ </span>}{formatPct(p.budget_consumption_pct)}</td>
+                      <td className={cx("py-2 pr-3 text-right tabular-nums", neg(p.forecast_margin) && "font-semibold text-crit-600")}>
+                        {formatMoney(p.forecast_margin, p.currency)}{p.forecast_margin_pct !== null && <span className="ml-1 text-xs text-slate-500">({formatPct(p.forecast_margin_pct)})</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </section>
   );
 }
