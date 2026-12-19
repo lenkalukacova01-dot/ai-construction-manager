@@ -16,6 +16,15 @@ function apiBase(): string {
 /** Volanie FastAPI v mene prihláseného používateľa (token sa posiela iba zo servera). */
 type ApiInit = { method?: string; body?: unknown; query?: Record<string, string | undefined> };
 
+/** Verejné volanie bez prihlásenia (zdieľací odkaz). Prístup overí API a databáza podľa tokenu. */
+export async function apiPublicRaw(path: string): Promise<Response> {
+  try {
+    return await fetch(apiBase() + "/api/v1" + path, { cache: "no-store" });
+  } catch {
+    return new Response("Server aplikácie je nedostupný.", { status: 503 });
+  }
+}
+
 /** Surová odpoveď API (napr. export súboru). Chyby sa nevyhadzujú, rieši ich volajúci. */
 export async function apiRaw(path: string, init: ApiInit = {}): Promise<Response> {
   const supabase = await createClient();

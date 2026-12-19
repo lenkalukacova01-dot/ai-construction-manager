@@ -57,3 +57,18 @@ async def user_transaction(claims: dict, meta: RequestMeta) -> AsyncIterator[Asy
                 (json.dumps(claims), meta.request_id, meta.client_ip, meta.user_agent[:500]),
             )
             yield conn
+
+
+@asynccontextmanager
+async def anon_transaction(meta: RequestMeta) -> AsyncIterator[AsyncConnection]:
+    """Transakcia bez prihlásenia (rola `anon`), napr. pre zdieľací odkaz. Vidí iba to, čo dovolia funkcie pre anon."""
+    pool = await open_pool()
+    async with pool.connection() as conn:
+        async with conn.transaction():
+            await conn.execute("SET LOCAL ROLE anon")
+            await conn.execute(
+                "SELECT set_config('request.jwt.claims', '{}', true), set_config('app.request_id', %s, true),"
+                " set_config('app.client_ip', %s, true), set_config('app.user_agent', %s, true)",
+                (meta.request_id, meta.client_ip, meta.user_agent[:500]),
+            )
+            yield conn
