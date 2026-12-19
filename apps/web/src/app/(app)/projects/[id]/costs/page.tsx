@@ -30,7 +30,7 @@ export default async function CostsPage({ params, searchParams }: { params: Prom
     <div className="grid gap-6 xl:grid-cols-3">
       <Card title={`Skutočné náklady (${costs.items.filter((c) => !c.archived).length})`} className="xl:col-span-2"
         actions={<a className="text-sm text-accent-700 hover:underline" href={showArchived ? "?" : "?archived=1"}>{showArchived ? "Skryť stornované" : "Zobraziť stornované"}</a>}>
-        {costs.items.length === 0 ? <EmptyState title="Zatiaľ žiadne náklady" text="Zapíšte náklad ručne. Prepojenie s faktúrami, dochádzkou a skladom pribudne v ďalších moduloch." /> : (
+        {costs.items.length === 0 ? <EmptyState title="Zatiaľ žiadne náklady" text="Zapíšte náklad ručne. Schválené hodiny z dochádzky sa sem pridávajú automaticky. Prepojenie s faktúrami a skladom pribudne v ďalších moduloch." /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead><tr className="text-left text-xs uppercase text-slate-500">
@@ -48,11 +48,11 @@ export default async function CostsPage({ params, searchParams }: { params: Prom
                     <td className="py-2 pr-3 text-slate-500">{[c.supplier_name, c.document_number].filter(Boolean).join(" · ") || "—"}</td>
                     <td className="py-2 pr-3 text-right font-medium tabular-nums">{formatMoney(c.amount, cur)}</td>
                     {canWrite && <td className="py-1 no-underline">
-                      <ActionButton action={setCostArchived} variant="ghost" pendingText="…"
+                      {c.source === "timesheet" ? <span className="text-xs text-slate-500" title="Mení sa iba vrátením hodín v dochádzke">z dochádzky</span> : <ActionButton action={setCostArchived} variant="ghost" pendingText="…"
                         confirm={c.archived ? undefined : "Stornovať tento náklad? Zostane v histórii, ale nebude sa započítavať."}
                         fields={{ project_id: id, cost_id: c.id, version: c.version, archived: String(!c.archived) }}>
                         {c.archived ? "Obnoviť" : "Stornovať"}
-                      </ActionButton>
+                      </ActionButton>}
                     </td>}
                   </tr>
                 ))}
