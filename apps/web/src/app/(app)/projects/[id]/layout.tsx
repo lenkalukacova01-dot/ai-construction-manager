@@ -1,0 +1,26 @@
+import type { ReactNode } from "react";
+import { t } from "@/lib/i18n";
+import { projectStatusTone } from "@/lib/status";
+import { Badge, PageHeader } from "@/components/ui";
+import { loadProject } from "./context";
+import { ProjectTabs } from "./tabs";
+
+export default async function ProjectLayout({ children, params }: { children: ReactNode; params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { project, may } = await loadProject(id);
+  const tabs = [
+    { slug: "", label: "Prehľad" },
+    ...(may("budget.read") ? [{ slug: "budget", label: "Rozpočet" }] : []),
+    ...(may("cost.read") ? [{ slug: "costs", label: "Náklady" }] : []),
+    ...(may("controlling.read") ? [{ slug: "economics", label: "Ekonomika" }] : []),
+    ...(may("document.read") ? [{ slug: "documents", label: "Dokumentácia" }] : []),
+  ];
+  return (
+    <>
+      <PageHeader title={project.name} subtitle={`${project.project_number}${project.site_address ? " · " + project.site_address : ""}`}
+        actions={<Badge tone={projectStatusTone(project.status)}>{t(`projectStatus.${project.status}`)}</Badge>} />
+      {tabs.length > 1 && <ProjectTabs projectId={project.id} tabs={tabs} />}
+      {children}
+    </>
+  );
+}

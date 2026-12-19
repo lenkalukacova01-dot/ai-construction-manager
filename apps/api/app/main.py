@@ -10,7 +10,7 @@ from psycopg import Error as PgError
 from .config import get_settings
 from .db import close_pool, open_pool
 from .errors import database_error_handler
-from .routers import audit, invitations, me, organizations, projects
+from .routers import audit, budgets, controlling, documents, invitations, me, organizations, projects
 
 
 @asynccontextmanager
@@ -56,7 +56,9 @@ def create_app() -> FastAPI:
     async def health() -> dict:
         return {"status": "ok"}
 
-    for r in (me.router, organizations.router, invitations.router, projects.router, audit.router):
+    for r in (me.router, organizations.router, invitations.router, projects.router, budgets.router, controlling.router,
+              documents.router,
+              audit.router):
         app.include_router(r, prefix="/api/v1")
     return app
 

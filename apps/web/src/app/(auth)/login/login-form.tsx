@@ -6,13 +6,14 @@ import { Field, Input } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { FormMessage } from "@/components/form-message";
 
-export function LoginForm({ next, error }: { next: string; error?: string }) {
+export function LoginForm({ next, error, google }: { next: string; error?: string; google: boolean }) {
   const [state, action] = useActionState(signInWithPassword, undefined);
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-xl font-bold text-navy-900">Prihlásenie</h1>
       {error === "oauth" && <FormMessage state={{ ok: false, message: "Prihlásenie cez Google sa nepodarilo. Skúste to znova." }} />}
       {error === "callback" && <FormMessage state={{ ok: false, message: "Odkaz na prihlásenie je neplatný alebo vypršal." }} />}
+      {google && <>
       <form action={signInWithGoogle}>
         <input type="hidden" name="next" value={next} />
         <SubmitButton variant="secondary" className="w-full" pendingText="Presmerovávam…">
@@ -21,6 +22,7 @@ export function LoginForm({ next, error }: { next: string; error?: string }) {
         </SubmitButton>
       </form>
       <div className="flex items-center gap-3 text-xs text-slate-400"><span className="h-px flex-1 bg-slate-200" />alebo e-mailom<span className="h-px flex-1 bg-slate-200" /></div>
+      </>}
       <form action={action} className="flex flex-col gap-4" noValidate>
         <input type="hidden" name="next" value={next} />
         <FormMessage state={state} />

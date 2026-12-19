@@ -25,3 +25,19 @@ export function formatDate(v: string | null | undefined): string {
 export function formatDateTime(v: string): string {
   return new Intl.DateTimeFormat("sk-SK", { dateStyle: "short", timeStyle: "short" }).format(new Date(v));
 }
+
+export function formatNumber(v: string | number | null | undefined, maxDigits = 4): string {
+  if (v === null || v === undefined || v === "") return "—";
+  return new Intl.NumberFormat("sk-SK", { maximumFractionDigits: maxDigits }).format(Number(v));
+}
+export function formatPct(v: string | number | null | undefined): string {
+  if (v === null || v === undefined || v === "") return "—";
+  return new Intl.NumberFormat("sk-SK", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v)) + " %";
+}
+export function formatBytes(n: number | null | undefined): string {
+  if (!n) return "—";
+  const units = ["B", "kB", "MB", "GB"];
+  let i = 0; let v = n;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return new Intl.NumberFormat("sk-SK", { maximumFractionDigits: i === 0 ? 0 : 1 }).format(v) + " " + units[i];
+}
