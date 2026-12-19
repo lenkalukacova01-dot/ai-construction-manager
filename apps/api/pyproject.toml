@@ -1,0 +1,35 @@
+[project]
+name = "acm-api"
+version = "0.1.0"
+description = "AI Construction Manager – aplikačné API"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "pydantic>=2.8",
+  "pydantic-settings>=2.4",
+  "email-validator>=2.2",
+  "psycopg[binary,pool]>=3.2",
+  "pyjwt[crypto]>=2.9",
+  "httpx>=0.27",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+ignore = ["B008", "S101", "S608"]  # FastAPI Depends(); assert v testoch; SQL skladané iba z whitelistu cez psycopg.sql
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106"]

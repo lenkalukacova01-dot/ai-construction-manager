@@ -1,0 +1,64 @@
+import uuid
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from psycopg import Error as PgError
+
+from .config import get_settings
+from .db import close_pool, open_pool
+from .errors import database_error_handler
+from .routers import audit, invitations, me, organizations, projects
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await open_pool()
+    yield
+    await close_pool()
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="AI Construction Manager API",
+        version="0.1.0",
+        description="Intelligent Construction ERP & Project Management System – aplikačné API",
+        lifespan=lifespan,
+        docs_url="/api/docs" if settings.env != "production" else None,
+        openapi_url="/api/openapi.json",
+    )
+    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
+                       allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"])
+
+    @app.middleware("http")
+    async def request_context(request: Request, call_next):
+        request.state.request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request.state.request_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    app.add_exception_handler(PgError, database_error_handler)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_handler(request: Request, exc: RequestValidationError):
+        errors = [{"field": ".".join(str(p) for p in e["loc"][1:]), "message": e["msg"].removeprefix("Value error, ")}
+                  for e in exc.errors()]
+        return JSONResponse({"detail": "Skontrolujte zadané údaje.", "errors": errors}, status_code=422)
+
+    @app.get("/api/health", tags=["Systém"])
+    async def health() -> dict:
+        return {"status": "ok"}
+
+    for r in (me.router, organizations.router, invitations.router, projects.router, audit.router):
+        app.include_router(r, prefix="/api/v1")
+    return app
+
+
+app = create_app()
