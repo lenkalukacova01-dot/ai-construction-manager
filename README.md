@@ -63,6 +63,45 @@ Dokumenty sa ukladajú do S3-kompatibilného úložiska. Najjednoduchšie je Sup
 
 Bez nastavenia úložiska API pri dokumentoch vráti 503 a nič sa neukladá inde.
 
+## Nasadenie na Vercel
+
+Web (Next.js) aj API (FastAPI) sa nasadzujú ako **jeden Vercel projekt** cez Vercel Services
+(funkcia je zatiaľ v Beta verzii). Konfigurácia je v `vercel.json`:
+
+- región funkcií `fra1` (Frankfurt), blízko databázy Supabase v EÚ;
+- verejne je dostupný iba web. API je súkromná služba a web ho volá zo servera cez väzbu (binding), ktorá do
+  premennej `API_URL` automaticky dosadí adresu API. API tak nie je vystavené do internetu;
+- obe služby sa nasadzujú spolu, takže verzia webu a API je vždy zhodná (aj pri náhľadoch a návrate na
+  predchádzajúcu verziu).
+
+Postup:
+
+1. Na vercel.com: Add New → Project → importovať GitHub repozitár `ai-construction-manager`. Root Directory
+   nechať prázdny (koreň repozitára), Vercel načíta `vercel.json`.
+2. Settings → Environment Variables (Production aj Preview):
+
+   | Premenná | Služba | Hodnota |
+   | --- | --- | --- |
+   | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | web | Supabase → Project Settings → API |
+   | `NEXT_PUBLIC_SITE_URL` | web | adresa aplikácie, napr. `https://acm.vercel.app` |
+   | `AUTH_GOOGLE_ENABLED` | web | `false`, kým nie je nastavený Google |
+   | `ACM_ENV` | api | `production` |
+   | `ACM_DATABASE_URL` | api | Supabase → Connect → **Transaction pooler** (port 6543) |
+   | `ACM_DB_DISABLE_PREPARE` | api | `true` (nutné pre transakčný pooler) |
+   | `ACM_SUPABASE_JWKS_URL`, `ACM_JWT_ISSUER` | api | pozri `apps/api/.env.example` |
+   | `ACM_PUBLIC_APP_URL` | api | rovnaká adresa ako `NEXT_PUBLIC_SITE_URL` |
+   | `ACM_S3_*` | api | úložisko dokumentov (pozri vyššie) |
+
+   `API_URL` nenastavujte, dosadí ho Vercel. Tajné hodnoty sa nikdy nedávajú do repozitára.
+3. Deploy. Každý ďalší push do `main` nasadí produkciu, každý PR dostane vlastný náhľad.
+
+Obmedzenia Vercel Functions, s ktorými aplikácia počíta:
+
+- telo požiadavky má najviac 4,5 MB, preto má import rozpočtu limit 4 MB;
+- dokumenty (do 100 MB) idú z prehliadača priamo do úložiska cez podpísanú URL, nie cez Vercel.
+
+Lokálne sa dá celý projekt spustiť aj príkazom `vercel dev`.
+
 ## Testy
 
 Testy vytvoria dočasnú databázu, aplikujú všetky migrácie a overia kritické procesy

@@ -18,7 +18,9 @@ async def open_pool() -> AsyncConnectionPool:
         s = get_settings()
         _pool = AsyncConnectionPool(
             s.database_url, min_size=s.db_pool_min, max_size=s.db_pool_max, open=False,
-            kwargs={"row_factory": dict_row, "autocommit": False},
+            # Pri Supabase pooleri v transakčnom režime (port 6543) treba vypnúť pripravené príkazy.
+            kwargs={"row_factory": dict_row, "autocommit": False,
+                    **({"prepare_threshold": None} if s.db_disable_prepare else {})},
         )
         await _pool.open(wait=True)
     return _pool

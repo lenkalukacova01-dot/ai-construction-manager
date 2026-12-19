@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://postgres@localhost:5432/acm_dev"
     db_pool_min: int = 1
     db_pool_max: int = 10
+    db_disable_prepare: bool = False
 
     # Overenie JWT zo Supabase Auth: buď zdieľaný HS256 kľúč (staršie projekty),
     # alebo JWKS URL s asymetrickými kľúčmi (odporúčané).

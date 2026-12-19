@@ -10,8 +10,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // Import rozpočtu (do 5 MB) ide cez server action; dokumenty idú priamo do úložiska, nie cez Next.js.
-  experimental: { serverActions: { bodySizeLimit: "6mb" } },
+  // Import rozpočtu (do 4 MB, limit Vercel Functions je 4,5 MB) ide cez server action; dokumenty idú priamo do úložiska, nie cez Next.js.
+  experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
   turbopack: {
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },

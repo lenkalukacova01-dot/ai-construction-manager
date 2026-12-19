@@ -22,7 +22,7 @@ export function ImportForm({ projectId, budgetId, hasItems }: { projectId: strin
           {state.rows.map((r, i) => <li key={i}>{r.row > 0 ? `Riadok ${r.row}: ` : ""}{r.message}</li>)}
         </ul>
       )}
-      <Field label="Súbor (XLSX alebo CSV, najviac 5 MB)" name="file">
+      <Field label="Súbor (XLSX alebo CSV, najviac 4 MB)" name="file">
         <Input name="file" type="file" required accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="py-2" />
       </Field>
       {hasItems && (

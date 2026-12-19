@@ -93,7 +93,7 @@ export async function importBudgetItems(_: FormState | undefined, fd: FormData):
   const budgetId = id(fd, "budget_id");
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Vyberte súbor CSV alebo XLSX." };
-  if (file.size > 5 * 1024 * 1024) return { ok: false, message: "Súbor je väčší ako 5 MB." };
+  if (file.size > 4 * 1024 * 1024) return { ok: false, message: "Súbor je väčší ako 4 MB." };
   const body = new FormData();
   body.set("file", file, file.name);
   const mode = fd.get("mode") === "replace" ? "replace" : "append";
