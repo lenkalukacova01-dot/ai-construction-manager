@@ -23,6 +23,17 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000"]
     public_app_url: str = "http://localhost:3000"
 
+    # Úložisko dokumentov: ľubovoľné S3-kompatibilné (AWS S3, Supabase Storage cez S3 protokol, MinIO).
+    # Bez nastavenia sú endpointy dokumentov nedostupné (503), nič sa neukladá inde.
+    s3_bucket: str | None = None
+    s3_region: str = "eu-central-1"
+    s3_endpoint_url: str | None = None
+    s3_access_key_id: str | None = None
+    s3_secret_access_key: str | None = None
+    s3_force_path_style: bool = False
+    s3_url_ttl_seconds: int = 300
+    document_max_bytes: int = 100 * 1024 * 1024
+
 
 @lru_cache
 def get_settings() -> Settings:

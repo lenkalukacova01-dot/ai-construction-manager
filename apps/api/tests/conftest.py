@@ -19,6 +19,10 @@ JWT_SECRET = "test-secret-not-for-production-0123456789abcdef"
 os.environ["ACM_DATABASE_URL"] = TEST_DSN
 os.environ["ACM_SUPABASE_JWT_SECRET"] = JWT_SECRET
 os.environ.pop("ACM_SUPABASE_JWKS_URL", None)
+# Úložisko dokumentov v testoch emuluje moto (žiadne sieťové volania).
+os.environ.update({"ACM_S3_BUCKET": "acm-test", "ACM_S3_REGION": "eu-central-1", "ACM_S3_ACCESS_KEY_ID": "test",
+                   "ACM_S3_SECRET_ACCESS_KEY": "test"})
+os.environ.pop("ACM_S3_ENDPOINT_URL", None)
 
 
 def _apply_sql(dsn: str, path: Path) -> None:
@@ -69,6 +73,17 @@ def ico(seed: int) -> str:
     r = total % 11
     check = 1 if r == 0 else 0 if r == 1 else 11 - r
     return base + str(check)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def s3():
+    import boto3
+    from moto import mock_aws
+
+    with mock_aws():
+        boto3.client("s3", region_name="eu-central-1").create_bucket(
+            Bucket="acm-test", CreateBucketConfiguration={"LocationConstraint": "eu-central-1"})
+        yield boto3.client("s3", region_name="eu-central-1")
 
 
 @pytest.fixture(scope="session")
