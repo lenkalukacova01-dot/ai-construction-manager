@@ -12,7 +12,7 @@ Schválený návrh architektúry, databázy, bezpečnosti, rolí a UI je v dokum
 | `supabase/migrations/` | SQL migrácie (PostgreSQL / Supabase): tabuľky, RLS, audit, roly |
 | `supabase/tests/` | lokálna náhrada objektov Supabase (`auth.uid()`, roly) pre testy proti čistému PostgreSQL |
 | `apps/api/` | FastAPI backend (Python 3.12+) |
-| `apps/web/` | Next.js frontend (pripravuje sa) |
+| `apps/web/` | Next.js frontend (App Router, TypeScript, Tailwind, Supabase Auth) |
 | `docs/` | správy z vývojových etáp |
 
 ## Lokálny vývoj
@@ -27,7 +27,20 @@ cp .env.example .env        # doplňte Supabase údaje
 uv sync
 uv run uvicorn app.main:app --reload
 # dokumentácia API: http://localhost:8000/api/docs
+
+# web
+cd apps/web
+cp .env.example .env.local  # Supabase URL a publishable key, adresa API
+npm install
+npm run dev                  # http://localhost:3000
 ```
+
+### Nastavenie Supabase Auth
+
+1. Authentication → Providers: zapnúť **Email** (s overením e-mailu) a **Google** (Client ID a Secret z Google Cloud Console, typ OAuth „Web application“).
+2. Authentication → URL Configuration: Site URL = adresa webu, Redirect URLs = `<web>/auth/callback`.
+3. V Google Cloud Console pridať ako Authorized redirect URI adresu `https://<project-ref>.supabase.co/auth/v1/callback`.
+4. Migrácie zo `supabase/migrations` aplikovať cez `supabase db push`.
 
 ## Testy
 

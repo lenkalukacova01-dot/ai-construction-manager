@@ -173,7 +173,10 @@ async def test_role_matrix_for_projects(client):
     assert r.status_code == 403
 
     # Zamestnanec vidí pridelenú stavbu, nemôže ju meniť ani vytvárať projekty a nevidí kolegov.
-    assert (await client.get(f"{API}/projects/{p1['id']}", headers=worker.headers)).status_code == 200
+    r = await client.get(f"{API}/projects/{p1['id']}", headers=worker.headers)
+    assert r.status_code == 200 and r.json()["contract_value"] is None  # zamestnanec nevidí zmluvnú cenu
+    r = await client.get(f"{API}/projects/{p1['id']}", headers=site.headers)
+    assert r.json()["contract_value"] == "1250000.50"
     r = await client.patch(f"{API}/projects/{p1['id']}", headers=worker.headers, json={"name": "Iná stavba", "version": 2})
     assert r.status_code == 403
     r = await client.post(f"{API}/organizations/{oid}/projects", headers=worker.headers,

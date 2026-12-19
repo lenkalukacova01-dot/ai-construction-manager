@@ -1,0 +1,15 @@
+{
+  "app": { "name": "AI Construction Manager", "tagline": "Inteligentné riadenie stavebnej spoločnosti" },
+  "nav": {
+    "dashboard": "Dashboard", "projects": "Projekty", "users": "Používatelia",
+    "organization": "Nastavenia firmy", "audit": "Audit"
+  },
+  "projectStatus": {
+    "preparation": "Príprava", "offer": "Ponuka", "approved": "Schválený", "contracted": "Zmluvne potvrdený",
+    "ready": "Pripravený na realizáciu", "in_progress": "Realizácia", "suspended": "Pozastavený",
+    "handover": "Odovzdávanie", "completed": "Dokončený", "warranty_claim": "Reklamácia", "archived": "Archivovaný"
+  },
+  "memberStatus": { "active": "Aktívny", "suspended": "Zablokovaný", "removed": "Odobratý" },
+  "invitationStatus": { "pending": "Čaká", "accepted": "Prijatá", "revoked": "Zrušená", "expired": "Expirovaná" },
+  "audit": { "INSERT": "Vytvorenie", "UPDATE": "Zmena", "DELETE": "Zmazanie" }
+}

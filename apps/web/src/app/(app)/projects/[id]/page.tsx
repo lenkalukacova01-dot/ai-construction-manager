@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { api, ApiError } from "@/lib/api";
+import { getActiveMembership } from "@/lib/session";
+import { can, canAny } from "@/lib/permissions";
+import { formatMoney, t } from "@/lib/i18n";
+import { projectStatusTone } from "@/lib/status";
+import { PROJECT_STATUSES, type Member, type Project, type ProjectMember } from "@/lib/types";
+import { Badge, Card, PageHeader } from "@/components/ui";
+import { ProjectForm } from "../project-form";
+import { updateProject } from "../actions";
+import { MemberForm } from "./member-form";
+
+export const metadata: Metadata = { title: "Projekt" };
+
+const ROLE_LABEL: Record<string, string> = {
+  creator: "Autor projektu", member: "Člen tímu", project_manager: "Projektový manažér", site_manager: "Stavbyvedúci",
+  foreman: "Majster", worker: "Pracovník", subcontractor: "Subdodávateľ",
+};
+
+export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const { me, membership } = await getActiveMembership();
+  let project: Project;
+  try {
+    project = await api<Project>(`/projects/${id}`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) notFound();
+    throw e;
+  }
+  const [team, members] = await Promise.all([
+    api<ProjectMember[]>(`/projects/${id}/members`),
+    can(membership, "users.read") ? api<Member[]>(`/organizations/${project.organization_id}/members`) : Promise.resolve(null),
+  ]);
+  const assigned = team.some((m) => m.user_id === me.id);
+  const canUpdate = can(membership, "project.update.all") || (can(membership, "project.update.assigned") && assigned);
+  const canManageTeam = can(membership, "project.members.manage.all") || (can(membership, "project.members.manage.assigned") && assigned);
+  const canPrice = canAny(membership, "budget.approve.all") || can(membership, "budget.approve.assigned");
+  const teamIds = new Set(team.map((m) => m.user_id));
+  const candidates = [...new Map((members ?? []).filter((m) => m.status === "active" && !teamIds.has(m.user_id))
+    .map((m) => [m.user_id, { user_id: m.user_id, label: m.full_name || m.email || m.user_id }])).values()];
+
+  return (
+    <>
+      <PageHeader title={project.name} subtitle={`${project.project_number}${project.site_address ? " · " + project.site_address : ""}`}
+        actions={<Badge tone={projectStatusTone(project.status)}>{t(`projectStatus.${project.status}`)}</Badge>} />
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Card title="Údaje projektu" className="xl:col-span-2">
+          {project.contract_value !== null && !canPrice && (
+            <p className="mb-4 text-sm text-slate-600">Zmluvná cena: <strong>{formatMoney(project.contract_value, project.currency)}</strong> (mení iba osoba so schvaľovaním rozpočtu)</p>
+          )}
+          <ProjectForm action={updateProject} project={project} members={members} canEditPrice={canPrice} readOnly={!canUpdate}
+            statuses={PROJECT_STATUSES.map((s) => ({ value: s, label: t(`projectStatus.${s}`) }))} />
+        </Card>
+        <div className="flex flex-col gap-6">
+          <Card title={`Tím stavby (${team.length})`}>
+            <ul className="divide-y divide-slate-100">
+              {team.map((m) => (
+                <li key={m.id} className="py-2 text-sm">
+                  <p className="font-medium">{m.full_name || m.email || "Používateľ"}</p>
+                  <p className="text-xs text-slate-500">{ROLE_LABEL[m.project_role] ?? m.project_role}</p>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          {canManageTeam && members && <Card title="Priradiť k stavbe"><MemberForm projectId={project.id} candidates={candidates} /></Card>}
+        </div>
+      </div>
+    </>
+  );
+}

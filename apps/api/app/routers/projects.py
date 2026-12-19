@@ -9,8 +9,10 @@ from ..sqlutil import versioned_update
 
 router = APIRouter(tags=["Projekty"])
 
+# Zmluvnú cenu vidí iba ten, kto smie čítať rozpočet stavby (zamestnanec, majster ani subdodávateľ nie).
 PROJECT_COLUMNS = """id, organization_id, project_number, name, client_name, investor_name, site_address, gps_lat,
- gps_lng, building_type, contract_value, currency, start_date, end_date, project_manager_id, site_manager_id,
+ gps_lng, building_type, CASE WHEN core.has_project_permission(id, 'budget.read') THEN contract_value END AS contract_value,
+ currency, start_date, end_date, project_manager_id, site_manager_id,
  foreman_id, status, description, version, created_at, updated_at"""
 PROJECT_UPDATABLE = {"project_number", "name", "client_name", "investor_name", "site_address", "gps_lat", "gps_lng",
                      "building_type", "contract_value", "currency", "start_date", "end_date", "project_manager_id",
