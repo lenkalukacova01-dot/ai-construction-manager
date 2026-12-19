@@ -12,6 +12,7 @@ export default async function ProjectLayout({ children, params }: { children: Re
     { slug: "", label: "Prehľad" },
     ...(may("budget.read") ? [{ slug: "budget", label: "Rozpočet" }] : []),
     ...(may("cost.read") ? [{ slug: "costs", label: "Náklady" }] : []),
+    ...(may("invoice.read") ? [{ slug: "invoices", label: "Faktúry" }] : []),
     ...(may("controlling.read") ? [{ slug: "economics", label: "Ekonomika" }] : []),
     ...(may("document.read") ? [{ slug: "documents", label: "Dokumentácia" }] : []),
   ];

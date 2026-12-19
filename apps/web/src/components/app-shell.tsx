@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Building2, ClipboardList, LayoutDashboard, LogOut, ScrollText, Users } from "lucide-react";
+import { Building2, ClipboardList, LayoutDashboard, LogOut, ReceiptText, ScrollText, TrendingUp, Users } from "lucide-react";
 import type { Me, Membership } from "@/lib/types";
-import { can } from "@/lib/permissions";
+import { can, canAny } from "@/lib/permissions";
 import { NavLinks, type NavItem } from "./nav-links";
 import { switchOrganization, logoutEverywhere } from "@/app/(app)/actions";
 import { signOut } from "@/app/(auth)/actions";
@@ -11,6 +11,8 @@ export function AppShell({ me, membership, children }: { me: Me; membership: Mem
   const items: NavItem[] = [
     { href: "/dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
     { href: "/projects", label: "Projekty", icon: <ClipboardList size={18} /> },
+    ...(canAny(membership, "invoice.read.all", "invoice.read.assigned") ? [{ href: "/invoices", label: "Faktúry", icon: <ReceiptText size={18} /> }] : []),
+    ...(canAny(membership, "invoice.read.all", "dashboard.finance.read") ? [{ href: "/cash-flow", label: "Cash flow", icon: <TrendingUp size={18} /> }] : []),
     ...(can(membership, "users.read") ? [{ href: "/settings/users", label: "Používatelia", icon: <Users size={18} /> }] : []),
     ...(can(membership, "org.settings.manage") ? [{ href: "/settings/organization", label: "Nastavenia firmy", icon: <Building2 size={18} /> }] : []),
     ...(can(membership, "audit.read") ? [{ href: "/audit", label: "Audit", icon: <ScrollText size={18} /> }] : []),
