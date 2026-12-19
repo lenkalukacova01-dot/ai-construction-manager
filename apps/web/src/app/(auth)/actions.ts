@@ -1,4 +1,5 @@
 "use server";
+import { googleAuthEnabled } from "@/lib/features";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -37,6 +38,7 @@ export async function signInWithPassword(_: FormState | undefined, fd: FormData)
 }
 
 export async function signInWithGoogle(fd: FormData) {
+  if (!googleAuthEnabled()) redirect("/login?error=oauth");
   const supabase = await createClient();
   const next = safeNext(String(fd.get("next") ?? ""));
   const { data, error } = await supabase.auth.signInWithOAuth({

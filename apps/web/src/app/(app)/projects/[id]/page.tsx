@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { api, ApiError } from "@/lib/api";
-import { getActiveMembership } from "@/lib/session";
+import { api } from "@/lib/api";
 import { can, canAny } from "@/lib/permissions";
 import { formatMoney, t } from "@/lib/i18n";
-import { projectStatusTone } from "@/lib/status";
-import { PROJECT_STATUSES, type Member, type Project, type ProjectMember } from "@/lib/types";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { PROJECT_STATUSES, type Member } from "@/lib/types";
+import { Card } from "@/components/ui";
+import { loadProject } from "./context";
 import { ProjectForm } from "../project-form";
 import { updateProject } from "../actions";
 import { MemberForm } from "./member-form";
@@ -20,20 +18,8 @@ const ROLE_LABEL: Record<string, string> = {
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const { me, membership } = await getActiveMembership();
-  let project: Project;
-  try {
-    project = await api<Project>(`/projects/${id}`);
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) notFound();
-    throw e;
-  }
-  const [team, members] = await Promise.all([
-    api<ProjectMember[]>(`/projects/${id}/members`),
-    can(membership, "users.read") ? api<Member[]>(`/organizations/${project.organization_id}/members`) : Promise.resolve(null),
-  ]);
-  const assigned = team.some((m) => m.user_id === me.id);
+  const { project, team, membership, assigned } = await loadProject(id);
+  const members = can(membership, "users.read") ? await api<Member[]>(`/organizations/${project.organization_id}/members`) : null;
   const canUpdate = can(membership, "project.update.all") || (can(membership, "project.update.assigned") && assigned);
   const canManageTeam = can(membership, "project.members.manage.all") || (can(membership, "project.members.manage.assigned") && assigned);
   const canPrice = canAny(membership, "budget.approve.all") || can(membership, "budget.approve.assigned");
@@ -43,8 +29,6 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <PageHeader title={project.name} subtitle={`${project.project_number}${project.site_address ? " · " + project.site_address : ""}`}
-        actions={<Badge tone={projectStatusTone(project.status)}>{t(`projectStatus.${project.status}`)}</Badge>} />
       <div className="grid gap-6 xl:grid-cols-3">
         <Card title="Údaje projektu" className="xl:col-span-2">
           {project.contract_value !== null && !canPrice && (

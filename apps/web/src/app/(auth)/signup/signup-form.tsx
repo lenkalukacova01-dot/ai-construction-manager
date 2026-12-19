@@ -6,13 +6,13 @@ import { Field, Input } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { FormMessage } from "@/components/form-message";
 
-export function SignupForm({ next }: { next: string }) {
+export function SignupForm({ next, google }: { next: string; google: boolean }) {
   const [state, action] = useActionState(signUp, undefined);
   if (state?.ok) return <FormMessage state={state} />;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <h1 className="text-xl font-bold text-navy-900">Nový účet</h1>
-      <p className="text-sm text-slate-500">Môžete sa prihlásiť aj priamo cez Google na stránke prihlásenia.</p>
+      {google && <p className="text-sm text-slate-500">Môžete sa prihlásiť aj priamo cez Google na stránke prihlásenia.</p>}
       <input type="hidden" name="next" value={next} />
       <FormMessage state={state} />
       <Field label="Meno a priezvisko" name="full_name" error={state?.errors?.full_name}>
