@@ -72,3 +72,52 @@ export async function archiveConversation(_: FormState | undefined, fd: FormData
   }
   redirect("/ai");
 }
+
+// ------------------------------------------------------------ AI čítanie PDF
+function docPath(fd: FormData): string {
+  return `/projects/${id(fd, "project_id")}/documents/${id(fd, "document_id")}`;
+}
+
+export async function runDocAnalysis(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  const kind = fd.get("kind") === "invoice" ? "invoice" : "technical";
+  try {
+    await api(`/documents/${id(fd, "document_id")}/ai-analysis`, { method: "POST", body: { kind } });
+  } catch (e) {
+    return toFormState(e);
+  }
+  revalidatePath(docPath(fd));
+  return { ok: true, message: "Dokument bol prečítaný. Skontrolujte návrhy." };
+}
+
+export async function decideFinding(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  const status = String(fd.get("status") ?? "");
+  if (!["confirmed", "rejected", "proposed"].includes(status)) return { ok: false, message: "Neplatné rozhodnutie." };
+  try {
+    await api(`/ai-findings/${id(fd, "finding_id")}`, { method: "PATCH", body: { status } });
+  } catch (e) {
+    return toFormState(e);
+  }
+  revalidatePath(docPath(fd));
+  return { ok: true };
+}
+
+export async function invoiceFromAnalysis(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  const po = String(fd.get("purchase_order_id") ?? "");
+  const mode = String(fd.get("vat_mode") ?? "");
+  const rate = String(fd.get("vat_rate") ?? "");
+  let res: { invoice_id: string };
+  try {
+    res = await api<{ invoice_id: string }>(`/document-analyses/${id(fd, "analysis_id")}/invoice`, {
+      method: "POST",
+      body: {
+        purchase_order_id: UUID.test(po) ? po : null,
+        vat_mode: ["standard", "reverse_charge", "exempt"].includes(mode) ? mode : null,
+        vat_rate: ["0", "5", "19", "23"].includes(rate) ? rate : null,
+      },
+    });
+  } catch (e) {
+    return toFormState(e);
+  }
+  revalidatePath(docPath(fd));
+  redirect(`/invoices/${res.invoice_id}`);
+}

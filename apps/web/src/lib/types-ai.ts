@@ -17,3 +17,26 @@ export type AiRun = {
   id: string; user_name: string | null; agent: string; provider: string; model: string | null; tools: string[]; status: string;
   error: string | null; prompt_tokens: number | null; completion_tokens: number | null; duration_ms: number | null; created_at: string;
 };
+
+// ------------------------------------------------------------ AI čítanie PDF
+export type AiFinding = {
+  id: string; position: number; category: string; label: string; value: string; page: number | null; excerpt: string | null;
+  confidence: string | null; source_verified: boolean; status: "proposed" | "confirmed" | "rejected";
+  decided_by_name: string | null; decided_at: string | null;
+};
+export type AiCheck = { code: string; label: string; status: "ok" | "warn" | "fail" | "unknown"; detail: string; link_id: string | null };
+export type AiPoMatch = {
+  id: string; number: string | null; title: string; status: string; supplier_name: string; total_net: string; total_gross: string;
+  diff_net: string | null; reference_match: boolean;
+};
+export type DocAnalysis = {
+  id: string; document_id: string; version_id: string; version_no: number; kind: "technical" | "invoice";
+  status: "ok" | "no_text" | "error"; method: "rules" | "ai_text" | "ai_vision"; provider: string; model: string | null;
+  page_count: number | null; text_chars: number | null; summary: string | null; message: string | null;
+  result: { profession?: { code: string; label: string; confidence: number; candidates: { code: string; label: string; score: number }[] } };
+  created_at: string; created_by_name: string | null; can_decide: boolean; findings: AiFinding[];
+  checks: AiCheck[] | null; purchase_orders: AiPoMatch[] | null;
+};
+export const ANALYSIS_METHOD_LABEL: Record<DocAnalysis["method"], string> = {
+  rules: "pravidlá (bez jazykového modelu)", ai_text: "AI model nad textom PDF", ai_vision: "AI model – OCR skenu",
+};

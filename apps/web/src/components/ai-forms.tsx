@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { askQuestion, saveAiSettings, startConversation, testAiProvider } from "@/app/(app)/ai-actions";
-import type { AiSettings } from "@/lib/types-ai";
+import { askQuestion, invoiceFromAnalysis, saveAiSettings, startConversation, testAiProvider } from "@/app/(app)/ai-actions";
+import type { AiPoMatch, AiSettings } from "@/lib/types-ai";
 import { Field, Input, Select, Textarea } from "./ui";
 import { SubmitButton } from "./submit-button";
 import { FormMessage } from "./form-message";
@@ -105,6 +105,39 @@ export function AskForm({ conversationId, examples }: { conversationId: string; 
             onClick={() => { if (area.current) { area.current.value = x; area.current.focus(); } }}>{x}</button>
         ))}
       </div>
+    </form>
+  );
+}
+
+export function InvoiceFromPdfForm({ fields, orders }: { fields: Record<string, string>; orders: AiPoMatch[] }) {
+  const [state, action] = useActionState(invoiceFromAnalysis, undefined);
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      {Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      <FormMessage state={state} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Objednávka" name="purchase_order_id">
+          <Select name="purchase_order_id" defaultValue={orders[0]?.reference_match || orders[0]?.diff_net === "0.00" ? orders[0].id : ""}>
+            <option value="">— bez objednávky —</option>
+            {orders.map((o) => <option key={o.id} value={o.id}>{o.number ?? o.title} · {o.total_net} bez DPH{o.reference_match ? " · uvedená na faktúre" : ""}</option>)}
+          </Select>
+        </Field>
+        <Field label="Režim DPH" name="vat_mode" hint="Prázdne = podľa súm na faktúre">
+          <Select name="vat_mode" defaultValue="">
+            <option value="">automaticky</option>
+            <option value="standard">štandardný</option>
+            <option value="reverse_charge">prenesenie daňovej povinnosti</option>
+            <option value="exempt">oslobodené</option>
+          </Select>
+        </Field>
+        <Field label="Sadzba DPH" name="vat_rate" hint="Iba ak ju nemožno určiť zo súm">
+          <Select name="vat_rate" defaultValue="">
+            <option value="">automaticky</option>
+            {["23", "19", "5", "0"].map((r) => <option key={r} value={r}>{r} %</option>)}
+          </Select>
+        </Field>
+      </div>
+      <SubmitButton className="self-start" pendingText="Vytváram…">Vytvoriť návrh faktúry</SubmitButton>
     </form>
   );
 }

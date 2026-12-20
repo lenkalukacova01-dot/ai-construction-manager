@@ -8,13 +8,16 @@ import { ActionButton } from "@/components/action-button";
 import { loadProject } from "../../context";
 import { setDocumentArchived } from "../../economy-actions";
 import { UploadForm } from "../upload-form";
+import { AiDocPanel } from "@/components/ai-doc-panel";
+import { can } from "@/lib/permissions";
+import type { DocAnalysis } from "@/lib/types-ai";
 
 export const metadata: Metadata = { title: "Dokument" };
 const STATUS = { ready: ["ok", "nahratá"], pending: ["warn", "nedokončená"], failed: ["crit", "neúspešná"] } as const;
 
 export default async function DocumentPage({ params }: { params: Promise<{ id: string; docId: string }> }) {
   const { id, docId } = await params;
-  const { may } = await loadProject(id);
+  const { may, membership } = await loadProject(id);
   if (!may("document.read") || !/^[0-9a-f-]{36}$/.test(docId)) notFound();
   let d: DocumentDetail;
   try {
@@ -25,6 +28,8 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   }
   if (d.project_id !== id) notFound();
   const canWrite = may("document.write") && !d.archived;
+  const analyses = await api<DocAnalysis[]>(`/documents/${docId}/ai-analyses`);
+  const hasPdf = d.versions.some((v) => v.status === "ready" && (v.mime_type === "application/pdf" || v.file_name.toLowerCase().endsWith(".pdf")));
   return (
     <div className="grid gap-6 xl:grid-cols-3">
       <Card title={<span className="flex items-center gap-2">{d.title}{d.archived && <Badge>archivovaný</Badge>}</span>} className="xl:col-span-2"
@@ -47,6 +52,10 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
           <ActionButton action={setDocumentArchived} variant="danger" confirm="Archivovať dokument? Zmizne zo zoznamu, verzie zostanú zachované."
             fields={{ project_id: id, document_id: d.id, version: d.version, archived: "true" }}>Archivovať dokument</ActionButton>
         </div>
+      )}
+      {(hasPdf || analyses.length > 0) && (
+        <AiDocPanel projectId={id} documentId={d.id} analyses={analyses} isInvoiceDoc={d.category === "invoice"}
+          canRun={hasPdf && !d.archived && can(membership, "ai.use")} canInvoice={may("invoice.write")} />
       )}
     </div>
   );

@@ -18,21 +18,23 @@ class Provider:
     default_model: str | None
     external: bool                # údaje odchádzajú k tretej strane (vyžaduje súhlas správcu)
     note: str
+    vision: bool = False          # model vie čítať obrázky (OCR naskenovaných PDF)
 
 
 PROVIDERS: dict[str, Provider] = {p.code: p for p in [
     Provider("mock", "Skúšobný režim (bez AI)", None, None, None, False,
              "Bez kľúča a zadarmo. Odpoveď zostaví server priamo z údajov aplikácie, bez jazykového modelu."),
     Provider("mistral", "Mistral AI (EÚ)", "https://api.mistral.ai/v1", "ai_mistral_api_key", "mistral-small-latest", True,
-             "Francúzsky poskytovateľ so serverom v EÚ, bezplatná skúšobná úroveň."),
+             "Francúzsky poskytovateľ so serverom v EÚ, bezplatná skúšobná úroveň.", vision=True),
     Provider("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "ai_gemini_api_key",
              "gemini-flash-latest", True,
-             "Bezplatná úroveň; pri nej môže Google údaje použiť na zlepšovanie služieb. Na citlivé údaje použite platenú."),
+             "Bezplatná úroveň; pri nej môže Google údaje použiť na zlepšovanie služieb. Na citlivé údaje použite platenú.", vision=True),
     Provider("groq", "Groq", "https://api.groq.com/openai/v1", "ai_groq_api_key", "llama-3.3-70b-versatile", True,
              "Rýchle otvorené modely, bezplatná úroveň s limitmi."),
     Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "ai_openrouter_api_key",
              "meta-llama/llama-3.3-70b-instruct:free", True, "Jeden kľúč na mnoho modelov vrátane bezplatných (označených :free)."),
-    Provider("openai", "OpenAI", "https://api.openai.com/v1", "ai_openai_api_key", "gpt-4.1-mini", True, "Platené podľa spotreby."),
+    Provider("openai", "OpenAI", "https://api.openai.com/v1", "ai_openai_api_key", "gpt-4.1-mini", True, "Platené podľa spotreby.",
+             vision=True),
     Provider("ollama", "Ollama (lokálny model)", None, None, "llama3.1", False,
              "Model beží na vašom serveri, údaje ho neopustia. Vyžaduje vlastný výkonný server."),
 ]}
@@ -66,7 +68,8 @@ def is_configured(code: str) -> bool:
     return bool(_key(p))
 
 
-async def chat(code: str, model: str | None, messages: list[dict]) -> tuple[str, int | None, int | None]:
+async def chat(code: str, model: str | None, messages: list[dict],
+               max_tokens: int | None = None) -> tuple[str, int | None, int | None]:
     """Zavolá poskytovateľa a vráti (text odpovede, prompt_tokens, completion_tokens)."""
     p = PROVIDERS[code]
     url = base_url(p)
@@ -78,7 +81,8 @@ async def chat(code: str, model: str | None, messages: list[dict]) -> tuple[str,
         headers["Authorization"] = f"Bearer {_key(p)}"
     if p.code == "openrouter":
         headers["X-Title"] = "AI Construction Manager"
-    body = {"model": model or p.default_model, "messages": messages, "temperature": 0.2, "max_tokens": s.ai_max_output_tokens}
+    body = {"model": model or p.default_model, "messages": messages, "temperature": 0.2,
+            "max_tokens": max_tokens or s.ai_max_output_tokens}
     try:
         async with httpx.AsyncClient(timeout=s.ai_timeout_seconds, transport=_transport) as client:
             r = await client.post(f"{url}/chat/completions", json=body, headers=headers)

@@ -70,6 +70,13 @@ Poskytovateľa AI si vyberá správca firmy v **Nastavenie AI** a môže ho kedy
 `ACM_AI_MISTRAL_API_KEY`, `ACM_AI_GEMINI_API_KEY`, `ACM_AI_GROQ_API_KEY`, `ACM_AI_OPENROUTER_API_KEY`, `ACM_AI_OPENAI_API_KEY`,
 pre lokálny model `ACM_AI_OLLAMA_URL`. Externý poskytovateľ sa dá zapnúť iba s potvrdeným súhlasom správcu.
 
+### AI čítanie PDF
+
+V detaile dokumentu (PDF) tlačidlá „Prečítať technické údaje“ a „Prečítať faktúru“. Text sa číta po stranách (pypdf),
+pravidlá vyťažia profesiu, technické parametre a hlavičku faktúry; pri skutočnom poskytovateľovi ich doplní jazykový model.
+Naskenované PDF bez textu prečíta iba poskytovateľ s podporou obrázkov (Gemini, OpenAI, Mistral). Každý údaj je návrh
+so stranou, úryvkom a spoľahlivosťou; faktúra v systéme vznikne iba z potvrdených údajov, ako návrh.
+
 ### E-mailové upozornenia
 
 Upozornenia (žiadosti o neprítomnosť a rozhodnutia, objednávky na schválenie, končiace doklady) sa zapisujú
