@@ -19,6 +19,7 @@ from .routers import (
     diary,
     documents,
     finance,
+    hr,
     invitations,
     me,
     organizations,
@@ -75,7 +76,7 @@ def create_app() -> FastAPI:
 
     for r in (me.router, organizations.router, invitations.router, projects.router, budgets.router, controlling.router,
               documents.router, dashboard.router, dashboard_ops.router, workforce.router, diary.router, public.router,
-              finance.router, stock.router, schedule.router,
+              finance.router, stock.router, schedule.router, hr.router,
               audit.router):
         app.include_router(r, prefix="/api/v1")
     return app

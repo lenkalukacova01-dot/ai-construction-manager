@@ -68,12 +68,21 @@ class DiarySection(BaseModel):
     oldest_unsigned: date | None
 
 
+class HrSection(BaseModel):
+    leave_to_approve: int
+    absent_today: int
+    absent_names: list[str]
+    documents_expired: int | None   # iba s oprávnením na personálne doklady
+    documents_expiring: int | None
+
+
 class Operations(BaseModel):
     month: date
     invoices: InvoicesSection | None
     stock: StockSection | None
     attendance: AttendanceSection | None
     diary: DiarySection | None
+    hr: HrSection | None = None
 
 
 async def _perms(conn: AsyncConnection, org_id: UUID) -> set[str]:
@@ -152,4 +161,25 @@ async def operations(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> 
             " AND core.has_project_permission(e.project_id, 'diary.sign')", [org_id])).fetchone()
         diary = DiarySection(unsigned_entries=row["n"], oldest_unsigned=row["oldest"])
 
-    return Operations(month=month, invoices=invoices, stock=stock, attendance=attendance, diary=diary)
+    hr = None
+    if _any(perms, "leave.read") or _any(perms, "leave.approve") or "hr.documents.read" in perms:
+        todo = await (await conn.execute(
+            "SELECT count(*) AS n FROM workforce.leave_requests r WHERE r.organization_id = %s AND r.status = 'pending'"
+            " AND workforce.can_approve_leave(r.employee_id)", [org_id])).fetchone()
+        absent = await (await conn.execute(
+            "SELECT e.last_name || ' ' || e.first_name AS name FROM workforce.leave_requests r"
+            " JOIN workforce.employees e ON e.id = r.employee_id WHERE r.organization_id = %s AND r.status = 'approved'"
+            " AND current_date BETWEEN r.date_from AND r.date_to ORDER BY 1", [org_id])).fetchall()
+        expired = expiring = None
+        if "hr.documents.read" in perms:
+            docs = await (await conn.execute(
+                "SELECT count(*) FILTER (WHERE d.valid_until < current_date) AS expired,"
+                " count(*) FILTER (WHERE d.valid_until >= current_date) AS expiring"
+                " FROM workforce.employee_documents d JOIN workforce.employees e ON e.id = d.employee_id"
+                " WHERE d.organization_id = %s AND d.record_status = 'active' AND e.is_active"
+                " AND d.valid_until <= current_date + workforce.warning_days(d.organization_id)", [org_id])).fetchone()
+            expired, expiring = docs["expired"], docs["expiring"]
+        hr = HrSection(leave_to_approve=todo["n"], absent_today=len(absent), absent_names=[r["name"] for r in absent[:8]],
+                       documents_expired=expired, documents_expiring=expiring)
+
+    return Operations(month=month, invoices=invoices, stock=stock, attendance=attendance, diary=diary, hr=hr)
