@@ -13,6 +13,8 @@ import { can } from "@/lib/permissions";
 import type { DocAnalysis } from "@/lib/types-ai";
 import type { BimModel } from "@/lib/types-bim";
 import { ProcessBimButton } from "@/components/bim-panels";
+import { INDEX_STATUS, type IndexInfo } from "@/lib/types-search";
+import { indexDocument } from "../../../../doc-search-actions";
 
 export const metadata: Metadata = { title: "Dokument" };
 const isDrawing = (mime: string, name: string) =>
@@ -33,7 +35,11 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   }
   if (d.project_id !== id) notFound();
   const canWrite = may("document.write") && !d.archived;
-  const analyses = await api<DocAnalysis[]>(`/documents/${docId}/ai-analyses`);
+  const [analyses, textIndex] = await Promise.all([
+    api<DocAnalysis[]>(`/documents/${docId}/ai-analyses`),
+    api<IndexInfo | null>(`/documents/${docId}/text-index`).catch(() => null),
+  ]);
+  const hasReady = d.versions.some((v) => v.status === "ready");
   const bimModels = d.versions.some((v) => isIfc(v.file_name)) ? await api<BimModel[]>(`/documents/${docId}/bim-models`) : [];
   const modelOf = new Map(bimModels.map((m) => [m.version_id, m.id]));
   const hasPdf = d.versions.some((v) => v.status === "ready" && (v.mime_type === "application/pdf" || v.file_name.toLowerCase().endsWith(".pdf")));
@@ -67,6 +73,23 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
           <ActionButton action={setDocumentArchived} variant="danger" confirm="Archivovať dokument? Zmizne zo zoznamu, verzie zostanú zachované."
             fields={{ project_id: id, document_id: d.id, version: d.version, archived: "true" }}>Archivovať dokument</ActionButton>
         </div>
+      )}
+      {hasReady && (
+        <Card title="Text pre vyhľadávanie">
+          {textIndex ? (
+            <div className="flex flex-col gap-2 text-sm">
+              <p><Badge tone={INDEX_STATUS[textIndex.status][1]}>{INDEX_STATUS[textIndex.status][0]}</Badge>{" "}
+                <span className="text-slate-500">{textIndex.format.toUpperCase()} · {textIndex.parts} častí · {formatDateTime(textIndex.indexed_at)}</span></p>
+              {textIndex.message && <p className="text-slate-600">{textIndex.message}</p>}
+            </div>
+          ) : <p className="text-sm text-slate-600">Aktuálna verzia ešte nie je prečítaná, v jej texte sa nehľadá.</p>}
+          {!d.archived && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <ActionButton action={indexDocument} fields={{ document_id: d.id }} pendingText="Čítam…">{textIndex ? "Prečítať znova" : "Prečítať text"}</ActionButton>
+              <ButtonLink variant="ghost" href={`/projects/${id}/documents/search`}>Hľadať v dokumentácii</ButtonLink>
+            </div>
+          )}
+        </Card>
       )}
       {(hasPdf || analyses.length > 0) && (
         <AiDocPanel projectId={id} documentId={d.id} analyses={analyses} isInvoiceDoc={d.category === "invoice"}
