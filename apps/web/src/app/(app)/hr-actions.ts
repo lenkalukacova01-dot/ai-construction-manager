@@ -151,6 +151,6 @@ export async function saveNotificationPrefs(_: FormState | undefined, fd: FormDa
   return run(() => api(`/organizations/${id(fd, "org_id")}/notification-prefs`, {
     method: "PUT",
     body: { email_leave: fd.get("email_leave") === "on", email_hr_expiry: fd.get("email_hr_expiry") === "on", email_purchase: fd.get("email_purchase") === "on",
-      email_quality: fd.get("email_quality") === "on" },
+      email_quality: fd.get("email_quality") === "on", email_chat: fd.get("email_chat") === "on" },
   }), "Nastavenia upozornení boli uložené.");
 }

@@ -24,6 +24,7 @@ class NotificationPrefs(StrictModel):
     email_hr_expiry: bool = True
     email_purchase: bool = True
     email_quality: bool = True
+    email_chat: bool = True
 
 
 class RunResult(StrictModel):
@@ -36,7 +37,7 @@ class RunResult(StrictModel):
 async def get_prefs(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> NotificationPrefs:
     await _org_member(conn, org_id)
     row = await (await conn.execute(
-        "SELECT email_leave, email_hr_expiry, email_purchase, email_quality FROM core.notification_prefs"
+        "SELECT email_leave, email_hr_expiry, email_purchase, email_quality, email_chat FROM core.notification_prefs"
         " WHERE organization_id = %s AND user_id = auth.uid()", [org_id])).fetchone()
     return NotificationPrefs(**row) if row else NotificationPrefs()
 
@@ -46,10 +47,11 @@ async def put_prefs(org_id: UUID, body: NotificationPrefs, conn: AsyncConnection
     await _org_member(conn, org_id)
     await conn.execute(
         "INSERT INTO core.notification_prefs (organization_id, user_id, email_leave, email_hr_expiry, email_purchase,"
-        " email_quality) VALUES (%s, auth.uid(), %s, %s, %s, %s) ON CONFLICT (organization_id, user_id) DO UPDATE SET"
+        " email_quality, email_chat) VALUES (%s, auth.uid(), %s, %s, %s, %s, %s) ON CONFLICT (organization_id, user_id) DO UPDATE SET"
         " email_leave = EXCLUDED.email_leave, email_hr_expiry = EXCLUDED.email_hr_expiry,"
-        " email_purchase = EXCLUDED.email_purchase, email_quality = EXCLUDED.email_quality, updated_at = now()",
-        [org_id, body.email_leave, body.email_hr_expiry, body.email_purchase, body.email_quality])
+        " email_purchase = EXCLUDED.email_purchase, email_quality = EXCLUDED.email_quality, email_chat = EXCLUDED.email_chat,"
+        " updated_at = now()",
+        [org_id, body.email_leave, body.email_hr_expiry, body.email_purchase, body.email_quality, body.email_chat])
     return await get_prefs(org_id, conn)
 
 

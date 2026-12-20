@@ -6,6 +6,8 @@ import type { DocumentDetail } from "@/lib/types-economy";
 import type { DrawingPages, Markup, MarkupShare } from "@/lib/types-markup";
 import { MarkupEditor } from "@/components/markup-editor";
 import { MarkupSharePanel } from "@/components/markup-share-panel";
+import { MarkupToChat } from "@/components/markup-to-chat";
+import type { ConversationItem } from "@/lib/types-chat";
 import { loadProject } from "../../../context";
 
 export const metadata: Metadata = { title: "Značenie výkresu" };
@@ -18,7 +20,7 @@ export default async function MarkupPage({ params, searchParams }: {
 }) {
   const { id, docId } = await params;
   const sp = await searchParams;
-  const { may, team, meId } = await loadProject(id);
+  const { may, team, meId, membership } = await loadProject(id);
   if (!may("document.read") || !UUID.test(docId)) notFound();
   let d: DocumentDetail;
   try {
@@ -40,9 +42,10 @@ export default async function MarkupPage({ params, searchParams }: {
     if (e instanceof ApiError && e.status !== 401) return <p className="text-sm text-red-700">{e.message}</p>;
     throw e;
   }
-  const [markups, shares] = await Promise.all([
+  const [markups, shares, convs] = await Promise.all([
     api<Markup[]>(`/document-versions/${version.id}/markups`),
     api<MarkupShare[]>(`/documents/${docId}/markup-shares`),
+    api<ConversationItem[]>(`/organizations/${membership.organization_id}/chat/conversations`).catch(() => [] as ConversationItem[]),
   ]);
   const page = Math.min(Math.max(1, Number(sp.page) || 1), info.page_count);
   const members = team.filter((m) => m.user_id !== meId).map((m) => ({ user_id: m.user_id, name: m.full_name ?? m.email ?? "kolega" }));
@@ -68,7 +71,8 @@ export default async function MarkupPage({ params, searchParams }: {
         pageCount={info.page_count} initialPage={page} markups={markups} members={members}
         olderVersions={ready.filter((v) => v.version_no < version.version_no).map((v) => ({ id: v.id, version_no: v.version_no }))}
         canIssue={may("quality.write")} canTask={may("tasks.manage")} />
-      <div className="xl:max-w-[340px] xl:self-end xl:w-full">
+      <div className="grid gap-4 md:grid-cols-2 xl:ml-auto xl:w-[700px]">
+        <MarkupToChat versionId={version.id} page={page} conversations={convs} />
         <MarkupSharePanel versionId={version.id} page={page} pageCount={info.page_count} members={members} shares={shares} canShare={info.can_share} />
       </div>
     </div>

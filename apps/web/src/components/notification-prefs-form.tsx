@@ -4,11 +4,12 @@ import { saveNotificationPrefs } from "@/app/(app)/hr-actions";
 import { SubmitButton } from "./submit-button";
 import { FormMessage } from "./form-message";
 
-export type Prefs = { email_leave: boolean; email_hr_expiry: boolean; email_purchase: boolean; email_quality: boolean };
+export type Prefs = { email_leave: boolean; email_hr_expiry: boolean; email_purchase: boolean; email_quality: boolean; email_chat: boolean };
 const ROWS: [keyof Prefs, string, string][] = [
   ["email_leave", "Neprítomnosti", "Nová žiadosť, ktorú môžete schváliť, a rozhodnutie o vašej žiadosti."],
   ["email_hr_expiry", "Končiace doklady", "Školenia, preukazy a prehliadky, ktorým končí platnosť (vaše alebo tie, ktoré spravujete)."],
   ["email_purchase", "Objednávky", "Objednávka čakajúca na vaše schválenie a rozhodnutie o vašej objednávke."],
+  ["email_chat", "Chat", "Nová správa v konverzácii (najviac jeden e-mail za hodinu na konverzáciu; stlmené konverzácie nie)."],
   ["email_quality", "Kvalita a BOZP", "Nedostatok, ktorý vám pridelili alebo vrátili, a nové hlásenie BOZP na stavbe, ktorú vediete."],
 ];
 
