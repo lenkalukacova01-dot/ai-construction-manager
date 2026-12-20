@@ -1,6 +1,6 @@
 # Etapa 17 – AI čítanie PDF dokumentácie a faktúr
 
-Stav: **funkčné a otestované lokálne** (API 63/63 testov, web tsc + eslint + produkčný build). Kód je iba lokálne
+Stav: **funkčné a otestované lokálne** (API 64/64 testov, web tsc + eslint + produkčný build). Kód je iba lokálne
 (vetva `feat/ai-dokumenty`), nič nebolo odoslané na GitHub.
 
 ## Čo vzniklo
@@ -19,8 +19,13 @@ Stav: **funkčné a otestované lokálne** (API 63/63 testov, web tsc + eslint +
 - Kontroly: faktúra adresovaná vašej firme, kontrolná číslica IČO a IBAN, základ + DPH = celkom, zodpovedajúca sadzba DPH,
   splatnosť, dodávateľ v registri, **IBAN iný ako v registri (varovanie pred podvodnou faktúrou)**, duplicita,
   **porovnanie s objednávkou** (rovnaký dodávateľ a stavba, rozdiel základu, zhoda čísla objednávky).
-- „Vytvoriť návrh faktúry z PDF“: iba z **potvrdených** údajov, ako návrh (draft) s jedným riadkom za základ dane,
-  voliteľne priradený k objednávke. Sadzba DPH sa určí zo súm, inak ju treba zvoliť. Rozporné sumy alebo duplicitu odmietne.
+- **Rozpis po riadkoch** (doplnené na požiadanie): popis, množstvo, jednotka, cena za jednotku, sadzba DPH a suma riadku,
+  každý so stranou a doslovným úryvkom. Kontroly: množstvo × cena = suma v každom riadku, súčet riadkov = základ dane,
+  DPH podľa sadzieb v riadkoch = DPH na faktúre (aj pri zmiešaných sadzbách 5 % a 23 %).
+- „Vytvoriť návrh faktúry z PDF“: iba z **potvrdených** údajov, ako návrh (draft), voliteľne priradený k objednávke.
+  Z potvrdených riadkov vzniknú riadky faktúry s vlastnými sadzbami; ich súčet musí sedieť so základom dane, inak sa
+  faktúra nevytvorí. Bez potvrdených riadkov vznikne jeden riadok za základ. Keď DPH v systéme po riadkoch nesedí
+  s PDF, faktúra vznikne s upozornením. Rozporné sumy alebo duplicitu odmietne.
 
 **Jazykový model a OCR**
 - V skúšobnom režime pracujú iba pravidlá (zadarmo, bez kľúča).
@@ -56,12 +61,14 @@ Platia limity a vypnutie AI z Nastavenia AI. Každý beh sa zapíše do auditu A
   po súhlase správcu (ako v etape 16).
 - AI nepotvrdzuje statickú bezpečnosť ani zákonnú zhodu. Upozornenie je pri každom čítaní.
 
-## Testy (`tests/test_ai_documents.py`, 3 nové; spolu 63 passed)
+## Testy (`tests/test_ai_documents.py`, 4 nové; spolu 64 passed)
 - Technická správa: profesia, parametre so stranou a úryvkom, potvrdenie / zamietnutie / vrátenie, majster nesmie
   potvrdiť, cudzia firma nič nevidí, trigger a nemennosť v databáze, audit, sken v skúšobnom režime, iný typ súboru
   než PDF, poškodené PDF, subdodávateľ.
 - Faktúra: všetky údaje a kontroly, zhoda s objednávkou, vytvorenie návrhu faktúry z potvrdených údajov, právo majstra,
   duplicita, podvodná faktúra (iný IBAN, vyššia suma, iný odberateľ), zamietnutý údaj sa nepočíta.
+- Riadky: rozpoznanie dvoch riadkov, chýbajúci potvrdený riadok zastaví vytvorenie, riadok s chybným súčinom,
+  riadky z modelu (zhoda s pravidlom, nevalidné riadky vypadnú), zmiešané sadzby DPH a upozornenie na nesúlad DPH.
 - Model (cez simulovaného poskytovateľa): overené aj vymyslené úryvky, OCR skenu s obrázkami, výpadok a nečitateľná
   odpoveď, poskytovateľ bez obrázkov, vypnutá AI.
 
@@ -72,6 +79,6 @@ príliš vysokú spoľahlivosť.
 ## Čo nie je hotové
 - Nič sa netestovalo so skutočným poskytovateľom, lebo na serveri nie sú kľúče. Overené je to so simulovanou odpoveďou
   v tvare OpenAI API.
-- Riadky faktúry sa nevyťažujú po položkách. Návrh faktúry má jeden riadok za základ dane, ktorý treba v návrhu
-  rozpísať, keď je to potrebné.
+- Riadky sa rozpoznávajú pravidlom v tvare „popis množstvo MJ cena [DPH %] suma“ na jednom riadku. Netypické tabuľky
+  (viacriadkové popisy, stĺpce v inom poradí) spoľahlivo prečíta až jazykový model.
 - OCR číta najviac 3 strany skenu. Výkresy (DWG/IFC) a porovnávanie revízií medzi sebou prídu v ďalších etapách.

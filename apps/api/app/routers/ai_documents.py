@@ -147,7 +147,7 @@ def _values(findings: list[FindingOut]) -> dict[str, tuple[str, bool]]:
     """Kľúč → (hodnota, potvrdená?). Potvrdený údaj má prednosť, zamietnuté sa ignorujú, inak najspoľahlivejší návrh."""
     best: dict[str, FindingOut] = {}
     for f in findings:
-        if f.status == "rejected":
+        if f.status == "rejected" or f.category == "invoice.line":
             continue
         cur = best.get(f.category)
         rank = (f.status == "confirmed", f.confidence or 0)
@@ -188,7 +188,15 @@ async def _invoice_checks(conn: AsyncConnection, org: UUID, project_id: UUID, pe
         diff = net + vat - gross
         checks.append(Check(code="totals", label="Súčet základ + DPH = celkom", status="ok" if abs(diff) <= Decimal("0.01") else "fail",
                             detail=f"{net} + {vat} = {net + vat} (na faktúre celkom {gross})."))
-        if net > 0 and vat > 0:
+        line_rates = [ln for f in findings if f.category == "invoice.line" and f.status != "rejected"
+                      and (ln := ad.parse_line_value(f.value))]
+        if line_rates and all(ln["vat_rate"] is not None for ln in line_rates):
+            expected = sum(((ln["net"] * ln["vat_rate"] / 100).quantize(Decimal("0.01")) for ln in line_rates), Decimal(0))
+            ok = abs(expected - vat) <= Decimal("0.02")
+            checks.append(Check(code="vat_rate", label="Sadzba DPH", status="ok" if ok else "fail",
+                                detail=f"DPH podľa sadzieb v riadkoch je {expected}" + (" a zhoduje sa s faktúrou." if ok
+                                       else f", na faktúre je {vat}.")))
+        elif net > 0 and vat > 0:
             rates = [r for r in (23, 19, 5) if abs((net * r / 100).quantize(Decimal("0.01")) - vat) <= Decimal("0.02")]
             checks.append(Check(code="vat_rate", label="Sadzba DPH", status="ok" if rates else "warn",
                                 detail=f"DPH zodpovedá sadzbe {rates[0]} %." if rates
@@ -196,6 +204,26 @@ async def _invoice_checks(conn: AsyncConnection, org: UUID, project_id: UUID, pe
     else:
         checks.append(Check(code="totals", label="Súčet základ + DPH = celkom", status="unknown",
                             detail="Na kontrolu chýba niektorá zo súm (základ, DPH, celkom)."))
+
+    lines = [ln for f in findings if f.category == "invoice.line" and f.status != "rejected" and (ln := ad.parse_line_value(f.value))]
+    if lines:
+        bad = [i + 1 for i, ln in enumerate(lines)
+               if abs((ln["quantity"] * ln["unit_price"]).quantize(Decimal("0.01")) - ln["net"]) > Decimal("0.01")]
+        total = sum((ln["net"] for ln in lines), Decimal(0))
+        if bad:
+            checks.append(Check(code="lines", label="Riadky faktúry", status="fail",
+                                detail=f"Množstvo × cena nesedí so sumou v riadkoch {', '.join(map(str, bad))}."))
+        elif net is None:
+            checks.append(Check(code="lines", label="Riadky faktúry", status="unknown",
+                                detail=f"Súčet {len(lines)} riadkov je {total}; základ dane na porovnanie chýba."))
+        else:
+            ok = abs(total - net) <= Decimal("0.01")
+            checks.append(Check(code="lines", label="Riadky faktúry", status="ok" if ok else "warn",
+                                detail=f"Súčet {len(lines)} riadkov {total} " + ("sa zhoduje so základom dane." if ok
+                                       else f"sa líši od základu dane {net} – niektorý riadok chýba alebo je navyše.")))
+    else:
+        checks.append(Check(code="lines", label="Riadky faktúry", status="warn",
+                            detail="Riadky sa nepodarilo rozpoznať; faktúra sa vytvorí s jedným riadkom za základ dane."))
 
     issue, due = g("invoice.issue_date"), g("invoice.due_date")
     if issue and due:
@@ -439,8 +467,11 @@ async def invoice_from_pdf(analysis_id: UUID, body: InvoiceFromPdf, conn: AsyncC
     if a.kind != "invoice" or a.status != "ok":
         raise HTTPException(422, "Faktúru možno vytvoriť iba z úspešnej analýzy faktúry.")
     confirmed: dict[str, str] = {}
+    confirmed_lines = [ad.parse_line_value(f.value) for f in a.findings if f.status == "confirmed" and f.category == "invoice.line"]
+    if any(ln is None for ln in confirmed_lines):
+        raise HTTPException(422, "Niektorý potvrdený riadok faktúry nie je úplný. Zamietnite ho.")
     for f in a.findings:
-        if f.status == "confirmed":
+        if f.status == "confirmed" and f.category != "invoice.line":
             if f.category in confirmed and confirmed[f.category] != f.value:
                 raise HTTPException(422, f"Údaj „{f.label}“ má potvrdené dve rôzne hodnoty. Jednu zamietnite.")
             confirmed[f.category] = f.value
@@ -455,6 +486,11 @@ async def invoice_from_pdf(analysis_id: UUID, body: InvoiceFromPdf, conn: AsyncC
         raise HTTPException(422, "Potvrdený základ dane musí byť kladná suma.")
     if vat is not None and gross is not None and abs(net + vat - gross) > Decimal("0.01"):
         raise HTTPException(422, "Potvrdené sumy nesedia (základ + DPH ≠ celkom). Opravte alebo zamietnite chybný údaj.")
+    if confirmed_lines:
+        lines_total = sum((ln["net"] for ln in confirmed_lines), Decimal(0))
+        if abs(lines_total - net) > Decimal("0.01"):
+            raise HTTPException(422, f"Súčet potvrdených riadkov ({lines_total}) sa nezhoduje so základom dane ({net}). "
+                                     "Potvrďte všetky riadky alebo zamietnite chybný.")
     vat_mode, rate = body.vat_mode, body.vat_rate
     if vat_mode is None:
         if vat is not None and vat == 0:
@@ -462,6 +498,8 @@ async def invoice_from_pdf(analysis_id: UUID, body: InvoiceFromPdf, conn: AsyncC
         vat_mode = VatMode.standard
     if vat_mode != VatMode.standard:
         rate = Decimal(0)
+    elif rate is None and confirmed_lines and all(ln["vat_rate"] is not None for ln in confirmed_lines):
+        pass                                   # sadzby sú v riadkoch
     elif rate is None:
         if vat is None:
             raise HTTPException(422, "Potvrďte sumu DPH alebo zvoľte sadzbu DPH.")
@@ -496,14 +534,24 @@ async def invoice_from_pdf(analysis_id: UUID, body: InvoiceFromPdf, conn: AsyncC
             variable_symbol=vs if vs and vs.isdigit() and len(vs) <= 10 else None,
             note=f"Vytvorené z PDF „{row['title']}“ (verzia {a.version_no}) cez AI čítanie; údaje skontroloval a potvrdil používateľ.",
             purchase_order_id=body.purchase_order_id)
-        line_in = LineIn(description=f"Podľa faktúry {confirmed['invoice.number']}"[:500], quantity=Decimal(1), unit="kpl",
-                         unit_price=net, vat_rate=rate, budget_code=body.budget_code, cost_type=body.cost_type)
+        if confirmed_lines:
+            line_ins = [LineIn(description=ln["description"], quantity=ln["quantity"], unit=ln["unit"],
+                               unit_price=ln["unit_price"].quantize(Decimal("0.0001")),
+                               vat_rate=Decimal(0) if vat_mode != VatMode.standard else Decimal(ln["vat_rate"] if ln["vat_rate"] is not None
+                                                                                               else rate),
+                               budget_code=body.budget_code, cost_type=body.cost_type) for ln in confirmed_lines]
+        else:
+            line_ins = [LineIn(description=f"Podľa faktúry {confirmed['invoice.number']}"[:500], quantity=Decimal(1), unit="kpl",
+                               unit_price=net, vat_rate=rate, budget_code=body.budget_code, cost_type=body.cost_type)]
     except ValidationError as e:
         msg = "; ".join(str(err.get("msg", "")).removeprefix("Value error, ") for err in e.errors())
         raise HTTPException(422, f"Potvrdené údaje nie sú platné: {msg}") from None
     inv = await create_invoice(row["project_id"], inv_in, conn)
-    inv = await add_line(inv.id, line_in, conn)
+    for line_in in line_ins:
+        inv = await add_line(inv.id, line_in, conn)
     warning = None
     if gross is not None and inv.total_gross != gross:
         warning = f"Súčet faktúry v systéme ({inv.total_gross}) sa líši od sumy na PDF ({gross}). Skontrolujte riadky."
-    return {"invoice_id": str(inv.id), "total_gross": str(inv.total_gross), "warning": warning}
+    if warning is None and vat is not None and inv.total_vat != vat:
+        warning = f"DPH vo faktúre ({inv.total_vat}) sa líši od DPH na PDF ({vat}) – zaokrúhlenie po riadkoch? Skontrolujte."
+    return {"invoice_id": str(inv.id), "total_gross": str(inv.total_gross), "lines": len(line_ins), "warning": warning}

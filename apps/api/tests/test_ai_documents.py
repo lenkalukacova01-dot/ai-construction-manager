@@ -141,7 +141,12 @@ async def test_invoice_pdf_checks_po_match_and_invoice_creation(client, s3):
     assert v["invoice.issue_date"] == "2026-12-05" and v["invoice.due_date"] == "2026-12-19"
     assert v["invoice.total_net"] == "1000.00" and v["invoice.total_vat"] == "230.00" and v["invoice.total_gross"] == "1230.00"
     assert v["invoice.supplier_name"] == "Betón Plus s.r.o." and v["invoice.order_ref"] == po["number"]
-    for code in ("customer", "ico", "iban", "totals", "vat_rate", "dates", "supplier", "iban_registry", "duplicate", "po"):
+    lines = by_cat(a, "invoice.line")
+    assert [json.loads(x["value"]) for x in lines] == [
+        {"description": "Betón C25/30 XC2", "quantity": "8", "unit": "m3", "unit_price": "112.50", "vat_rate": 23, "net": "900.00"},
+        {"description": "Čerpanie betónu", "quantity": "2", "unit": "hod", "unit_price": "50.00", "vat_rate": 23, "net": "100.00"}]
+    assert lines[0]["source_verified"] and "112,50" in lines[0]["excerpt"] and lines[1]["page"] == 1
+    for code in ("customer", "ico", "iban", "totals", "vat_rate", "lines", "dates", "supplier", "iban_registry", "duplicate", "po"):
         assert check(a, code)["status"] == "ok", (code, check(a, code))
     assert a["purchase_orders"][0]["id"] == po["id"] and a["purchase_orders"][0]["reference_match"] is True
 
@@ -149,17 +154,22 @@ async def test_invoice_pdf_checks_po_match_and_invoice_creation(client, s3):
     r = await client.post(f"{API}/document-analyses/{a['id']}/invoice", headers=pm.headers, json={})
     assert r.status_code == 422 and "potvrďte" in r.json()["detail"]
     for f in a["findings"]:
-        await decide(client, pm, f["id"])
+        await decide(client, pm, f["id"], "rejected" if f["id"] == lines[1]["id"] else "confirmed")
+    r = await client.post(f"{API}/document-analyses/{a['id']}/invoice", headers=pm.headers, json={})
+    assert r.status_code == 422 and "riadkov" in r.json()["detail"]                    # chýba riadok → nesedí základ
+    await decide(client, pm, lines[1]["id"])
     r = await client.post(f"{API}/document-analyses/{a['id']}/invoice", headers=foreman.headers, json={})
     assert r.status_code == 403                                             # majster faktúry nezadáva
     r = await client.post(f"{API}/document-analyses/{a['id']}/invoice", headers=pm.headers, json={"purchase_order_id": po["id"]})
     assert r.status_code == 201, r.text
     inv_id = r.json()["invoice_id"]
-    assert r.json()["total_gross"] == "1230.00" and r.json()["warning"] is None
+    assert r.json()["total_gross"] == "1230.00" and r.json()["warning"] is None and r.json()["lines"] == 2
     inv = (await client.get(f"{API}/invoices/{inv_id}", headers=pm.headers)).json()
     assert inv["status"] == "draft" and inv["number"] == "2026-0457" and inv["partner_ico"] == sup_ico
     assert inv["purchase_order_id"] == po["id"] and inv["total_vat"] == "230.00" and "PDF" in inv["note"]
     assert inv["due_date"] == "2026-12-19" and inv["variable_symbol"] == "20260457"
+    assert [(x["description"], x["quantity"], x["unit"], x["net_amount"]) for x in inv["lines"]] == [
+        ("Betón C25/30 XC2", "8.0000", "m3", "900.00"), ("Čerpanie betónu", "2.0000", "hod", "100.00")]
 
     # druhýkrát nie – duplicita
     r = await client.post(f"{API}/document-analyses/{a['id']}/invoice", headers=pm.headers, json={})
@@ -169,12 +179,14 @@ async def test_invoice_pdf_checks_po_match_and_invoice_creation(client, s3):
 
     # podvodná faktúra: iný IBAN ako v registri, vyššia suma ako objednávka, nie je adresovaná nám
     fake_iban = ps.iban_sk("11000000002612345678")
-    pdf = ps.invoice("99999999", sup_ico, fake_iban, number="2026-0999", net="1 200,00")
+    pdf = ps.invoice("99999999", sup_ico, fake_iban, number="2026-0999", net="1 200,00",
+                     lines=["Betón C25/30 XC2 8 m3 112,50 23 % 1 100,00", "Čerpanie betónu 2 hod 50,00 23 % 100,00"])
     d2 = await doc(client, s3, pm, p["id"], pdf, title="Podozrivá faktúra")
     b = await analyze(client, pm, d2, "invoice")
     assert check(b, "iban_registry")["status"] == "fail" and "podvod" in check(b, "iban_registry")["detail"]
     assert check(b, "customer")["status"] == "warn"
     assert check(b, "totals")["status"] == "fail"                            # 1200 + 230 ≠ 1230
+    assert check(b, "lines")["status"] == "fail" and "1" in check(b, "lines")["detail"]   # 8 × 112,50 ≠ 1 100
     assert check(b, "po")["status"] == "fail" and "200.00" in check(b, "po")["detail"]
     # potvrdené rozporné sumy faktúru nevytvoria
     for f in b["findings"]:
@@ -261,3 +273,38 @@ async def test_model_extraction_source_verification_and_vision_ocr(client, s3, m
     await put_settings(client, owner, oid, provider="mock", enabled=False)
     r = await client.post(f"{API}/documents/{d}/ai-analysis", headers=owner.headers, json={"kind": "technical"})
     assert r.status_code == 403 and runs(oid)[-1][2] == "disabled"
+
+
+async def test_model_invoice_lines_mixed_vat(client, s3, monkeypatch):
+    owner = Actor(unique_email("ail-owner"))
+    org = await register(client, owner, 8900031)
+    oid = org["id"]
+    p = await new_project(client, owner, oid, "AIL-1")
+    monkeypatch.setattr(get_settings(), "ai_openai_api_key", "sk-test-openai-1234567890")
+    await put_settings(client, owner, oid, provider="openai", allow_external=True)
+    sup_ico = ico(8900032)
+    answer = {"summary": "Faktúra so zmiešanými sadzbami.", "items": [
+        {"key": "invoice.line", "value": {"description": "Kniha – norma STN", "quantity": 1, "unit": "ks", "unit_price": 100, "vat_rate": 5,
+                                          "net": 100}, "page": 1, "excerpt": "Kniha – norma STN 1 ks 100,00 5 % 100,00", "confidence": 0.9},
+        {"key": "invoice.line", "value": {"description": "nevalidný", "quantity": 0, "unit_price": 1, "net": 0}, "page": 1},
+        {"key": "invoice.line", "value": "nie je objekt", "page": 1}]}
+    monkeypatch.setattr(ai_providers, "_transport", httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(answer)}}]})))
+    lines = ["Kniha – norma STN 1 ks 100,00 5 % 100,00", "Lešenie prenájom 10 deň 90,00 23 % 900,00"]
+    pdf = ps.invoice(org["ico"], sup_ico, ps.iban_sk("09000000005012345678"), number="77", lines=lines)
+    d = await doc(client, s3, owner, p["id"], pdf, title="Faktúra zmiešaná DPH")
+    a = await analyze(client, owner, d, "invoice")
+    ls = by_cat(a, "invoice.line")
+    assert len(ls) == 2                                                      # model a pravidlo sa zhodli, nevalidné vypadli
+    assert float(next(x for x in ls if "Kniha" in x["value"])["confidence"]) >= 0.9
+    assert check(a, "lines")["status"] == "ok"
+    assert check(a, "vat_rate")["status"] == "fail" and "212.00" in check(a, "vat_rate")["detail"]   # 5 + 207 ≠ 230
+    for f in a["findings"]:
+        await decide(client, owner, f["id"])
+    # DPH na PDF (230) nesedí so súčtom riadkov 5 + 207 = 212 → faktúra vznikne, ale s upozornením
+    r = await client.post(f"{API}/document-analyses/{a['id']}/invoice", headers=owner.headers, json={})
+    assert r.status_code == 201, r.text
+    assert r.json()["lines"] == 2 and r.json()["warning"]
+    inv = (await client.get(f"{API}/invoices/{r.json()['invoice_id']}", headers=owner.headers)).json()
+    assert sorted(float(x["vat_rate"]) for x in inv["lines"]) == [5, 23] and inv["total_vat"] == "212.00"
+

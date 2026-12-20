@@ -32,7 +32,11 @@ TECH = [["TECHNICKÁ SPRÁVA – STATICKÝ VÝPOČET",
          "±0,000 = 215,350 m n. m."],
         ["Základy", "Základové pásy z betónu C25/30 XC2, výstuž B500B."]]
 
-def invoice(own_ico, sup_ico, sup_iban, number="2026-0457", order_ref=None, net="1 000,00"):
+LINES = ["Betón C25/30 XC2 8 m3 112,50 23 % 900,00", "Čerpanie betónu 2 hod 50,00 23 % 100,00"]
+
+
+def invoice(own_ico, sup_ico, sup_iban, number="2026-0457", order_ref=None, net="1 000,00", lines=None):
+    items = lines
     lines = ["FAKTÚRA - DAŇOVÝ DOKLAD", f"Číslo faktúry: {number}",
              "Dodávateľ: Betón Plus s.r.o.",
              f"IČO: {sup_ico}  DIČ: 2021987654  IČ DPH: SK2021987654",
@@ -42,7 +46,8 @@ def invoice(own_ico, sup_ico, sup_iban, number="2026-0457", order_ref=None, net=
              "Variabilný symbol: 20260457"]
     if order_ref:
         lines.append(f"Číslo objednávky: {order_ref}")
-    lines += ["Betón C25/30 dodávka 8 m3", f"Základ dane: {net} EUR", "DPH spolu: 230,00 EUR", "Celkom k úhrade: 1 230,00 EUR"]
+    lines += ["Popis Množstvo MJ Cena/MJ DPH Spolu", *(LINES if items is None else items)]
+    lines += [f"Základ dane: {net} EUR", "DPH spolu: 230,00 EUR", "Celkom k úhrade: 1 230,00 EUR"]
     return make_pdf([lines])
 
 def iban_sk(bban: str) -> str:

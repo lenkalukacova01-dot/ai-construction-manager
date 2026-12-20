@@ -245,6 +245,7 @@ INVOICE_FIELDS: dict[str, str] = {
     "invoice.total_vat": "DPH spolu",
     "invoice.total_gross": "Celkom k úhrade",
     "invoice.order_ref": "Číslo objednávky na faktúre",
+    "invoice.line": "Riadok faktúry",
 }
 
 DATE_LABELS = {
@@ -288,6 +289,53 @@ def _first(pages: list[str], pattern: str, flags: int = re.IGNORECASE):
         if m:
             return pno, text, m
     return None
+
+UNITS = r"ks|kpl|m3|m³|m2|m²|bm|mb|m|t|kg|hod|h|bal|l|km|deň|dni|sada"
+LINE_RE = (r"^(?P<desc>[^\n]{3,200}?)\s+(?P<qty>\d+(?:[,.]\d+)?)\s*(?P<unit>" + UNITS + r")\.?\s+(?P<price>" + AMOUNT_RE[1:-1]
+           + r")\s*(?:€|EUR)?\s+(?:(?P<rate>0|5|19|23)\s*%\s+)?(?P<net>" + AMOUNT_RE[1:-1] + r")\s*(?:€|EUR)?\s*$")
+NOT_A_LINE = re.compile(r"z[áa]klad|dph|celkom|spolu|k [úu]hrade|zaokr|z[áa]loha|uhraden", re.IGNORECASE)
+
+
+def line_value(desc: str, qty: Decimal, unit: str, price: Decimal, rate: int | None, net: Decimal) -> str:
+    """Riadok faktúry ako kompaktný JSON (jedna hodnota návrhu, ktorú človek potvrdí alebo zamietne)."""
+    return json.dumps({"description": desc[:500], "quantity": f"{qty.normalize():f}", "unit": unit[:20], "unit_price": f"{price:.2f}",
+                       "vat_rate": rate, "net": f"{net:.2f}"}, ensure_ascii=False)
+
+
+def parse_line_value(value: str) -> dict | None:
+    """Overí tvar riadku (z pravidiel aj z modelu). Neplatný riadok → None."""
+    try:
+        d = json.loads(value)
+        desc = str(d["description"]).strip()
+        qty, price, net = Decimal(str(d["quantity"])), Decimal(str(d["unit_price"])), Decimal(str(d["net"]))
+        rate = d.get("vat_rate")
+        rate = None if rate in (None, "") else int(Decimal(str(rate)))
+    except (ValueError, KeyError, TypeError, ArithmeticError):
+        return None
+    if not desc or qty == 0 or price < 0 or rate not in (None, 0, 5, 19, 23):
+        return None
+    return {"description": desc[:500], "quantity": qty, "unit": (str(d.get("unit") or "ks").strip() or "ks")[:20],
+            "unit_price": price, "vat_rate": rate, "net": net.quantize(Decimal("0.01"))}
+
+
+def extract_lines(pages: list[str]) -> list[Finding]:
+    out: list[Finding] = []
+    for pno, text in enumerate(pages, start=1):
+        for m in re.finditer(LINE_RE, text, re.MULTILINE | re.IGNORECASE):
+            desc = m.group("desc").strip(" .:-")
+            if NOT_A_LINE.search(desc) or not re.search(r"[A-Za-zÁ-ž]{2}", desc):
+                continue
+            qty = Decimal(m.group("qty").replace(",", "."))
+            price, net = parse_amount(m.group("price")), parse_amount(m.group("net"))
+            if price is None or net is None:
+                continue
+            ok = abs((qty * price).quantize(Decimal("0.01")) - net) <= Decimal("0.01")
+            rate = int(m.group("rate")) if m.group("rate") else None
+            out.append(Finding("invoice.line", f"Riadok {len(out) + 1}", line_value(desc, qty, m.group("unit"), price, rate, net), pno,
+                               m.group(0).strip()[:600], 0.8 if ok else 0.35, True))
+            if len(out) >= 50:
+                return out
+    return out
 
 
 def extract_invoice(pdf: PdfText, own: dict) -> Extraction:
@@ -365,7 +413,9 @@ def extract_invoice(pdf: PdfText, own: dict) -> Extraction:
 
     ex.findings.sort(key=lambda f: list(INVOICE_FIELDS).index(f.category) if f.category in INVOICE_FIELDS else 99)
     found = len(ex.findings)
-    ex.summary = (f"Z faktúry sa vyťažilo {found} z {len(INVOICE_FIELDS)} údajov hlavičky. "
+    lines = extract_lines(pages)
+    ex.findings.extend(lines)
+    ex.summary = (f"Z faktúry sa vyťažilo {found} z {len(INVOICE_FIELDS) - 1} údajov hlavičky a {len(lines)} riadkov. "
                   "Pred vytvorením faktúry v systéme ich skontrolujte a potvrďte.")
     return ex
 
@@ -388,6 +438,8 @@ INVOICE_PROMPT = """Si účtovný asistent. Z faktúry vyťaž údaje hlavičky.
 - dodávateľ je ten, kto faktúru vystavil (nie odberateľ),
 - dátumy vo formáte RRRR-MM-DD, sumy ako číslo s bodkou a dvoma desatinnými miestami,
 - ku každej položke uveď stranu a DOSLOVNÝ úryvok z dokumentu.
+- každý riadok faktúry (položku) uveď ako kľúč "invoice.line" s hodnotou objektom
+  {"description": "...", "quantity": 1, "unit": "ks", "unit_price": 0.00, "vat_rate": 23, "net": 0.00}.
 Povolené kľúče: """ + ", ".join(INVOICE_FIELDS) + """.
 Odpovedz IBA platným JSON v tvare:
 {"summary": "1-2 vety po slovensky", "items": [{"key": "invoice.number", "value": "...", "page": 1, "excerpt": "...",
@@ -451,14 +503,22 @@ def model_findings(kind: str, data: dict, pdf: PdfText | None, vision: bool) -> 
         if not isinstance(it, dict):
             continue
         key = str(it.get("key") or "").strip()[:60]
-        value = str(it.get("value") or "").strip()
+        raw = it.get("value")
+        value = json.dumps(raw, ensure_ascii=False) if isinstance(raw, dict) else str(raw or "").strip()
         if not key or not value:
             continue
         if kind == "invoice":
             if key not in INVOICE_FIELDS:
                 continue
             label = INVOICE_FIELDS[key]
-            value = _normalize_invoice_value(key, value)
+            if key == "invoice.line":
+                ln = parse_line_value(value)
+                value = (line_value(ln["description"], ln["quantity"], ln["unit"], ln["unit_price"], ln["vat_rate"], ln["net"])
+                         if ln else None)
+                if value is not None:
+                    label = f"Riadok {sum(1 for f in ex.findings if f.category == 'invoice.line') + 1}"
+            else:
+                value = _normalize_invoice_value(key, value)
             if value is None:
                 continue
         else:

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { decideFinding, runDocAnalysis } from "@/app/(app)/ai-actions";
-import { formatDate, formatDateTime, formatMoney } from "@/lib/i18n";
+import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/i18n";
 import { ANALYSIS_METHOD_LABEL, type AiCheck, type AiFinding, type DocAnalysis } from "@/lib/types-ai";
 import { ActionButton } from "./action-button";
 import { InvoiceFromPdfForm } from "./ai-forms";
@@ -12,7 +12,17 @@ const STATUS_TEXT: Record<AiFinding["status"], [string, "info" | "ok" | "neutral
   proposed: ["návrh AI", "info"], confirmed: ["potvrdené", "ok"], rejected: ["zamietnuté", "neutral"],
 };
 
+function lineText(value: string): string {
+  try {
+    const l = JSON.parse(value) as { description: string; quantity: string; unit: string; unit_price: string; vat_rate: number | null; net: string };
+    return `${l.description} · ${formatNumber(l.quantity)} ${l.unit} × ${formatMoney(l.unit_price)} = ${formatMoney(l.net)}${l.vat_rate !== null ? ` (DPH ${l.vat_rate} %)` : ""}`;
+  } catch {
+    return value;
+  }
+}
+
 function displayValue(f: AiFinding): string {
+  if (f.category === "invoice.line") return lineText(f.value);
   if (f.category.endsWith("_date")) return formatDate(f.value);
   if (f.category.startsWith("invoice.total_")) return formatMoney(f.value);
   return f.value;
@@ -107,7 +117,7 @@ export function AiDocPanel({ projectId, documentId, analyses, canRun, canInvoice
             {a.kind === "invoice" && a.status === "ok" && canInvoice && (
               <div className="rounded-lg border border-slate-200 p-4">
                 <h3 className="mb-1 text-sm font-semibold text-slate-900">Vytvoriť návrh faktúry z PDF</h3>
-                <p className="mb-3 text-xs text-slate-500">Použijú sa iba potvrdené údaje (dodávateľ, číslo, dátumy, základ dane). Faktúra vznikne ako návrh, schválenie zostáva na vás.</p>
+                <p className="mb-3 text-xs text-slate-500">Použijú sa iba potvrdené údaje (dodávateľ, číslo, dátumy, základ dane) a potvrdené riadky – ich súčet musí sedieť so základom. Bez potvrdených riadkov vznikne jeden riadok za základ dane. Faktúra vznikne ako návrh, schválenie zostáva na vás.</p>
                 <InvoiceFromPdfForm fields={{ ...fields, analysis_id: a.id }} orders={a.purchase_orders ?? []} />
               </div>
             )}
