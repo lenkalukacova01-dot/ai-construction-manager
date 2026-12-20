@@ -53,11 +53,12 @@ FROM diary.entries e
 TASK_SELECT = """
 SELECT t.id, t.project_id, p.project_number, p.name AS project_name, t.title, t.description, t.assignee_id,
        core.colleague_name(t.organization_id, t.assignee_id) AS assignee_name, t.due_date, t.priority, t.status,
-       t.completed_at, coalesce(t.due_date < current_date AND t.status IN ('open', 'in_progress'), false) AS overdue, t.version,
+       t.completed_at, coalesce(t.due_date < current_date AND t.status IN ('open', 'in_progress'), false) AS overdue,
+       t.activity_id, t.version,
        core.has_project_permission(t.project_id, 'tasks.manage') AS can_manage
 FROM tasks.tasks t LEFT JOIN projects.projects p ON p.id = t.project_id
 """
-TASK_UPDATABLE = {"title", "description", "assignee_id", "due_date", "priority", "status"}
+TASK_UPDATABLE = {"title", "description", "assignee_id", "due_date", "priority", "status", "activity_id"}
 
 
 async def _project_org(conn: AsyncConnection, project_id: UUID) -> UUID:
@@ -203,9 +204,10 @@ async def create_task(project_id: UUID, body: TaskCreate, conn: AsyncConnection 
     org = await _project_org(conn, project_id)
     new_id = uuid4()
     await conn.execute(
-        "INSERT INTO tasks.tasks (id, organization_id, project_id, title, description, assignee_id, due_date, priority)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-        [new_id, org, project_id, body.title, body.description, body.assignee_id, body.due_date, body.priority.value])
+        "INSERT INTO tasks.tasks (id, organization_id, project_id, title, description, assignee_id, due_date, priority, activity_id)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        [new_id, org, project_id, body.title, body.description, body.assignee_id, body.due_date, body.priority.value,
+         body.activity_id])
     return await _task(conn, new_id)
 
 

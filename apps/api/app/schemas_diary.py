@@ -117,6 +117,7 @@ class TaskCreate(StrictModel):
     assignee_id: UUID | None = None
     due_date: date | None = None
     priority: TaskPriority = TaskPriority.normal
+    activity_id: UUID | None = None
 
 
 class TaskUpdate(StrictModel):
@@ -126,6 +127,7 @@ class TaskUpdate(StrictModel):
     due_date: date | None = None
     priority: TaskPriority | None = None
     status: TaskStatus | None = None
+    activity_id: UUID | None = None
     version: int
 
 
@@ -143,6 +145,7 @@ class Task(BaseModel):
     status: TaskStatus
     completed_at: datetime | None
     overdue: bool
+    activity_id: UUID | None = None
     version: int
     can_manage: bool
 
