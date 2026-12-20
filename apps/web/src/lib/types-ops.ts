@@ -12,4 +12,6 @@ export type Operations = {
     low_stock: { material_id: string; code: string; name: string; unit: string; quantity: string; min_quantity: string }[] };
   attendance: null | { to_approve_entries: number; to_approve_hours: string };
   diary: null | { unsigned_entries: number; oldest_unsigned: string | null };
+  hr?: null | { leave_to_approve: number; absent_today: number; absent_names: string[];
+    documents_expired: number | null; documents_expiring: number | null };
 };

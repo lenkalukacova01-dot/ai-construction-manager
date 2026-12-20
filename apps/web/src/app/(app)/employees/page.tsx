@@ -6,6 +6,9 @@ import { can } from "@/lib/permissions";
 import { formatMoney } from "@/lib/i18n";
 import type { Member } from "@/lib/types";
 import { EMPLOYMENT_LABEL, type Employee } from "@/lib/types-workforce";
+import { DOC_TYPE_LABEL, type EmployeeDocument } from "@/lib/types-hr";
+import Link from "next/link";
+import { formatDate } from "@/lib/i18n";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
 import { setEmployeeActive } from "../attendance-actions";
@@ -26,11 +29,27 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   const users = members.filter((x) => x.status === "active" && !linked.has(x.user_id))
     .map((x) => ({ id: x.user_id, label: `${x.full_name || x.email} · ${x.role_name}` }))
     .filter((u, i, a) => a.findIndex((v) => v.id === u.id) === i);
+  const expiring = can(m, "hr.documents.read") ? await api<EmployeeDocument[]>(`/organizations/${org}/hr/expiring`) : [];
   const missingRate = rates ? employees.filter((e) => e.is_active && !e.hourly_cost).length : 0;
 
   return (
     <>
       <PageHeader title="Zamestnanci" subtitle="Pracovníci, ktorým sa zapisujú hodiny na stavbách" />
+      {expiring.length > 0 && (
+        <div className="mb-6">
+          <Card title={`Doklady s končiacou platnosťou (${expiring.length})`}>
+            <ul className="divide-y divide-slate-100 text-sm">
+              {expiring.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                  <Link href={`/employees/${d.employee_id}`} className="text-accent-700 hover:underline">{d.employee_name} · {d.title}</Link>
+                  <span className="text-slate-500">{DOC_TYPE_LABEL[d.doc_type]}</span>
+                  <Badge tone={d.expiry === "expired" ? "crit" : "warn"}>⚠ {d.expiry === "expired" ? "Neplatný od" : "Platí do"} {formatDate(d.valid_until)}</Badge>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+      )}
       <div className="grid gap-6 xl:grid-cols-3">
         <Card title={`Zoznam (${employees.length})`} className={manage ? "xl:col-span-2" : "xl:col-span-3"}
           actions={<a className="text-sm text-accent-700 hover:underline" href={showInactive ? "?" : "?inactive=1"}>{showInactive ? "Skryť neaktívnych" : "Zobraziť aj neaktívnych"}</a>}>
@@ -45,7 +64,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
                 <tbody className="divide-y divide-slate-100">
                   {employees.map((e) => (
                     <tr key={e.id} className={e.is_active ? undefined : "text-slate-400"}>
-                      <td className="py-2 pr-3 font-medium">{e.last_name} {e.first_name}
+                      <td className="py-2 pr-3 font-medium"><Link href={`/employees/${e.id}`} className="text-accent-700 hover:underline">{e.last_name} {e.first_name}</Link>
                         {e.user_id && <> <Badge tone="info">má účet</Badge></>}{!e.is_active && <> <Badge>neaktívny</Badge></>}</td>
                       <td className="py-2 pr-3">{e.personal_number ?? "—"}</td>
                       <td className="py-2 pr-3">{e.position ?? "—"}</td>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building2, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, ReceiptText, ScrollText, TrendingUp, Users, Warehouse } from "lucide-react";
+import { Building2, CalendarDays, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, ReceiptText, ScrollText, TrendingUp, Users, Warehouse } from "lucide-react";
 import type { Me, Membership } from "@/lib/types";
 import { can, canAny } from "@/lib/permissions";
 import { NavLinks, type NavItem } from "./nav-links";
@@ -12,6 +12,7 @@ export function AppShell({ me, membership, children }: { me: Me; membership: Mem
     { href: "/dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
     { href: "/projects", label: "Projekty", icon: <ClipboardList size={18} /> },
     ...(canAny(membership, "attendance.read.own", "attendance.read.assigned", "attendance.read.all") ? [{ href: "/attendance", label: "Dochádzka", icon: <Clock size={18} /> }] : []),
+    ...(canAny(membership, "leave.request.own", "leave.read.assigned", "leave.read.all", "leave.approve.assigned", "leave.approve.all") ? [{ href: "/leave", label: "Neprítomnosti", icon: <CalendarDays size={18} /> }] : []),
     ...(can(membership, "employees.read") ? [{ href: "/employees", label: "Zamestnanci", icon: <HardHat size={18} /> }] : []),
     ...(canAny(membership, "invoice.read.all", "invoice.read.assigned") ? [{ href: "/invoices", label: "Faktúry", icon: <ReceiptText size={18} /> }] : []),
     ...(canAny(membership, "invoice.read.all", "dashboard.finance.read") ? [{ href: "/cash-flow", label: "Cash flow", icon: <TrendingUp size={18} /> }] : []),

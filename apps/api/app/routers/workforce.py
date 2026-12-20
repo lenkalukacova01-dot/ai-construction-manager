@@ -113,6 +113,11 @@ async def my_employee(org_id: UUID, conn: AsyncConnection = Depends(user_db)) ->
     return await _employee(conn, row["id"]) if row["id"] else None
 
 
+@router.get("/employees/{employee_id}", response_model=Employee, summary="Detail zamestnanca")
+async def get_employee(employee_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Employee:
+    return await _employee(conn, employee_id)
+
+
 @router.post("/organizations/{org_id}/employees", response_model=Employee, status_code=201, summary="Pridať zamestnanca")
 async def create_employee(org_id: UUID, body: EmployeeCreate, conn: AsyncConnection = Depends(user_db)) -> Employee:
     await _org_member(conn, org_id)

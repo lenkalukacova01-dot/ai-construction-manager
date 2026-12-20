@@ -20,9 +20,10 @@ function Row({ label, value, warn, note, sub }: { label: string; value: string; 
 /** Prevádzkové karty MVP 2: faktúry a cash flow mesiaca, sklad, čakajúce schválenia. Sekcie bez oprávnenia sa nezobrazia. */
 export function OperationsCards({ ops }: { ops: Operations }) {
   const { invoices, stock, attendance, diary } = ops;
+  const hr = ops.hr ?? null;
   const pending = (attendance && attendance.to_approve_entries > 0) || (diary && diary.unsigned_entries > 0)
-    || (invoices && invoices.drafts_to_approve > 0);
-  if (!invoices && !stock && !attendance && !diary) return null;
+    || (invoices && invoices.drafts_to_approve > 0) || (hr && hr.leave_to_approve > 0);
+  if (!invoices && !stock && !attendance && !diary && !hr) return null;
   return (
     <div className="mb-6 grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
       {invoices && (
@@ -76,7 +77,20 @@ export function OperationsCards({ ops }: { ops: Operations }) {
           )}
         </Card>
       )}
-      {(attendance || diary || (invoices && invoices.drafts_to_approve > 0)) && (
+      {hr && (
+        <Card title="Ľudia" actions={<Link href="/leave" className="text-sm text-accent-700 hover:underline">Neprítomnosti</Link>}>
+          <dl className="divide-y divide-slate-100">
+            <Row label="Dnes neprítomní" value={String(hr.absent_today)} />
+            {hr.documents_expired !== null && <Row label="Neplatné doklady (BOZP, prehliadky…)" value={String(hr.documents_expired)} warn={hr.documents_expired > 0} />}
+            {hr.documents_expiring !== null && <Row label="Doklady s končiacou platnosťou" value={String(hr.documents_expiring)} warn={hr.documents_expiring > 0} />}
+          </dl>
+          {hr.absent_names.length > 0 && <p className="mt-2 text-sm text-slate-600">{hr.absent_names.join(", ")}{hr.absent_today > hr.absent_names.length ? " …" : ""}</p>}
+          {hr.documents_expired !== null && (hr.documents_expired > 0 || (hr.documents_expiring ?? 0) > 0) && (
+            <p className="mt-2 text-sm"><Link href="/employees" className="text-accent-700 hover:underline">Zobraziť doklady →</Link></p>
+          )}
+        </Card>
+      )}
+      {(attendance || diary || (invoices && invoices.drafts_to_approve > 0) || (hr && hr.leave_to_approve > 0)) && (
         <Card title="Čaká na vás">
           {!pending ? <p className="text-sm text-slate-500">Nič nečaká na schválenie ani podpis.</p> : (
             <ul className="flex flex-col gap-2 text-sm">
@@ -87,6 +101,9 @@ export function OperationsCards({ ops }: { ops: Operations }) {
               {diary && diary.unsigned_entries > 0 && (
                 <li><Link href="/projects" className="text-accent-700 hover:underline">
                   Podpísať denník: {diary.unsigned_entries} záznamov{diary.oldest_unsigned ? `, najstarší ${formatDate(diary.oldest_unsigned)}` : ""}</Link></li>
+              )}
+              {hr && hr.leave_to_approve > 0 && (
+                <li><Link href="/leave" className="text-accent-700 hover:underline">Schváliť neprítomnosti: {hr.leave_to_approve}</Link></li>
               )}
               {invoices && invoices.drafts_to_approve > 0 && (
                 <li><Link href="/invoices?f=draft" className="text-accent-700 hover:underline">Schváliť faktúry: {invoices.drafts_to_approve}</Link></li>
