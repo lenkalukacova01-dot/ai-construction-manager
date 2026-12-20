@@ -11,6 +11,8 @@ import { Alert, Badge, Card, EmptyState, ButtonLink, PageHeader, cx } from "@/co
 import { MonthlyBars } from "@/components/monthly-bars";
 import { TaskList } from "@/components/task-list";
 import type { Task } from "@/lib/types-diary";
+import type { Operations } from "@/lib/types-ops";
+import { OperationsCards } from "@/components/operations-cards";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -41,11 +43,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const scope = SCOPES[scopeKey] ?? SCOPES.open;
   const seesEconomy = canAny(membership, "controlling.read.all", "controlling.read.assigned");
   const qs = new URLSearchParams(scope.statuses.map((s) => ["status", s])).toString();
-  const [projects, members, economy, myTasks] = await Promise.all([
+  const [projects, members, economy, myTasks, ops] = await Promise.all([
     api<Page<Project>>(`/organizations/${orgId}/projects`, { query: { limit: "200" } }),
     can(membership, "users.read") ? api<Member[]>(`/organizations/${orgId}/members`) : Promise.resolve(null),
     seesEconomy ? api<CompanyOverview>(`/organizations/${orgId}/dashboard/economics${qs ? "?" + qs : ""}`) : Promise.resolve(null),
     can(membership, "tasks.own") ? api<Task[]>(`/organizations/${orgId}/my-tasks`) : Promise.resolve(null),
+    api<Operations>(`/organizations/${orgId}/dashboard/operations`),
   ]);
   const items = projects.items;
   const active = items.filter((p) => ACTIVE.has(p.status));
@@ -69,6 +72,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         )}
         {members && <Kpi label="Používatelia" value={String(members.filter((m) => m.status === "active").length)} href="/settings/users" note="aktívne členstvá" />}
       </div>
+
+      <OperationsCards ops={ops} />
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card title="Projekty podľa stavu" className="xl:col-span-2">

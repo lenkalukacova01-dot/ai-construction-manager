@@ -15,6 +15,7 @@ from .routers import (
     budgets,
     controlling,
     dashboard,
+    dashboard_ops,
     diary,
     documents,
     finance,
@@ -72,7 +73,8 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     for r in (me.router, organizations.router, invitations.router, projects.router, budgets.router, controlling.router,
-              documents.router, dashboard.router, workforce.router, diary.router, public.router, finance.router, stock.router,
+              documents.router, dashboard.router, dashboard_ops.router, workforce.router, diary.router, public.router,
+              finance.router, stock.router,
               audit.router):
         app.include_router(r, prefix="/api/v1")
     return app
