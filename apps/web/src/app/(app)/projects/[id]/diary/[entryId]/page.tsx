@@ -79,6 +79,7 @@ export default async function DiaryEntryPage({ params }: { params: Promise<{ id:
                   ) : <div className="flex aspect-[4/3] items-center justify-center rounded-lg bg-slate-100 text-xs text-slate-500">náhľad nedostupný</div>}
                   <p className="text-xs text-slate-700">{ph.caption ?? ph.file_name}</p>
                   <p className="text-[11px] text-slate-500">{ph.author_name ?? "—"} · {formatDateTime(ph.created_at)}{ph.after_signing && " · pridané po podpise"}</p>
+                  <Link href={`/projects/${id}/diary/${e.id}/photos/${ph.id}`} className="text-xs font-medium text-accent-600 underline">AI kontrola fotky</Link>
                   {e.can_edit && <ActionButton action={deletePhoto} variant="ghost" pendingText="…" confirm="Zmazať fotku?" fields={{ project_id: id, photo_id: ph.id }}>Zmazať</ActionButton>}
                 </li>
               ))}
