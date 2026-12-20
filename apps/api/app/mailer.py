@@ -17,16 +17,22 @@ def configured() -> bool:
     return bool(s.smtp_host and s.smtp_from)
 
 
-def build_message(to_email: str, to_name: str | None, subject: str, body: str, link: str | None) -> EmailMessage:
+def build_message(to_email: str, to_name: str | None, subject: str, body: str, link: str | None,
+                  external: bool = False) -> EmailMessage:
     s = get_settings()
     msg = EmailMessage()
     msg["From"] = s.smtp_from
     msg["To"] = formataddr((to_name or "", to_email))
     msg["Subject"] = subject
     msg["Message-ID"] = make_msgid(domain=(s.smtp_from or "acm").rsplit("@", 1)[-1].strip("> "))
-    text = body + (f"\n\nOtvoriť v aplikácii: {link}" if link else "")
-    text += ("\n\n—\nAutomatické upozornenie z AI Construction Manager."
-             " Upozornenia si nastavíte v aplikácii: menu vpravo hore → Moje upozornenia.")
+    if external:
+        # príjemca mimo aplikácie: iba odkaz, bez pokynov k nastaveniu upozornení
+        text = body + (f"\n\nOtvoriť výkres: {link}" if link else "")
+        text += "\n\n—\nOdoslané cez AI Construction Manager v mene používateľa uvedeného vyššie."
+    else:
+        text = body + (f"\n\nOtvoriť v aplikácii: {link}" if link else "")
+        text += ("\n\n—\nAutomatické upozornenie z AI Construction Manager."
+                 " Upozornenia si nastavíte v aplikácii: menu vpravo hore → Moje upozornenia.")
     msg.set_content(text)
     return msg
 

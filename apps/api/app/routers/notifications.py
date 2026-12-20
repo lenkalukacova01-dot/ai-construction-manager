@@ -72,7 +72,7 @@ async def run_notifications(batch: int = 100) -> RunResult:
         rows = await (await conn.execute("SELECT * FROM core.claim_emails(%s)", [batch])).fetchall()
     base = get_settings().public_app_url.rstrip("/")
     messages = [mailer.build_message(r["to_email"], r["to_name"], r["subject"], r["body"],
-                                     base + r["link_path"] if r["link_path"] else None) for r in rows]
+                                     base + r["link_path"] if r["link_path"] else None, external=r["external"]) for r in rows]
     try:
         results = await mailer.send_batch(messages) if messages else []
     except (OSError, smtplib.SMTPException) as e:

@@ -13,6 +13,8 @@ import { can } from "@/lib/permissions";
 import type { DocAnalysis } from "@/lib/types-ai";
 
 export const metadata: Metadata = { title: "Dokument" };
+const isDrawing = (mime: string, name: string) =>
+  mime === "application/pdf" || mime === "image/jpeg" || mime === "image/png" || name.toLowerCase().endsWith(".pdf");
 const STATUS = { ready: ["ok", "nahratá"], pending: ["warn", "nedokončená"], failed: ["crit", "neúspešná"] } as const;
 
 export default async function DocumentPage({ params }: { params: Promise<{ id: string; docId: string }> }) {
@@ -41,7 +43,12 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
                 <p className="font-medium">Verzia {v.version_no} · {v.file_name} <Badge tone={STATUS[v.status][0]}>{STATUS[v.status][1]}</Badge></p>
                 <p className="text-xs text-slate-500">{formatBytes(v.size_bytes)} · {v.created_by_name ?? "používateľ"} · {formatDateTime(v.uploaded_at ?? v.created_at)}{v.change_note ? ` · ${v.change_note}` : ""}</p>
               </div>
-              {v.status === "ready" && <ButtonLink variant="secondary" prefetch={false} href={`/projects/${id}/documents/download/${v.id}`}>Stiahnuť</ButtonLink>}
+              {v.status === "ready" && (
+                <span className="flex gap-2">
+                  {isDrawing(v.mime_type, v.file_name) && <ButtonLink variant="secondary" href={`/projects/${id}/documents/${d.id}/markup?version=${v.id}`}>Značiť / zdieľať</ButtonLink>}
+                  <ButtonLink variant="secondary" prefetch={false} href={`/projects/${id}/documents/download/${v.id}`}>Stiahnuť</ButtonLink>
+                </span>
+              )}
             </li>
           ))}
         </ul>
