@@ -38,11 +38,13 @@ SELECT i.id, i.project_id, p.project_number, p.name AS project_name, i.direction
             WHEN i.paid_amount < i.total_gross THEN 'partial' ELSE 'paid' END AS payment_state,
        (i.status = 'approved' AND i.paid_amount < i.total_gross AND i.due_date < current_date) AS overdue, i.version,
        (i.status = 'draft' AND core.has_project_permission(i.project_id, 'invoice.write')) AS can_edit,
-       (core.has_project_permission(i.project_id, 'invoice.approve')) AS can_approve
+       (core.has_project_permission(i.project_id, 'invoice.approve')) AS can_approve,
+       i.purchase_order_id, po.number AS purchase_order_number
 FROM finance.invoices i LEFT JOIN projects.projects p ON p.id = i.project_id
+LEFT JOIN procurement.purchase_orders po ON po.id = i.purchase_order_id
 """
 INVOICE_UPDATABLE = {"number", "partner_name", "partner_ico", "partner_dic", "partner_ic_dph", "issue_date", "tax_point_date",
-                     "due_date", "vat_mode", "variable_symbol", "note"}
+                     "due_date", "vat_mode", "variable_symbol", "note", "purchase_order_id"}
 LINE_COLS = "id, position, description, quantity, unit, unit_price, vat_rate, budget_code, cost_type, net_amount"
 
 
@@ -116,12 +118,12 @@ async def create_invoice(project_id: UUID, body: InvoiceCreate, conn: AsyncConne
     new_id = uuid4()
     await conn.execute(
         "INSERT INTO finance.invoices (id, organization_id, project_id, direction, number, partner_name, partner_ico, partner_dic,"
-        " partner_ic_dph, issue_date, tax_point_date, due_date, currency, vat_mode, variable_symbol, note)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        " partner_ic_dph, issue_date, tax_point_date, due_date, currency, vat_mode, variable_symbol, note, purchase_order_id)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         [new_id, proj["organization_id"], project_id, body.direction.value,
          body.number if body.direction == Direction.received else None, body.partner_name, body.partner_ico, body.partner_dic,
          body.partner_ic_dph, body.issue_date, body.tax_point_date or body.issue_date, body.due_date, proj["currency"],
-         body.vat_mode.value, body.variable_symbol, body.note])
+         body.vat_mode.value, body.variable_symbol, body.note, body.purchase_order_id])
     return await _detail(conn, new_id)
 
 

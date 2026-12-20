@@ -64,9 +64,12 @@ class InvoiceCreate(Partner):
     vat_mode: VatMode = VatMode.standard
     variable_symbol: str | None = Field(None, pattern=r"^\d{1,10}$")
     note: str | None = Field(None, max_length=2000)
+    purchase_order_id: UUID | None = None
 
     @model_validator(mode="after")
     def _check(self):
+        if self.purchase_order_id and self.direction != Direction.received:
+            raise ValueError("K objednávke možno priradiť iba prijatú faktúru.")
         if self.direction == Direction.received and not self.number:
             raise ValueError("Zadajte číslo faktúry dodávateľa.")
         if self.due_date < self.issue_date:
@@ -82,6 +85,7 @@ class InvoiceUpdate(Partner):
     vat_mode: VatMode | None = None
     variable_symbol: str | None = Field(None, pattern=r"^\d{1,10}$")
     note: str | None = Field(None, max_length=2000)
+    purchase_order_id: UUID | None = None
     version: int
 
 
@@ -169,6 +173,8 @@ class Invoice(BaseModel):
     version: int
     can_edit: bool
     can_approve: bool
+    purchase_order_id: UUID | None = None
+    purchase_order_number: str | None = None
 
 
 class VatRow(BaseModel):

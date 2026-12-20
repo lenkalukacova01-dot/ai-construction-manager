@@ -52,6 +52,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
               <div><dt className="text-slate-500">{received ? "Dodávateľ" : "Odberateľ"}</dt><dd className="font-medium">{inv.partner_name}</dd></div>
               <div><dt className="text-slate-500">IČO / IČ DPH</dt><dd>{[inv.partner_ico, inv.partner_ic_dph].filter(Boolean).join(" · ") || "—"}</dd></div>
               <div><dt className="text-slate-500">Variabilný symbol</dt><dd>{inv.variable_symbol ?? "—"}</dd></div>
+              {inv.purchase_order_id && <div><dt className="text-slate-500">Objednávka</dt><dd><a className="text-accent-700 hover:underline" href={`/orders/${inv.purchase_order_id}`}>{inv.purchase_order_number ?? "zobraziť"}</a></dd></div>}
               <div><dt className="text-slate-500">Vystavená</dt><dd>{formatDate(inv.issue_date)}</dd></div>
               <div><dt className="text-slate-500">Dodanie (DUZP)</dt><dd>{formatDate(inv.tax_point_date)}</dd></div>
               <div><dt className="text-slate-500">Splatnosť</dt><dd className={inv.overdue ? "font-semibold text-crit-600" : undefined}>{formatDate(inv.due_date)}</dd></div>

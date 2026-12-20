@@ -37,6 +37,7 @@ export async function createInvoice(_: FormState | undefined, fd: FormData): Pro
         partner_ico: text(fd, "partner_ico"), partner_dic: text(fd, "partner_dic"), partner_ic_dph: text(fd, "partner_ic_dph")?.toUpperCase(),
         issue_date: text(fd, "issue_date"), tax_point_date: text(fd, "tax_point_date"), due_date: text(fd, "due_date"),
         vat_mode: text(fd, "vat_mode") ?? "standard", variable_symbol: text(fd, "variable_symbol"), note: text(fd, "note"),
+        ...(text(fd, "purchase_order_id") ? { purchase_order_id: id(fd, "purchase_order_id") } : {}),
       },
     });
   } catch (e) {

@@ -12,6 +12,7 @@ export type Invoice = {
   variable_symbol: string | null; note: string | null; status: InvoiceStatus; approved_at: string | null; cancel_reason: string | null;
   total_net: string; total_vat: string; total_gross: string; paid_amount: string; remaining: string; payment_state: PaymentState;
   overdue: boolean; version: number; can_edit: boolean; can_approve: boolean;
+  purchase_order_id?: string | null; purchase_order_number?: string | null;
 };
 export type InvoiceLine = {
   id: string; position: number; description: string; quantity: string; unit: string; unit_price: string; vat_rate: string;
