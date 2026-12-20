@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Building2, CalendarDays, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, ReceiptText, ScrollText, ShieldCheck, ShoppingCart, TrendingUp, Truck, Users, Warehouse } from "lucide-react";
+import { Bell, Building2, CalendarDays, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, ReceiptText, ScrollText, ShieldCheck, Sparkles, Bot, ShoppingCart, TrendingUp, Truck, Users, Warehouse } from "lucide-react";
 import type { Me, Membership } from "@/lib/types";
 import { can, canAny } from "@/lib/permissions";
 import { NavLinks, type NavItem } from "./nav-links";
@@ -12,6 +12,7 @@ export function AppShell({ me, membership, children }: { me: Me; membership: Mem
   const items: NavItem[] = [
     { href: "/dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
     { href: "/projects", label: "Projekty", icon: <ClipboardList size={18} /> },
+    ...(can(membership, "ai.use") ? [{ href: "/ai", label: "AI asistent", icon: <Sparkles size={18} /> }] : []),
     ...(canAny(membership, "attendance.read.own", "attendance.read.assigned", "attendance.read.all") ? [{ href: "/attendance", label: "Dochádzka", icon: <Clock size={18} /> }] : []),
     ...(canAny(membership, "leave.request.own", "leave.read.assigned", "leave.read.all", "leave.approve.assigned", "leave.approve.all") ? [{ href: "/leave", label: "Neprítomnosti", icon: <CalendarDays size={18} /> }] : []),
     ...(can(membership, "employees.read") ? [{ href: "/employees", label: "Zamestnanci", icon: <HardHat size={18} /> }] : []),
@@ -23,6 +24,7 @@ export function AppShell({ me, membership, children }: { me: Me; membership: Mem
     ...(can(membership, "stock.read") ? [{ href: "/stock", label: "Sklad", icon: <Warehouse size={18} /> }] : []),
     ...(can(membership, "users.read") ? [{ href: "/settings/users", label: "Používatelia", icon: <Users size={18} /> }] : []),
     ...(can(membership, "org.settings.manage") ? [{ href: "/settings/organization", label: "Nastavenia firmy", icon: <Building2 size={18} /> }] : []),
+    ...(can(membership, "ai.settings.manage") ? [{ href: "/settings/ai", label: "Nastavenie AI", icon: <Bot size={18} /> }] : []),
     ...(can(membership, "audit.read") ? [{ href: "/audit", label: "Audit", icon: <ScrollText size={18} /> }] : []),
   ];
 

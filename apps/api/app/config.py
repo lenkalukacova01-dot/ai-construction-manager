@@ -48,6 +48,17 @@ class Settings(BaseSettings):
     # Tajný kľúč pre plánovanú úlohu (Vercel Cron posiela "Authorization: Bearer <CRON_SECRET>").
     cron_secret: str | None = None
 
+    # AI poskytovatelia: kľúče iba tu (premenné prostredia), nikdy v databáze ani v kóde. Ktorý poskytovateľ
+    # a model sa použije, si vyberá správca firmy v Nastavenia → AI; bez kľúča je poskytovateľ nedostupný.
+    ai_openai_api_key: str | None = None
+    ai_mistral_api_key: str | None = None
+    ai_gemini_api_key: str | None = None
+    ai_groq_api_key: str | None = None
+    ai_openrouter_api_key: str | None = None
+    ai_ollama_url: str | None = None       # napr. http://localhost:11434/v1 (lokálny model, údaje neopustia server)
+    ai_timeout_seconds: int = 60
+    ai_max_output_tokens: int = 1200
+
 
 @lru_cache
 def get_settings() -> Settings:

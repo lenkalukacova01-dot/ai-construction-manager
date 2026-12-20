@@ -63,6 +63,13 @@ Dokumenty sa ukladajú do S3-kompatibilného úložiska. Najjednoduchšie je Sup
 
 Bez nastavenia úložiska API pri dokumentoch vráti 503 a nič sa neukladá inde.
 
+### AI asistent
+
+Poskytovateľa AI si vyberá správca firmy v **Nastavenie AI** a môže ho kedykoľvek prepnúť. Bez kľúča beží skúšobný režim
+(odpoveď zostaví aplikácia z údajov, bez jazykového modelu). Kľúče sa vkladajú iba ako premenné prostredia API:
+`ACM_AI_MISTRAL_API_KEY`, `ACM_AI_GEMINI_API_KEY`, `ACM_AI_GROQ_API_KEY`, `ACM_AI_OPENROUTER_API_KEY`, `ACM_AI_OPENAI_API_KEY`,
+pre lokálny model `ACM_AI_OLLAMA_URL`. Externý poskytovateľ sa dá zapnúť iba s potvrdeným súhlasom správcu.
+
 ### E-mailové upozornenia
 
 Upozornenia (žiadosti o neprítomnosť a rozhodnutia, objednávky na schválenie, končiace doklady) sa zapisujú
