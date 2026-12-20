@@ -3,7 +3,7 @@ import { api } from "@/lib/api";
 import { can, canAny } from "@/lib/permissions";
 import { formatMoney, t } from "@/lib/i18n";
 import { PROJECT_STATUSES, type Member } from "@/lib/types";
-import { Card } from "@/components/ui";
+import { ButtonLink, Card } from "@/components/ui";
 import { loadProject } from "./context";
 import { ProjectForm } from "../project-form";
 import { updateProject } from "../actions";
@@ -38,6 +38,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             statuses={PROJECT_STATUSES.map((s) => ({ value: s, label: t(`projectStatus.${s}`) }))} />
         </Card>
         <div className="flex flex-col gap-6">
+          <Card title="Report stavby">
+            <p className="mb-3 text-sm text-slate-600">Prehľad ekonomiky, harmonogramu, nedostatkov, faktúr a denníka. Obsahuje iba časti, ktoré smiete vidieť.</p>
+            <div className="flex flex-wrap gap-2">
+              <ButtonLink variant="secondary" prefetch={false} href={`/projects/${project.id}/report?format=pdf`}>Stiahnuť PDF</ButtonLink>
+              <ButtonLink variant="secondary" prefetch={false} href={`/projects/${project.id}/report?format=xlsx`}>Stiahnuť Excel (XLSX)</ButtonLink>
+            </div>
+          </Card>
           <Card title={`Tím stavby (${team.length})`}>
             <ul className="divide-y divide-slate-100">
               {team.map((m) => (

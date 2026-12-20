@@ -65,11 +65,12 @@ def _check_secret(authorization: str | None) -> None:
 
 
 async def run_notifications(batch: int = 100) -> RunResult:
-    """Zaradí pripomenutia končiacich dokladov a odošle čakajúce e-maily."""
-    if not mailer.configured():
-        raise HTTPException(503, "Odosielanie e-mailov nie je nastavené (ACM_SMTP_HOST, ACM_SMTP_FROM). E-maily čakajú vo fronte.")
+    """Zaradí pripomenutia končiacich dokladov (aj do aplikácie), upratá staré upozornenia a odošle čakajúce e-maily."""
     async with service_transaction() as conn:
         queued = (await (await conn.execute("SELECT workforce.queue_expiry_emails() AS n")).fetchone())["n"]
+        await conn.execute("SELECT core.purge_inbox()")
+    if not mailer.configured():
+        raise HTTPException(503, "Odosielanie e-mailov nie je nastavené (ACM_SMTP_HOST, ACM_SMTP_FROM). E-maily čakajú vo fronte.")
     async with service_transaction() as conn:
         rows = await (await conn.execute("SELECT * FROM core.claim_emails(%s)", [batch])).fetchall()
     base = get_settings().public_app_url.rstrip("/")

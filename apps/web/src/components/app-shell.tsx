@@ -7,7 +7,9 @@ import { QUALITY_NAV_PERMISSIONS } from "@/lib/types-quality";
 import { switchOrganization, logoutEverywhere } from "@/app/(app)/actions";
 import { signOut } from "@/app/(auth)/actions";
 
-export function AppShell({ me, membership, unread = 0, children }: { me: Me; membership: Membership; unread?: number; children: React.ReactNode }) {
+export function AppShell({ me, membership, unread = 0, inbox = 0, children }: {
+  me: Me; membership: Membership; unread?: number; inbox?: number; children: React.ReactNode;
+}) {
   // Menu obsahuje iba moduly, ktoré sú implementované a na ktoré má používateľ oprávnenie.
   const items: NavItem[] = [
     { href: "/dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
@@ -52,6 +54,15 @@ export function AppShell({ me, membership, unread = 0, children }: { me: Me; mem
             <span className="text-sm font-semibold text-slate-800">{membership.organization_name}</span>
           )}
           <div className="ml-auto flex items-center gap-2">
+            <Link href="/notifications" aria-label={inbox ? `Upozornenia (${inbox} neprečítaných)` : "Upozornenia"}
+              className="relative flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100">
+              <Bell size={20} />
+              {inbox > 0 && (
+                <span className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-crit-600 px-1 text-center text-[11px] font-bold leading-5 text-white" aria-hidden>
+                  {inbox > 99 ? "99+" : inbox}
+                </span>
+              )}
+            </Link>
             <details className="relative">
               <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-2 text-sm hover:bg-slate-100">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-navy-800 text-xs font-bold text-white">
@@ -61,7 +72,7 @@ export function AppShell({ me, membership, unread = 0, children }: { me: Me; mem
               </summary>
               <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
                 <p className="truncate px-3 py-2 text-xs text-slate-500">{me.email}</p>
-                <Link href="/settings/notifications" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"><Bell size={16} />Moje upozornenia</Link>
+                <Link href="/settings/notifications" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"><Bell size={16} />Nastavenie upozornení</Link>
                 <form action={signOut}>
                   <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"><LogOut size={16} />Odhlásiť</button>
                 </form>

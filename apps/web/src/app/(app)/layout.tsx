@@ -7,5 +7,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Počet neprečítaných správ v menu; výpadok chatu nesmie zablokovať aplikáciu.
   const unread = await api<{ messages: number }>(`/organizations/${membership.organization_id}/chat/unread`)
     .then((r) => r.messages).catch(() => 0);
-  return <AppShell me={me} membership={membership} unread={unread}>{children}</AppShell>;
+  const inbox = await api<{ unread: number }>(`/organizations/${membership.organization_id}/inbox/unread`)
+    .then((r) => r.unread).catch(() => 0);
+  return <AppShell me={me} membership={membership} unread={unread} inbox={inbox}>{children}</AppShell>;
 }
