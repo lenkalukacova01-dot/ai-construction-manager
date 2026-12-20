@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Upozornenia" };
 type Item = { id: string; kind: string; title: string; body: string | null; link_path: string | null; read_at: string | null; created_at: string };
 const KIND: Record<string, string> = {
   leave_request: "Dovolenka", leave_decision: "Dovolenka", hr_expiry: "Platnosť dokladu", purchase_request: "Nákup",
-  purchase_decision: "Nákup", quality_issue: "Kvalita", safety_report: "BOZP", markup_share: "Výkres",
+  purchase_decision: "Nákup", approval_request: "Schvaľovanie", approval_decision: "Schvaľovanie", quality_issue: "Kvalita", safety_report: "BOZP", markup_share: "Výkres",
 };
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ unread?: string }> }) {
