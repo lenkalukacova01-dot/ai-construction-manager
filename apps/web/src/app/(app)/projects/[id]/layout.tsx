@@ -16,6 +16,7 @@ export default async function ProjectLayout({ children, params }: { children: Re
     ...(may("invoice.read") ? [{ slug: "invoices", label: "Faktúry" }] : []),
     ...(may("purchase.read") ? [{ slug: "orders", label: "Objednávky" }] : []),
     ...(may("controlling.read") ? [{ slug: "economics", label: "Ekonomika" }] : []),
+    ...(may("schedule.read") || may("controlling.read") ? [{ slug: "forecast", label: "Predikcia" }] : []),
     ...(may("document.read") ? [{ slug: "documents", label: "Dokumentácia" }] : []),
     ...(may("attendance.read") || (can(membership, "attendance.read.own") && assigned) ? [{ slug: "attendance", label: "Dochádzka" }] : []),
     ...(may("schedule.read") ? [{ slug: "schedule", label: "Harmonogram" }] : []),

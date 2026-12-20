@@ -50,10 +50,35 @@ export type ConsistencyIssue = {
 export type Consistency = { documents: number; analysed: number; issues: ConsistencyIssue[]; note: string };
 export type PriceSource = {
   source: "purchase_order" | "invoice" | "budget"; project_number: string | null; reference: string | null; on_date: string | null;
-  description: string; unit: string; unit_price: string; similarity: number;
+  description: string; unit: string; unit_price: string; similarity: number; match: "code" | "name";
 };
 export type PriceHint = {
   item_id: string; code: string; name: string; unit: string; unit_cost: string; samples: number; median: string | null; min: string | null;
-  max: string | null; latest: string | null; deviation_pct: string | null; flag: "ok" | "high" | "low" | "zero" | "no_data"; sources: PriceSource[];
+  max: string | null; latest: string | null; deviation_pct: string | null; flag: "ok" | "high" | "low" | "zero" | "no_data";
+  matched_by: "code" | "name" | null; sources: PriceSource[];
 };
 export type PriceHints = { budget_id: string; items: PriceHint[]; note: string };
+
+// ------------------------------------------------------------ predikcie
+export type Level = "low" | "medium" | "high";
+export type ScheduleDriver = {
+  activity_id: string; name: string; code: string | null; planned_end: string; projected_end: string; slip_days: number;
+  progress_pct: string; critical: boolean; reason: string;
+};
+export type ScheduleForecast = {
+  available: boolean; reason: string | null; planned_finish: string | null; baseline_finish: string | null; contract_finish: string | null;
+  projected_finish: string | null; delay_days: number | null; delay_vs_baseline_days: number | null; delay_vs_contract_days: number | null;
+  spi: string | null; progress_pct: string | null; planned_progress_pct: string | null; risk: Level | null; confidence: Level | null;
+  drivers: ScheduleDriver[];
+};
+export type CostDriver = {
+  code: string; name: string | null; planned_cost: string; actual_cost: string; committed: string; progress_pct: string | null;
+  forecast_cost: string; overrun: string; method: "progress" | "commitments" | "plan";
+};
+export type CostForecast = {
+  available: boolean; reason: string | null; currency: string | null; planned_cost: string | null; actual_cost: string | null; committed: string | null;
+  forecast_cost: string | null; overrun: string | null; overrun_pct: string | null; contract_value: string | null; forecast_margin: string | null;
+  forecast_margin_pct: string | null; cpi: string | null; progress_coverage_pct: string | null; risk: Level | null; confidence: Level | null;
+  drivers: CostDriver[];
+};
+export type Forecast = { project_id: string; as_of: string; schedule: ScheduleForecast; cost: CostForecast; method: string[]; note: string };

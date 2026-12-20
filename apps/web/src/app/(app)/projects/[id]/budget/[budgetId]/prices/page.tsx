@@ -35,7 +35,7 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
             <tbody className="divide-y divide-slate-100 align-top">
               {h.items.map((x) => (
                 <tr key={x.item_id}>
-                  <td className="py-2 pr-3"><span className="text-slate-500">{x.code}</span> {x.name}</td>
+                  <td className="py-2 pr-3"><span className="text-slate-500">{x.code}</span> {x.name}{x.matched_by && <span className="block text-xs text-slate-500">{x.matched_by === "code" ? "párované podľa kódu" : "párované podľa názvu"}</span>}</td>
                   <td className="pr-3">{x.unit}</td>
                   <td className="pr-3 text-right">{formatMoney(x.unit_cost)}</td>
                   <td className="pr-3 text-right font-medium">{x.median ? formatMoney(x.median) : "—"}{x.samples > 0 && <span className="block text-xs text-slate-500">{x.samples} cien</span>}</td>

@@ -162,6 +162,7 @@ class PriceSource(BaseModel):
     unit: str
     unit_price: Decimal
     similarity: float
+    match: Literal["code", "name"] = "name"
 
 
 class PriceHint(BaseModel):
@@ -177,6 +178,7 @@ class PriceHint(BaseModel):
     latest: Decimal | None
     deviation_pct: Decimal | None
     flag: Literal["ok", "high", "low", "zero", "no_data"]
+    matched_by: Literal["code", "name"] | None
     sources: list[PriceSource]
 
 
@@ -217,40 +219,52 @@ async def price_hints(budget_id: UUID, conn: AsyncConnection = Depends(user_db))
     items = await (await conn.execute("SELECT id, code, name, unit, unit_cost FROM budgets.budget_items WHERE budget_id = %s"
                                       " ORDER BY position, code LIMIT 500", [budget_id])).fetchall()
     org = b["organization_id"]
-    pool: list[tuple[PriceSource, set[str], str]] = []
+    pool: list[tuple[PriceSource, set[str], str, str | None]] = []
     # objednávky (schválené a ďalej) – RLS pustí iba tie, ktoré používateľ smie vidieť
     for r in await (await conn.execute("""
             SELECT l.description, l.unit, l.unit_price, coalesce(o.approved_at, o.created_at)::date AS on_date, o.number AS reference,
-                   p.project_number
+                   p.project_number, l.budget_code AS code
             FROM procurement.purchase_order_lines l JOIN procurement.purchase_orders o ON o.id = l.order_id
             JOIN projects.projects p ON p.id = o.project_id
             WHERE o.organization_id = %s AND o.status::text IN ('approved', 'partially_received', 'received', 'closed')
             ORDER BY o.created_at DESC LIMIT 3000""", [org])).fetchall():
-        pool.append((PriceSource(source="purchase_order", similarity=0, **r), _tokens(r["description"]), _unit(r["unit"])))
+        code = r.pop("code")
+        pool.append((PriceSource(source="purchase_order", similarity=0, **r), _tokens(r["description"]), _unit(r["unit"]), code))
     for r in await (await conn.execute("""
-            SELECT l.description, l.unit, l.unit_price, i.issue_date AS on_date, i.number AS reference, p.project_number
+            SELECT l.description, l.unit, l.unit_price, i.issue_date AS on_date, i.number AS reference, p.project_number,
+                   l.budget_code AS code
             FROM finance.invoice_lines l JOIN finance.invoices i ON i.id = l.invoice_id JOIN projects.projects p ON p.id = i.project_id
             WHERE i.organization_id = %s AND i.direction = 'received' AND i.status = 'approved' AND l.quantity > 0
             ORDER BY i.issue_date DESC LIMIT 3000""", [org])).fetchall():
-        pool.append((PriceSource(source="invoice", similarity=0, **r), _tokens(r["description"]), _unit(r["unit"])))
+        code = r.pop("code")
+        pool.append((PriceSource(source="invoice", similarity=0, **r), _tokens(r["description"]), _unit(r["unit"]), code))
     for r in await (await conn.execute("""
             SELECT bi.name AS description, bi.unit, bi.unit_cost AS unit_price, bb.approved_at::date AS on_date,
-                   'rozpočet v' || bb.version_no AS reference, p.project_number
+                   'rozpočet v' || bb.version_no AS reference, p.project_number, bi.code
             FROM budgets.budget_items bi JOIN budgets.budgets bb ON bb.id = bi.budget_id JOIN projects.projects p ON p.id = bb.project_id
             WHERE bb.organization_id = %s AND bb.status = 'approved' AND bb.project_id <> %s AND bi.unit_cost > 0
             ORDER BY bb.approved_at DESC LIMIT 3000""", [org, b["project_id"]])).fetchall():
-        pool.append((PriceSource(source="budget", similarity=0, **r), _tokens(r["description"]), _unit(r["unit"])))
+        code = r.pop("code")
+        pool.append((PriceSource(source="budget", similarity=0, **r), _tokens(r["description"]), _unit(r["unit"]), code))
 
     out: list[PriceHint] = []
     for it in items:
         toks, unit = _tokens(it["name"]), _unit(it["unit"])
         matches = []
-        for src, stoks, sunit in pool:
+        by_code = []
+        by_name = []
+        for src, stoks, sunit, scode in pool:
             if sunit != unit:
+                continue
+            if scode and scode.lower() == it["code"].lower():
+                # rovnaký kód položky ako v nahranom rozpočte (napr. kód z cenníka) = rovnaká položka
+                by_code.append(src.model_copy(update={"similarity": 1.0, "match": "code"}))
                 continue
             sim = _similar(toks, stoks)
             if sim >= THRESHOLD:
-                matches.append(src.model_copy(update={"similarity": round(sim, 2)}))
+                by_name.append(src.model_copy(update={"similarity": round(sim, 2)}))
+        # keď existujú ceny s rovnakým kódom, podobné názvy sa nepoužijú
+        matches = by_code or by_name
         matches.sort(key=lambda m: (-m.similarity, -(m.on_date or date.min).toordinal()))
         prices = [m.unit_price for m in matches]
         med = Decimal(statistics.median(prices)).quantize(Decimal("0.01")) if prices else None
@@ -265,10 +279,12 @@ async def price_hints(budget_id: UUID, conn: AsyncConnection = Depends(user_db))
                 flag = "high" if dev > DEVIATION else "low" if dev < -DEVIATION else "ok"
         out.append(PriceHint(item_id=it["id"], code=it["code"], name=it["name"], unit=it["unit"], unit_cost=it["unit_cost"],
                              samples=len(prices), median=med, min=min(prices) if prices else None, max=max(prices) if prices else None,
-                             latest=latest, deviation_pct=dev, flag=flag, sources=matches[:8]))
+                             latest=latest, deviation_pct=dev, flag=flag, matched_by="code" if by_code else "name" if by_name else None,
+                             sources=matches[:8]))
     return PriceHints(budget_id=budget_id, items=out,
                       note=f"Ceny pochádzajú iba z vašich schválených objednávok, schválených prijatých faktúr a schválených rozpočtov "
-                           f"iných stavieb, ktoré smiete vidieť. Porovnáva sa rovnaká jednotka a podobný názov; odchýlka nad "
+                           f"iných stavieb, ktoré smiete vidieť. Prednosť má rovnaký kód položky ako v nahranom rozpočte; "
+                           f"inak rovnaká jednotka a podobný názov. Odchýlka nad "
                            f"{DEVIATION} % od mediánu je označená. Nie je to cenová ponuka ani záväzná cena.")
 
 
