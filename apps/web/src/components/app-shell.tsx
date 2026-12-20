@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Bell, Building2, CalendarDays, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, ReceiptText, ScrollText, ShoppingCart, TrendingUp, Truck, Users, Warehouse } from "lucide-react";
+import { Bell, Building2, CalendarDays, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, ReceiptText, ScrollText, ShieldCheck, ShoppingCart, TrendingUp, Truck, Users, Warehouse } from "lucide-react";
 import type { Me, Membership } from "@/lib/types";
 import { can, canAny } from "@/lib/permissions";
 import { NavLinks, type NavItem } from "./nav-links";
+import { QUALITY_NAV_PERMISSIONS } from "@/lib/types-quality";
 import { switchOrganization, logoutEverywhere } from "@/app/(app)/actions";
 import { signOut } from "@/app/(auth)/actions";
 
@@ -18,6 +19,7 @@ export function AppShell({ me, membership, children }: { me: Me; membership: Mem
     ...(canAny(membership, "invoice.read.all", "dashboard.finance.read") ? [{ href: "/cash-flow", label: "Cash flow", icon: <TrendingUp size={18} /> }] : []),
     ...(canAny(membership, "purchase.read.all", "purchase.read.assigned") ? [{ href: "/orders", label: "Objednávky", icon: <ShoppingCart size={18} /> }] : []),
     ...(can(membership, "supplier.read") ? [{ href: "/suppliers", label: "Dodávatelia", icon: <Truck size={18} /> }] : []),
+    ...(canAny(membership, ...QUALITY_NAV_PERMISSIONS) ? [{ href: "/quality", label: "Kvalita a BOZP", icon: <ShieldCheck size={18} /> }] : []),
     ...(can(membership, "stock.read") ? [{ href: "/stock", label: "Sklad", icon: <Warehouse size={18} /> }] : []),
     ...(can(membership, "users.read") ? [{ href: "/settings/users", label: "Používatelia", icon: <Users size={18} /> }] : []),
     ...(can(membership, "org.settings.manage") ? [{ href: "/settings/organization", label: "Nastavenia firmy", icon: <Building2 size={18} /> }] : []),
