@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { api, toFormState, type FormState } from "@/lib/api";
+import { api, ApiError, toFormState, type FormState } from "@/lib/api";
 
 const UUID = /^[0-9a-f-]{36}$/;
 function id(fd: FormData, key: string): string {
@@ -111,4 +111,45 @@ export async function deleteHoliday(_: FormState | undefined, fd: FormData): Pro
 export async function suggestHolidays(_: FormState | undefined, fd: FormData): Promise<FormState> {
   return run(() => api(`/organizations/${id(fd, "org_id")}/holidays/suggest`, { method: "POST", query: { year: String(fd.get("year")) } }),
     "Štátne sviatky boli doplnené. Skontrolujte ich, prosím, podľa aktuálneho zákona.");
+}
+
+// ------------------------------------------------------------ skeny dokladov
+export type FileTicket = { file_id: string; upload_url: string; method: string; headers: Record<string, string>; expires_in: number };
+
+export async function startHrFileUpload(documentId: string, fileName: string, mimeType: string, size: number):
+  Promise<{ ok: true; ticket: FileTicket } | { ok: false; message: string }> {
+  if (!UUID.test(documentId)) return { ok: false, message: "Neplatný doklad." };
+  try {
+    const ticket = await api<FileTicket>(`/employee-documents/${documentId}/files`, {
+      method: "POST", body: { file_name: fileName, mime_type: mimeType || "application/octet-stream", size_bytes: size },
+    });
+    return { ok: true, ticket };
+  } catch (e) {
+    if (e instanceof ApiError) return { ok: false, message: e.fieldErrors[0]?.message ?? e.message };
+    throw e;
+  }
+}
+
+export async function completeHrFileUpload(fileId: string): Promise<{ ok: boolean; message?: string }> {
+  if (!UUID.test(fileId)) return { ok: false, message: "Neplatný súbor." };
+  try {
+    await api(`/employee-document-files/${fileId}/complete`, { method: "POST" });
+  } catch (e) {
+    if (e instanceof ApiError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function archiveHrFile(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  return run(() => api(`/employee-document-files/${id(fd, "file_id")}/archive`, { method: "POST", body: { version: Number(fd.get("version")) } }),
+    "Sken bol odstránený.");
+}
+
+export async function saveNotificationPrefs(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  return run(() => api(`/organizations/${id(fd, "org_id")}/notification-prefs`, {
+    method: "PUT",
+    body: { email_leave: fd.get("email_leave") === "on", email_hr_expiry: fd.get("email_hr_expiry") === "on", email_purchase: fd.get("email_purchase") === "on" },
+  }), "Nastavenia upozornení boli uložené.");
 }

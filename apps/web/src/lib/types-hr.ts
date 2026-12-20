@@ -34,8 +34,9 @@ export type CardView = { card: Card | null; can_manage: boolean };
 export type EmployeeDocument = {
   id: string; employee_id: string; employee_name: string | null; doc_type: DocType; title: string; doc_number: string | null;
   issuer: string | null; issued_on: string | null; valid_until: string | null; note: string | null; archived: boolean;
-  expiry: "valid" | "expiring" | "expired" | null; days_left: number | null; version: number;
+  expiry: "valid" | "expiring" | "expired" | null; days_left: number | null; version: number; files?: DocFile[];
 };
+export type DocFile = { id: string; file_name: string; mime_type: string; size_bytes: number; uploaded_at: string | null; version: number };
 export type DocumentsView = { items: EmployeeDocument[]; can_manage: boolean; warning_days: number };
 export type Balance = {
   employee_id: string; year: number; entitlement_days: string | null; carried_over_days: string; used_days: string;

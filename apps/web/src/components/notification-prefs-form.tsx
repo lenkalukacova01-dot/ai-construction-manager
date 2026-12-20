@@ -1,0 +1,29 @@
+"use client";
+import { useActionState } from "react";
+import { saveNotificationPrefs } from "@/app/(app)/hr-actions";
+import { SubmitButton } from "./submit-button";
+import { FormMessage } from "./form-message";
+
+export type Prefs = { email_leave: boolean; email_hr_expiry: boolean; email_purchase: boolean };
+const ROWS: [keyof Prefs, string, string][] = [
+  ["email_leave", "Neprítomnosti", "Nová žiadosť, ktorú môžete schváliť, a rozhodnutie o vašej žiadosti."],
+  ["email_hr_expiry", "Končiace doklady", "Školenia, preukazy a prehliadky, ktorým končí platnosť (vaše alebo tie, ktoré spravujete)."],
+  ["email_purchase", "Objednávky", "Objednávka čakajúca na vaše schválenie a rozhodnutie o vašej objednávke."],
+];
+
+export function NotificationPrefsForm({ orgId, prefs }: { orgId: string; prefs: Prefs }) {
+  const [state, action] = useActionState(saveNotificationPrefs, undefined);
+  return (
+    <form action={action} className="flex flex-col gap-4">
+      <input type="hidden" name="org_id" value={orgId} />
+      <FormMessage state={state} />
+      {ROWS.map(([name, label, hint]) => (
+        <label key={name} className="flex items-start gap-3 text-sm">
+          <input type="checkbox" name={name} defaultChecked={prefs[name]} className="mt-1 h-4 w-4" />
+          <span><span className="font-medium text-slate-900">{label}</span><br /><span className="text-slate-500">{hint}</span></span>
+        </label>
+      ))}
+      <SubmitButton className="self-start">Uložiť</SubmitButton>
+    </form>
+  );
+}

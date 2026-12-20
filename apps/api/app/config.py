@@ -34,6 +34,19 @@ class Settings(BaseSettings):
     s3_force_path_style: bool = False
     s3_url_ttl_seconds: int = 300
     document_max_bytes: int = 100 * 1024 * 1024
+    hr_file_max_bytes: int = 25 * 1024 * 1024
+
+    # E-mailové upozornenia cez SMTP (napr. Brevo, Mailgun, SES, Microsoft 365). Bez nastavenia zostávajú
+    # e-maily vo fronte (stav "pending") a úloha vráti 503 – nič sa neodošle inou cestou.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None          # napr. "Stavby s.r.o. <noreply@firma.sk>"
+    smtp_security: str = "starttls"      # starttls | ssl | none (none iba pre lokálny testovací server)
+    smtp_timeout_seconds: int = 20
+    # Tajný kľúč pre plánovanú úlohu (Vercel Cron posiela "Authorization: Bearer <CRON_SECRET>").
+    cron_secret: str | None = None
 
 
 @lru_cache

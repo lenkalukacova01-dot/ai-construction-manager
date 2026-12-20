@@ -9,8 +9,11 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 
+from .. import storage
+from ..config import get_settings as app_settings
 from ..deps import user_db
 from ..schemas_hr import (
     AbsenceRow,
@@ -23,7 +26,11 @@ from ..schemas_hr import (
     DocumentIn,
     DocumentsView,
     DocumentUpdate,
+    DownloadLink,
     EmployeeDocument,
+    FileArchiveIn,
+    FileUploadStart,
+    FileUploadTicket,
     Holiday,
     HolidayIn,
     HrSettings,
@@ -59,7 +66,12 @@ SELECT d.id, d.employee_id, e.last_name || ' ' || e.first_name AS employee_name,
             WHEN d.valid_until < current_date THEN 'expired'
             WHEN d.valid_until <= current_date + workforce.warning_days(d.organization_id) THEN 'expiring'
             ELSE 'valid' END AS expiry,
-       d.valid_until - current_date AS days_left
+       d.valid_until - current_date AS days_left,
+       coalesce((SELECT jsonb_agg(jsonb_build_object('id', f.id, 'file_name', f.file_name, 'mime_type', f.mime_type,
+                                                     'size_bytes', f.size_bytes, 'uploaded_at', f.uploaded_at, 'version', f.version)
+                                  ORDER BY f.created_at)
+                 FROM workforce.employee_document_files f
+                 WHERE f.document_id = d.id AND f.status = 'ready' AND f.record_status = 'active'), '[]'::jsonb) AS files
 FROM workforce.employee_documents d LEFT JOIN workforce.employees e ON e.id = d.employee_id
 """
 DOC_UPDATABLE = {"doc_type", "title", "doc_number", "issuer", "issued_on", "valid_until", "note", "record_status"}
@@ -224,6 +236,68 @@ async def update_document(doc_id: UUID, body: DocumentUpdate, conn: AsyncConnect
         raise HTTPException(422, "Platnosť nemôže skončiť pred dátumom vydania.")
     await versioned_update(conn, ("workforce", "employee_documents"), doc_id, body.version, changes, DOC_UPDATABLE)
     return await _doc(conn, doc_id)
+
+
+# ------------------------------------------------------------ skeny dokladov
+async def _file(conn: AsyncConnection, file_id: UUID) -> dict:
+    row = await (await conn.execute(
+        "SELECT id, organization_id, document_id, storage_key, file_name, mime_type, size_bytes, status, record_status, version"
+        " FROM workforce.employee_document_files WHERE id = %s", [file_id])).fetchone()
+    if row is None:
+        raise HTTPException(404, "Súbor neexistuje alebo k nemu nemáte prístup.")
+    return row
+
+
+@router.post("/employee-documents/{doc_id}/files", response_model=FileUploadTicket, status_code=201,
+             summary="Začať nahrávanie skenu dokladu")
+async def start_file_upload(doc_id: UUID, body: FileUploadStart, conn: AsyncConnection = Depends(user_db)) -> FileUploadTicket:
+    storage.ensure_configured()
+    s = app_settings()
+    if body.size_bytes > s.hr_file_max_bytes:
+        raise HTTPException(422, f"Sken je väčší ako povolených {s.hr_file_max_bytes // (1024 * 1024)} MB.")
+    row = await (await conn.execute("SELECT * FROM workforce.begin_hr_upload(%s, %s, %s, %s)",
+                                    [doc_id, body.file_name, body.mime_type, body.size_bytes])).fetchone()
+    ticket = storage.presign_upload(row["storage_key"], body.mime_type, body.size_bytes)
+    return FileUploadTicket(file_id=row["file_id"], upload_url=ticket["url"], method=ticket["method"], headers=ticket["headers"],
+                            expires_in=s.s3_url_ttl_seconds)
+
+
+@router.post("/employee-document-files/{file_id}/complete", response_model=EmployeeDocument,
+             summary="Dokončiť nahrávanie skenu (overí súbor v úložisku)")
+async def complete_file_upload(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> EmployeeDocument:
+    storage.ensure_configured()
+    f = await _file(conn, file_id)
+    if f["status"] != "pending":
+        raise HTTPException(409, "Nahrávanie tohto súboru už bolo ukončené.")
+    obj = storage.stat_object(f["storage_key"])
+    if obj is None:
+        raise HTTPException(409, "Súbor sa v úložisku zatiaľ nenachádza. Nahrajte ho a skúste to znova.")
+    ok = obj["size"] == f["size_bytes"]
+    await conn.execute("SELECT workforce.finish_hr_upload(%s, %s)", [file_id, ok])
+    if not ok:
+        # Neúspech sa zapíše (commit), používateľ dostane chybu a nahrá súbor znova.
+        return JSONResponse(status_code=422, content={"detail": "Nahratý súbor nezodpovedá ohlásenej veľkosti. Nahrajte ho znova."})
+    return await _doc(conn, f["document_id"])
+
+
+@router.get("/employee-document-files/{file_id}/download", response_model=DownloadLink,
+            summary="Krátkodobý odkaz na sken (zapíše sa do auditu)")
+async def download_file(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> DownloadLink:
+    storage.ensure_configured()
+    f = await _file(conn, file_id)
+    if f["status"] != "ready" or f["record_status"] != "active":
+        raise HTTPException(409, "Súbor nie je dostupný.")
+    await conn.execute("SELECT workforce.log_hr_download(%s)", [file_id])
+    return DownloadLink(url=storage.presign_download(f["storage_key"], f["file_name"], f["mime_type"]),
+                        expires_in=app_settings().s3_url_ttl_seconds)
+
+
+@router.post("/employee-document-files/{file_id}/archive", response_model=EmployeeDocument, summary="Odstrániť sken z dokladu")
+async def archive_file(file_id: UUID, body: FileArchiveIn, conn: AsyncConnection = Depends(user_db)) -> EmployeeDocument:
+    f = await _file(conn, file_id)
+    await versioned_update(conn, ("workforce", "employee_document_files"), file_id, body.version, {"record_status": "archived"},
+                           {"record_status"})
+    return await _doc(conn, f["document_id"])
 
 
 @router.get("/organizations/{org_id}/hr/expiring", response_model=list[EmployeeDocument],

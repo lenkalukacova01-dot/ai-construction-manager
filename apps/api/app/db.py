@@ -72,3 +72,14 @@ async def anon_transaction(meta: RequestMeta) -> AsyncIterator[AsyncConnection]:
                 (meta.request_id, meta.client_ip, meta.user_agent[:500]),
             )
             yield conn
+
+
+@asynccontextmanager
+async def service_transaction() -> AsyncIterator[AsyncConnection]:
+    """Transakcia pre plánované úlohy (rola `service_role`). Smie iba to, na čo má rola výslovne udelené EXECUTE."""
+    pool = await open_pool()
+    async with pool.connection() as conn:
+        async with conn.transaction():
+            await conn.execute("SET LOCAL ROLE service_role")
+            await conn.execute("SELECT set_config('request.jwt.claims', '{}', true)")
+            yield conn

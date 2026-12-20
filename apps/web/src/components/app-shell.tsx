@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building2, CalendarDays, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, ReceiptText, ScrollText, ShoppingCart, TrendingUp, Truck, Users, Warehouse } from "lucide-react";
+import { Bell, Building2, CalendarDays, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, ReceiptText, ScrollText, ShoppingCart, TrendingUp, Truck, Users, Warehouse } from "lucide-react";
 import type { Me, Membership } from "@/lib/types";
 import { can, canAny } from "@/lib/permissions";
 import { NavLinks, type NavItem } from "./nav-links";
@@ -56,6 +56,7 @@ export function AppShell({ me, membership, children }: { me: Me; membership: Mem
               </summary>
               <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
                 <p className="truncate px-3 py-2 text-xs text-slate-500">{me.email}</p>
+                <Link href="/settings/notifications" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"><Bell size={16} />Moje upozornenia</Link>
                 <form action={signOut}>
                   <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"><LogOut size={16} />Odhlásiť</button>
                 </form>

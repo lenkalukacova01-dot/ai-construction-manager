@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .schemas import StrictModel
 
@@ -147,6 +147,58 @@ class EmployeeDocument(BaseModel):
     expiry: str | None  # valid | expiring | expired | None (bez obmedzenia)
     days_left: int | None
     version: int
+    files: list["DocFile"] = []
+
+
+class DocFile(BaseModel):
+    id: UUID
+    file_name: str
+    mime_type: str
+    size_bytes: int
+    uploaded_at: datetime | None
+    version: int
+
+
+HR_FILE_MIME = {"application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic"}
+
+
+class FileUploadStart(StrictModel):
+    file_name: str = Field(min_length=1, max_length=255)
+    mime_type: str = Field(max_length=120)
+    size_bytes: int = Field(gt=0)
+
+    @field_validator("file_name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = v.strip().replace("\\", "_").replace("/", "_")
+        if not v or v in (".", ".."):
+            raise ValueError("Neplatný názov súboru.")
+        return v
+
+    @field_validator("mime_type")
+    @classmethod
+    def _mime(cls, v: str) -> str:
+        v = v.lower().strip()
+        if v not in HR_FILE_MIME:
+            raise ValueError("Sken musí byť PDF alebo obrázok (JPG, PNG, WEBP, HEIC).")
+        return v
+
+
+class FileUploadTicket(BaseModel):
+    file_id: UUID
+    upload_url: str
+    method: str
+    headers: dict[str, str]
+    expires_in: int
+
+
+class FileArchiveIn(StrictModel):
+    version: int
+
+
+class DownloadLink(BaseModel):
+    url: str
+    expires_in: int
 
 
 class DocumentsView(BaseModel):
@@ -281,3 +333,6 @@ class AbsenceSummary(BaseModel):
 
 class ExpiringDocument(EmployeeDocument):
     pass
+
+
+EmployeeDocument.model_rebuild()

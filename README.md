@@ -63,6 +63,21 @@ Dokumenty sa ukladajú do S3-kompatibilného úložiska. Najjednoduchšie je Sup
 
 Bez nastavenia úložiska API pri dokumentoch vráti 503 a nič sa neukladá inde.
 
+### E-mailové upozornenia
+
+Upozornenia (žiadosti o neprítomnosť a rozhodnutia, objednávky na schválenie, končiace doklady) sa zapisujú
+do fronty v databáze. Odosiela ich plánovaná úloha cez SMTP:
+
+1. U poskytovateľa e-mailov (napr. Brevo, Mailgun, Amazon SES) overiť doménu odosielateľa a získať SMTP údaje.
+2. Do API nastaviť `ACM_SMTP_HOST`, `ACM_SMTP_PORT`, `ACM_SMTP_USERNAME`, `ACM_SMTP_PASSWORD`, `ACM_SMTP_FROM`
+   a náhodný `ACM_CRON_SECRET` (pozri `apps/api/.env.example`).
+3. Naplánovať volanie `GET /api/v1/internal/notifications/run` s hlavičkou `Authorization: Bearer <ACM_CRON_SECRET>`,
+   napr. každých 15 minút (Vercel Cron, GitHub Actions alebo cron na serveri).
+
+Bez nastavenia SMTP e-maily čakajú vo fronte a úloha vráti 503; nič sa neodošle inou cestou. Neúspešné odoslanie
+sa skúsi znova s rastúcim odstupom (najviac 5 pokusov). Každý používateľ si upozornenia nastaví v menu
+vpravo hore → Moje upozornenia.
+
 ## Nasadenie na Vercel
 
 Web (Next.js) aj API (FastAPI) sa nasadzujú ako **jeden Vercel projekt** cez Vercel Services

@@ -4,14 +4,15 @@ import { notFound } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { getActiveMembership } from "@/lib/session";
 import { can } from "@/lib/permissions";
-import { formatDate, formatNumber } from "@/lib/i18n";
+import { formatBytes, formatDate, formatNumber } from "@/lib/i18n";
 import { EMPLOYMENT_LABEL, type Employee } from "@/lib/types-workforce";
 import { DOC_TYPE_LABEL, EMPLOYMENT_STATUS_LABEL, type Balance, type CardView, type DocumentsView, type LeaveRequest } from "@/lib/types-hr";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
 import { BalanceForm, CardForm, DocumentForm } from "@/components/hr-forms";
 import { LeaveList } from "@/components/leave-list";
-import { archiveDocument } from "../../hr-actions";
+import { archiveDocument, archiveHrFile } from "../../hr-actions";
+import { HrFileUpload } from "@/components/hr-file-upload";
 
 export const metadata: Metadata = { title: "Personálna karta" };
 
@@ -69,6 +70,20 @@ export default async function EmployeeDetail({ params, searchParams }: { params:
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-slate-900">{d.title}</p>
                         <p className="text-xs text-slate-500">{DOC_TYPE_LABEL[d.doc_type]}{d.doc_number ? ` · č. ${d.doc_number}` : ""}{d.issuer ? ` · ${d.issuer}` : ""}{d.issued_on ? ` · vydaný ${formatDate(d.issued_on)}` : ""}</p>
+                        {((d.files?.length ?? 0) > 0 || (docs.can_manage && !d.archived)) && (
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {(d.files ?? []).map((f) => (
+                              <span key={f.id} className="inline-flex items-center gap-1 text-xs">
+                                <a href={`/employees/files/${f.id}`} className="text-accent-700 hover:underline" title="Otvoriť sken (zobrazenie sa zaznamená)">
+                                  📎 {f.file_name}</a>
+                                <span className="text-slate-400">{formatBytes(f.size_bytes)}</span>
+                                {docs.can_manage && <ActionButton action={archiveHrFile} variant="ghost" pendingText="…" confirm={`Odstrániť sken ${f.file_name}?`}
+                                  className="inline" fields={{ file_id: f.id, version: f.version }}>×</ActionButton>}
+                              </span>
+                            ))}
+                            {docs.can_manage && !d.archived && <HrFileUpload documentId={d.id} />}
+                          </div>
+                        )}
                       </div>
                       <span className="text-sm tabular-nums text-slate-600">{d.valid_until ? `do ${formatDate(d.valid_until)}` : "bez obmedzenia"}</span>
                       {d.archived ? <Badge>archivovaný</Badge>
