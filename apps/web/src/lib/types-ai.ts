@@ -40,3 +40,20 @@ export type DocAnalysis = {
 export const ANALYSIS_METHOD_LABEL: Record<DocAnalysis["method"], string> = {
   rules: "pravidlá (bez jazykového modelu)", ai_text: "AI model nad textom PDF", ai_vision: "AI model – OCR skenu",
 };
+
+// ------------------------------------------------------------ súlad dokumentácie a cenové podklady
+export type ConsistencyOccurrence = { document_id: string; title: string; version_no: number; value: string; page: number | null; status: string };
+export type ConsistencyIssue = {
+  severity: "fail" | "warn" | "info"; kind: "conflict" | "revision_change" | "coverage"; category: string; label: string; detail: string;
+  items: ConsistencyOccurrence[];
+};
+export type Consistency = { documents: number; analysed: number; issues: ConsistencyIssue[]; note: string };
+export type PriceSource = {
+  source: "purchase_order" | "invoice" | "budget"; project_number: string | null; reference: string | null; on_date: string | null;
+  description: string; unit: string; unit_price: string; similarity: number;
+};
+export type PriceHint = {
+  item_id: string; code: string; name: string; unit: string; unit_cost: string; samples: number; median: string | null; min: string | null;
+  max: string | null; latest: string | null; deviation_pct: string | null; flag: "ok" | "high" | "low" | "zero" | "no_data"; sources: PriceSource[];
+};
+export type PriceHints = { budget_id: string; items: PriceHint[]; note: string };
