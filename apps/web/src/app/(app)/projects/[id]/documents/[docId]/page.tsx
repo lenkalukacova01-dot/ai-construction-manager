@@ -11,10 +11,13 @@ import { UploadForm } from "../upload-form";
 import { AiDocPanel } from "@/components/ai-doc-panel";
 import { can } from "@/lib/permissions";
 import type { DocAnalysis } from "@/lib/types-ai";
+import type { BimModel } from "@/lib/types-bim";
+import { ProcessBimButton } from "@/components/bim-panels";
 
 export const metadata: Metadata = { title: "Dokument" };
 const isDrawing = (mime: string, name: string) =>
   mime === "application/pdf" || mime === "image/jpeg" || mime === "image/png" || name.toLowerCase().endsWith(".pdf");
+const isIfc = (name: string) => name.toLowerCase().endsWith(".ifc");
 const STATUS = { ready: ["ok", "nahratá"], pending: ["warn", "nedokončená"], failed: ["crit", "neúspešná"] } as const;
 
 export default async function DocumentPage({ params }: { params: Promise<{ id: string; docId: string }> }) {
@@ -31,6 +34,8 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   if (d.project_id !== id) notFound();
   const canWrite = may("document.write") && !d.archived;
   const analyses = await api<DocAnalysis[]>(`/documents/${docId}/ai-analyses`);
+  const bimModels = d.versions.some((v) => isIfc(v.file_name)) ? await api<BimModel[]>(`/documents/${docId}/bim-models`) : [];
+  const modelOf = new Map(bimModels.map((m) => [m.version_id, m.id]));
   const hasPdf = d.versions.some((v) => v.status === "ready" && (v.mime_type === "application/pdf" || v.file_name.toLowerCase().endsWith(".pdf")));
   return (
     <div className="grid gap-6 xl:grid-cols-3">
@@ -45,6 +50,9 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
               </div>
               {v.status === "ready" && (
                 <span className="flex gap-2">
+                  {isIfc(v.file_name) && (modelOf.has(v.id)
+                    ? <ButtonLink variant="secondary" href={`/projects/${id}/bim/${modelOf.get(v.id)}`}>BIM model</ButtonLink>
+                    : canWrite && <ProcessBimButton projectId={id} versionId={v.id} />)}
                   {isDrawing(v.mime_type, v.file_name) && <ButtonLink variant="secondary" href={`/projects/${id}/documents/${d.id}/markup?version=${v.id}`}>Značiť / zdieľať</ButtonLink>}
                   <ButtonLink variant="secondary" prefetch={false} href={`/projects/${id}/documents/download/${v.id}`}>Stiahnuť</ButtonLink>
                 </span>
