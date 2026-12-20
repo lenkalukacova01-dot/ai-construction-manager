@@ -34,6 +34,17 @@ export async function proxy(request: NextRequest) {
     if (path !== "/") url.searchParams.set("next", path + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
+  // Používateľ s nastaveným 2FA, ktorý ešte nezadal kód: najprv overenie. (Vynucuje to aj databáza; toto je iba navigácia.)
+  if (data?.claims && !isPublic && path !== "/mfa" && data.claims.aal !== "aal2") {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/mfa";
+      url.search = "";
+      if (path !== "/") url.searchParams.set("next", path + request.nextUrl.search);
+      return NextResponse.redirect(url);
+    }
+  }
   return response;
 }
 

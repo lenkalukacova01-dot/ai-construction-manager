@@ -68,7 +68,7 @@ async def run_notifications(batch: int = 100) -> RunResult:
     """Zaradí pripomenutia končiacich dokladov (aj do aplikácie), upratá staré upozornenia a odošle čakajúce e-maily."""
     async with service_transaction() as conn:
         queued = (await (await conn.execute("SELECT workforce.queue_expiry_emails() AS n")).fetchone())["n"]
-        await conn.execute("SELECT core.purge_inbox()")
+        await conn.execute("SELECT core.run_retention()")   # lehoty uchovávania (GDPR) vrátane starých upozornení
     if not mailer.configured():
         raise HTTPException(503, "Odosielanie e-mailov nie je nastavené (ACM_SMTP_HOST, ACM_SMTP_FROM). E-maily čakajú vo fronte.")
     async with service_transaction() as conn:

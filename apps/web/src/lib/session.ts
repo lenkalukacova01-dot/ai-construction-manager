@@ -22,6 +22,8 @@ export const getActiveMembership = cache(async (): Promise<{ me: Me; membership:
   if (me.memberships.length === 0) redirect("/onboarding");
   const wanted = (await cookies()).get(ORG_COOKIE)?.value;
   const membership = me.memberships.find((m) => m.organization_id === wanted) ?? me.memberships[0];
+  // Firma vyžaduje 2FA (alebo ho má používateľ zapnuté) a relácia ešte nie je overená druhým faktorom.
+  if (membership.mfa_blocked) redirect("/mfa");
   return { me, membership };
 });
 

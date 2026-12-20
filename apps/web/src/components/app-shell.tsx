@@ -73,6 +73,7 @@ export function AppShell({ me, membership, unread = 0, inbox = 0, children }: {
               <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
                 <p className="truncate px-3 py-2 text-xs text-slate-500">{me.email}</p>
                 <Link href="/settings/notifications" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"><Bell size={16} />Nastavenie upozornení</Link>
+                <Link href="/settings/security" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"><ShieldCheck size={16} />Zabezpečenie účtu</Link>
                 <form action={signOut}>
                   <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"><LogOut size={16} />Odhlásiť</button>
                 </form>

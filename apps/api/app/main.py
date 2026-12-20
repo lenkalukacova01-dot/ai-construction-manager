@@ -39,6 +39,7 @@ from .routers import (
     quality,
     reports,
     schedule,
+    security,
     stock,
     workforce,
 )
@@ -91,7 +92,7 @@ def create_app() -> FastAPI:
               documents.router, dashboard.router, dashboard_ops.router, workforce.router, diary.router, public.router,
               finance.router, stock.router, schedule.router, hr.router, procurement.router, notifications.router, quality.router, ai.router,
               ai_documents.router, ai_insights.router, ai_forecast.router, markups.router, chat.router, ai_photos.router,
-              bim.router, inbox.router, reports.router, audit.router):
+              bim.router, inbox.router, reports.router, security.router, audit.router):
         app.include_router(r, prefix="/api/v1")
     return app
 

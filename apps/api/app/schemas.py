@@ -91,6 +91,7 @@ class Membership(BaseModel):
     organization_name: str
     roles: list[str]
     permissions: list[str]
+    mfa_blocked: bool = False   # firma vyžaduje 2FA a relácia ešte nie je overená druhým faktorom
 
 
 class Me(BaseModel):
