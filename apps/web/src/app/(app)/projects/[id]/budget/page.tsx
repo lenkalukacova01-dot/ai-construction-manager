@@ -20,7 +20,7 @@ export default async function BudgetsPage({ params }: { params: Promise<{ id: st
     <div className="grid gap-6 xl:grid-cols-3">
       <Card title="Verzie rozpočtu" className="xl:col-span-2">
         {budgets.length === 0 ? (
-          <EmptyState title="Projekt zatiaľ nemá rozpočet" text="Vytvorte prvú verziu a pridajte položky ručne alebo importom z Excelu." />
+          <EmptyState title="Projekt zatiaľ nemá rozpočet" text="Vytvorte prvú verziu a pridajte položky ručne alebo importom z Excelu. Alebo nahrajte všetky podklady naraz cez Dokumentácia → Príprava stavby z podkladov." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
