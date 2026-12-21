@@ -43,6 +43,7 @@ from .routers import (
     schedule,
     security,
     stock,
+    system,
     workforce,
 )
 
@@ -85,6 +86,8 @@ def create_app() -> FastAPI:
         errors = [{"field": ".".join(str(p) for p in e["loc"][1:]), "message": e["msg"].removeprefix("Value error, ")}
                   for e in exc.errors()]
         return JSONResponse({"detail": "Skontrolujte zadané údaje.", "errors": errors}, status_code=422)
+
+    app.include_router(system.router)
 
     @app.get("/api/health", tags=["Systém"])
     async def health() -> dict:

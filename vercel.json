@@ -27,5 +27,15 @@
         "service": "web"
       }
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/notifications",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/text-index",
+      "schedule": "30 6 * * *"
+    }
   ]
 }

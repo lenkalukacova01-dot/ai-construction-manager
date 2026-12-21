@@ -10,6 +10,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Na vlastnom serveri (Docker, Oracle Cloud …) sa zostaví samostatný server (NEXT_OUTPUT=standalone); Vercel to nepotrebuje.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   // Import rozpočtu (do 4 MB, limit Vercel Functions je 4,5 MB) ide cez server action; dokumenty idú priamo do úložiska, nie cez Next.js.
   experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
   turbopack: {

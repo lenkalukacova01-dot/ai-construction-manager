@@ -102,6 +102,9 @@ vpravo hore → Moje upozornenia.
 
 ## Nasadenie na Vercel
 
+> Presun na vlastný server (napr. Oracle Cloud Always Free) bez zmeny kódu: pozri [docs/nasadenie.md](docs/nasadenie.md)
+> a `deploy/` (docker compose s HTTPS, plánovačom a kontrolou nastavenia).
+
 Web (Next.js) aj API (FastAPI) sa nasadzujú ako **jeden Vercel projekt** cez Vercel Services
 (funkcia je zatiaľ v Beta verzii). Konfigurácia je v `vercel.json`:
 
@@ -128,6 +131,8 @@ Postup:
    | `ACM_SUPABASE_JWKS_URL`, `ACM_JWT_ISSUER` | api | pozri `apps/api/.env.example` |
    | `ACM_PUBLIC_APP_URL` | api | rovnaká adresa ako `NEXT_PUBLIC_SITE_URL` |
    | `ACM_S3_*` | api | úložisko dokumentov (pozri vyššie) |
+   | `ACM_CRON_SECRET` | api | náhodný kľúč plánovaných úloh |
+   | `CRON_SECRET` | web | **rovnaká** hodnota ako `ACM_CRON_SECRET` (Vercel Cron ju posiela sám) |
 
    `API_URL` nenastavujte, dosadí ho Vercel. Tajné hodnoty sa nikdy nedávajú do repozitára.
 3. Deploy. Každý ďalší push do `main` nasadí produkciu, každý PR dostane vlastný náhľad.
