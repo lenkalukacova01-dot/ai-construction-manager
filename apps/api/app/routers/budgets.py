@@ -155,6 +155,19 @@ async def delete_item(item_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 
 # --------------------------------------------------------------- import / export
+async def insert_items(conn: AsyncConnection, budget_id: UUID, project_id: UUID, items: list) -> None:
+    """Vloží načítané položky na koniec rozpočtu (kódy a názvy presne podľa súboru)."""
+    start = (await (await conn.execute(
+        "SELECT coalesce(max(position), 0) AS p FROM budgets.budget_items WHERE budget_id = %s", [budget_id])).fetchone())["p"]
+    org = (await (await conn.execute("SELECT organization_id FROM budgets.budgets WHERE id = %s", [budget_id])).fetchone())
+    async with conn.cursor() as cur:
+        await cur.executemany(
+            "INSERT INTO budgets.budget_items (organization_id, project_id, budget_id, position, code, section, name, unit,"
+            " quantity, unit_cost, unit_price, cost_type, note) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            [(org["organization_id"], project_id, budget_id, start + 10 * (n + 1), it.code, it.section, it.name, it.unit,
+              it.quantity, it.unit_cost, it.unit_price, it.cost_type.value, it.note) for n, it in enumerate(items)])
+
+
 @router.post("/budgets/{budget_id}/import", response_model=ImportResult,
              responses={422: {"description": "Chyby v súbore; neimportuje sa nič"}},
              summary="Import položiek z CSV alebo XLSX (všetko alebo nič)")
@@ -182,15 +195,7 @@ async def import_items(budget_id: UUID, file: UploadFile = File(...),
             return JSONResponse(status_code=422, content={
                 "detail": "Súbor obsahuje chyby. Nič nebolo importované.",
                 "errors": [{"row": r, "message": m} for r, m in clashes[:200]]})
-    start = (await (await conn.execute(
-        "SELECT coalesce(max(position), 0) AS p FROM budgets.budget_items WHERE budget_id = %s", [budget_id])).fetchone())["p"]
-    org = (await (await conn.execute("SELECT organization_id FROM budgets.budgets WHERE id = %s", [budget_id])).fetchone())
-    async with conn.cursor() as cur:
-        await cur.executemany(
-            "INSERT INTO budgets.budget_items (organization_id, project_id, budget_id, position, code, section, name, unit,"
-            " quantity, unit_cost, unit_price, cost_type, note) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            [(org["organization_id"], b.project_id, budget_id, start + 10 * (n + 1), it.code, it.section, it.name, it.unit,
-              it.quantity, it.unit_cost, it.unit_price, it.cost_type.value, it.note) for n, it in enumerate(items)])
+    await insert_items(conn, budget_id, b.project_id, items)
     return ImportResult(imported=len(items))
 
 
