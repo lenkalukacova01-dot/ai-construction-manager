@@ -174,6 +174,22 @@ def to_xlsx(r: dict) -> bytes:
     return buf.getvalue()
 
 
+def draw_logo(pdf, logo: bytes | None, max_w: float, max_h: float) -> None:
+    """Logo firmy vpravo hore na prvej strane (ak je nahraté). Chybný obrázok export nezhodí."""
+    if not logo:
+        return
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(logo)) as im:
+            w, h = im.size
+        scale = min(max_w / w, max_h / h)
+        pdf.image(io.BytesIO(logo), x=pdf.w - pdf.r_margin - w * scale, y=pdf.t_margin, w=w * scale, h=h * scale)
+        pdf.set_y(max(pdf.get_y(), pdf.t_margin + h * scale + 2))   # nadpis pod logom, aby sa neprekrývali
+    except Exception:  # noqa: BLE001
+        return
+
+
 def to_pdf(r: dict) -> bytes:
     from fpdf import FPDF
     from fpdf.fonts import FontFace
@@ -200,6 +216,7 @@ def to_pdf(r: dict) -> bytes:
     pdf.set_auto_page_break(True, margin=16)
     pdf.set_margins(12, 12, 12)
     pdf.add_page()
+    draw_logo(pdf, r.get("logo"), max_w=55, max_h=18)
     pdf.set_font("DejaVu", "B", 16)
     pdf.cell(0, 9, f"Report stavby: {title}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("DejaVu", "", 8)

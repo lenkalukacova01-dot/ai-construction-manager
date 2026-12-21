@@ -20,3 +20,30 @@ export async function updateOrganization(_: FormState | undefined, fd: FormData)
   revalidatePath("/settings/organization");
   return { ok: true, message: "Údaje firmy boli uložené." };
 }
+
+export async function uploadLogo(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  const { membership } = await getActiveMembership();
+  const file = fd.get("logo");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Vyberte súbor s logom." };
+  if (file.size > 4 * 1024 * 1024) return { ok: false, message: "Logo môže mať najviac 4 MB." };
+  const body = new FormData();
+  body.set("file", file, file.name || "logo");
+  try {
+    await api(`/organizations/${membership.organization_id}/logo`, { method: "PUT", body });
+  } catch (e) {
+    return toFormState(e);
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Logo bolo uložené. Zobrazí sa v hlavičke aplikácie a v PDF reportoch." };
+}
+
+export async function deleteLogo(): Promise<FormState> {
+  const { membership } = await getActiveMembership();
+  try {
+    await api(`/organizations/${membership.organization_id}/logo`, { method: "DELETE" });
+  } catch (e) {
+    return toFormState(e);
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Logo bolo odstránené." };
+}

@@ -1,4 +1,4 @@
-export type Membership = { organization_id: string; organization_name: string; roles: string[]; permissions: string[]; mfa_blocked?: boolean };
+export type Membership = { organization_id: string; organization_name: string; logo_path?: string | null; roles: string[]; permissions: string[]; mfa_blocked?: boolean };
 export type Me = { id: string; email: string; full_name: string; memberships: Membership[] };
 
 export type Organization = {

@@ -89,6 +89,7 @@ class Organization(BaseModel):
 class Membership(BaseModel):
     organization_id: UUID
     organization_name: str
+    logo_path: str | None = None   # značka verzie loga (napr. db:1766...), None = bez loga
     roles: list[str]
     permissions: list[str]
     mfa_blocked: bool = False   # firma vyžaduje 2FA a relácia ešte nie je overená druhým faktorom
