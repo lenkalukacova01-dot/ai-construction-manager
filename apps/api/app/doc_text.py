@@ -1,7 +1,8 @@
-"""Text z dokumentácie pre vyhľadávanie: PDF, Word (DOCX/ODT), Excel (XLSX/ODS), CSV/TXT, ZIP a výkresy DXF.
+"""Text z dokumentácie pre vyhľadávanie: PDF, Word (DOCX/ODT), Excel (XLSX/ODS), CSV/TXT, ZIP a výkresy DXF/DWG.
 
 Každá časť textu nesie miesto pôvodu (strana, hárok a riadky, súbor v ZIP …), aby sa dal citovať zdroj.
-DWG je uzavretý binárny formát – prečíta sa iba verzia z hlavičky a používateľ dostane radu uložiť výkres ako DXF/PDF.
+DWG sa prečíta prevodom na DXF (drawing.convert_dwg), ak je na serveri nastavený prevodník; inak iba verzia z hlavičky.
+Naskenované PDF a obrázky vrátia stav no_text s ocr=True – OCR spustí router (Tesseract alebo AI model, pozri ocr.py).
 Ochrana: limity veľkosti, počtu súborov v ZIP, kompresného pomeru (zip bomba) a zákaz DTD/entít v XML."""
 import csv
 import io
@@ -14,6 +15,7 @@ from xml.etree.ElementTree import Element
 from defusedxml import ElementTree as SafeET
 
 from . import ai_documents as ad
+from . import drawing as dw
 
 CHUNK = 1500                 # cieľová dĺžka časti textu (znaky)
 MAX_CHUNK = 6000
@@ -24,11 +26,6 @@ MAX_ENTRY = 30 * 1024 * 1024
 MAX_RATIO = 200              # rozbalená / zbalená veľkosť
 MAX_SHEET_ROWS = 20_000
 
-DWG_VERSIONS = {
-    "AC1009": "AutoCAD R11/R12", "AC1012": "AutoCAD R13", "AC1014": "AutoCAD R14", "AC1015": "AutoCAD 2000",
-    "AC1018": "AutoCAD 2004", "AC1021": "AutoCAD 2007", "AC1024": "AutoCAD 2010", "AC1027": "AutoCAD 2013",
-    "AC1032": "AutoCAD 2018",
-}
 
 
 @dataclass
@@ -44,6 +41,8 @@ class Extracted:
     status: str = "ok"           # ok | no_text | unsupported | error
     parts: list[Part] = field(default_factory=list)
     message: str | None = None
+    drawing: dict | None = None      # prehľad výkresu (DXF/DWG)
+    ocr: bool = False                # sken alebo obrázok – text treba získať OCR
 
     @property
     def chars(self) -> int:
@@ -144,7 +143,8 @@ def _pdf(data: bytes) -> Extracted:
     parts = [p for i, t in enumerate(pdf.pages, 1) for p in _split(f"strana {i}", t, i)]
     ex = Extracted("pdf", "ok" if pdf.has_text else "no_text", parts)
     if not pdf.has_text:
-        ex.message = "PDF je sken bez textovej vrstvy – text sa nedá vyhľadávať. Na prečítanie použite AI čítanie PDF (OCR)."
+        ex.ocr = True
+        ex.message = "PDF je sken bez textovej vrstvy – text treba rozpoznať (OCR)."
     elif pdf.truncated:
         ex.message = f"Spracovaných bolo prvých {ad.MAX_PAGES} strán z {pdf.page_count}."
     return ex
@@ -227,44 +227,39 @@ def _txt(data: bytes) -> Extracted:
     return _finish(Extracted("txt", parts=_split("text", _decode(data))), "Súbor je prázdny.")
 
 
-MTEXT_CODES = re.compile(r"\\[ACcFfHhLlOoQqTtWwKkpx][^;\\]*;|\\[LlOoKk]|[{}]")
+def _drawing_parts(d: dw.Dxf, source: str) -> Extracted:
+    summary = dw.summarize(d, source)
+    parts = _split("prehľad výkresu", dw.summary_text(summary))
+    parts += _split("texty vo výkrese", "\n".join(d.texts))
+    if d.layers:
+        parts += _split("vrstvy výkresu", ", ".join(sorted(d.layers)))
+    return _finish(Extracted(source, parts=parts, drawing=summary), "Vo výkrese sa nenašli texty ani vrstvy.")
 
 
 def _dxf(data: bytes) -> Extracted:
     if data.startswith(b"AutoCAD Binary DXF"):
         return Extracted("dxf", "unsupported", message="Binárny DXF sa nedá prečítať. Uložte výkres ako textový (ASCII) DXF alebo PDF.")
-    lines = _decode(data).splitlines()
-    texts: list[str] = []
-    layers: set[str] = set()
-    entity, buf = None, []
-    for i in range(0, len(lines) - 1, 2):
-        code, value = lines[i].strip(), lines[i + 1].rstrip()
-        if code == "0":
-            if entity in ("TEXT", "MTEXT", "ATTRIB", "ATTDEF", "DIMENSION") and buf:
-                t = "".join(buf)
-                if entity == "MTEXT":
-                    t = MTEXT_CODES.sub("", t.replace("\\P", "\n"))
-                if t.strip() and t.strip() != "<>":
-                    texts.append(t.strip())
-            entity, buf = value.strip(), []
-        elif code in ("1", "3") and entity in ("TEXT", "MTEXT", "ATTRIB", "ATTDEF", "DIMENSION"):
-            buf.append(value)
-        elif code == "8" and value.strip():
-            layers.add(value.strip())
-        elif code == "2" and entity == "LAYER" and value.strip():
-            layers.add(value.strip())
-    parts = _split("texty vo výkrese", "\n".join(texts))
-    if layers:
-        parts += _split("vrstvy výkresu", ", ".join(sorted(layers)))
-    return _finish(Extracted("dxf", parts=parts), "Vo výkrese sa nenašli texty ani vrstvy.")
+    return _drawing_parts(dw.parse_dxf(_decode(data)), "dxf")
 
 
 def _dwg(data: bytes) -> Extracted:
-    ver = data[:6].decode("ascii", "replace")
-    label = DWG_VERSIONS.get(ver, f"neznáma verzia {ver!r}")
-    return Extracted("dwg", "unsupported", [Part("výkres DWG", f"Výkres DWG ({label}).")],
-                     message=f"DWG ({label}) je uzavretý formát – texty z neho prečítať nevieme. "
-                             "Uložte výkres aj ako DXF alebo PDF, potom sa dá vyhľadávať v jeho textoch.")
+    label = dw.dwg_version(data)
+    if dw.converter() is None:
+        return Extracted("dwg", "unsupported", [Part("výkres DWG", f"Výkres DWG ({label}).")],
+                         message=f"DWG ({label}): prevod výkresov nie je na serveri zapnutý (správca nastaví ACM_DWG_CONVERTER). "
+                                 "Dovtedy uložte výkres aj ako DXF alebo PDF.")
+    try:
+        dxf = dw.convert_dwg(data)
+    except dw.DwgError as e:
+        return Extracted("dwg", "error", [Part("výkres DWG", f"Výkres DWG ({label}).")], message=f"{e} ({label})")
+    ex = _drawing_parts(dw.parse_dxf(_decode(dxf)), "dwg")
+    note = f"Výkres {label} prevedený na DXF."
+    ex.message = f"{note} {ex.message}" if ex.message else note
+    return ex
+
+
+def _image(data: bytes) -> Extracted:
+    return Extracted("image", "no_text", ocr=True, message="Obrázok – text treba rozpoznať (OCR).")
 
 
 def _read_member(z: zipfile.ZipFile, name: str) -> bytes:
@@ -322,6 +317,7 @@ def _finish(ex: Extracted, empty: str) -> Extracted:
 EXT = {
     "pdf": "pdf", "docx": "docx", "odt": "odt", "xlsx": "xlsx", "xlsm": "xlsx", "csv": "csv", "txt": "txt",
     "zip": "zip", "dxf": "dxf", "dwg": "dwg", "ods": "ods",
+    "jpg": "image", "jpeg": "image", "png": "image", "tif": "image", "tiff": "image", "webp": "image",
 }
 MIME = {
     "application/pdf": "pdf",
@@ -331,6 +327,7 @@ MIME = {
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
     "text/csv": "csv", "text/plain": "txt", "application/zip": "zip", "application/x-zip-compressed": "zip",
     "application/dxf": "dxf", "image/vnd.dxf": "dxf", "image/vnd.dwg": "dwg", "application/acad": "dwg",
+    "image/jpeg": "image", "image/png": "image", "image/tiff": "image", "image/webp": "image",
 }
 OLD_OFFICE = {"doc", "xls", "ppt"}
 
@@ -343,7 +340,7 @@ def detect(file_name: str, mime: str) -> str | None:
 def _extract_kind(kind: str, data: bytes) -> Extracted:
     handlers = {
         "pdf": _pdf, "docx": _docx, "odt": lambda d: _odf(d, "odt"), "ods": lambda d: _odf(d, "ods"), "xlsx": _xlsx,
-        "csv": _csv, "txt": _txt, "zip": _zip, "dxf": _dxf, "dwg": _dwg,
+        "csv": _csv, "txt": _txt, "zip": _zip, "dxf": _dxf, "dwg": _dwg, "image": _image,
     }
     if kind == "old_office":
         return Extracted("old_office", "unsupported",
@@ -365,7 +362,7 @@ def extract(data: bytes, file_name: str, mime: str) -> Extracted:
     if kind is None:
         ext = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else "subor"
         return Extracted(re.sub(r"[^a-z0-9_]", "", ext)[:20] or "subor", "unsupported",
-                         message="Z tohto typu súboru (napr. obrázok) sa text nečíta.")
+                         message="Z tohto typu súboru sa text nečíta.")
     ex = _extract_kind(kind, data)
     total = 0
     kept = []

@@ -15,6 +15,7 @@ import type { BimModel } from "@/lib/types-bim";
 import { ProcessBimButton } from "@/components/bim-panels";
 import { INDEX_STATUS, type IndexInfo } from "@/lib/types-search";
 import { indexDocument } from "../../../../doc-search-actions";
+import { DrawingSummaryCard } from "@/components/drawing-summary";
 
 export const metadata: Metadata = { title: "Dokument" };
 const isDrawing = (mime: string, name: string) =>
@@ -80,17 +81,34 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
             <div className="flex flex-col gap-2 text-sm">
               <p><Badge tone={INDEX_STATUS[textIndex.status][1]}>{INDEX_STATUS[textIndex.status][0]}</Badge>{" "}
                 <span className="text-slate-500">{textIndex.format.toUpperCase()} · {textIndex.parts} častí · {formatDateTime(textIndex.indexed_at)}</span></p>
+              {textIndex.ocr_engine && (
+                <p className="text-slate-600">
+                  OCR: {textIndex.ocr_engine === "tesseract" ? "Tesseract na serveri" : `AI model (${textIndex.ocr_provider})`} ·{" "}
+                  {textIndex.ocr_pages} str.{textIndex.ocr_confidence !== null && ` · istota ${Math.round(textIndex.ocr_confidence)} %`}
+                </p>
+              )}
               {textIndex.message && <p className="text-slate-600">{textIndex.message}</p>}
             </div>
           ) : <p className="text-sm text-slate-600">Aktuálna verzia ešte nie je prečítaná, v jej texte sa nehľadá.</p>}
           {!d.archived && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <ActionButton action={indexDocument} fields={{ document_id: d.id }} pendingText="Čítam…">{textIndex ? "Prečítať znova" : "Prečítať text"}</ActionButton>
+              <ActionButton action={indexDocument} fields={{ document_id: d.id }} pendingText="Čítam…">
+                {!textIndex ? "Prečítať text" : textIndex.status === "no_text" && ["pdf", "image"].includes(textIndex.format)
+                  ? "Rozpoznať text (OCR)" : "Prečítať znova"}
+              </ActionButton>
+              {textIndex && ["pdf", "image"].includes(textIndex.format) && textIndex.ocr_engine !== "ai"
+                && (textIndex.status === "no_text" || textIndex.ocr_engine) && can(membership, "ai.use") && (
+                <ActionButton action={indexDocument} fields={{ document_id: d.id, ocr: "ai" }} pendingText="Rozpoznávam…"
+                  confirm="Strany skenu sa odošlú AI poskytovateľovi nastavenému vo firme a započítajú sa do limitu AI. Pokračovať?">
+                  Rozpoznať cez AI
+                </ActionButton>
+              )}
               <ButtonLink variant="ghost" href={`/projects/${id}/documents/search`}>Hľadať v dokumentácii</ButtonLink>
             </div>
           )}
         </Card>
       )}
+      {textIndex?.drawing && <DrawingSummaryCard s={textIndex.drawing} />}
       {(hasPdf || analyses.length > 0) && (
         <AiDocPanel projectId={id} documentId={d.id} analyses={analyses} isInvoiceDoc={d.category === "invoice"}
           canRun={hasPdf && !d.archived && can(membership, "ai.use")} canInvoice={may("invoice.write")} />

@@ -1,19 +1,23 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { api, toFormState, type FormState } from "@/lib/api";
-import type { AskResult, ProjectIndexResult } from "@/lib/types-search-server";
+import type { AskResult, IndexInfo, ProjectIndexResult } from "@/lib/types-search-server";
 
 const UUID = /^[0-9a-f-]{36}$/;
 
 export async function indexDocument(_: FormState | undefined, fd: FormData): Promise<FormState> {
   const id = String(fd.get("document_id") ?? "");
+  const ocr = String(fd.get("ocr") ?? "auto");
   if (!UUID.test(id)) return { ok: false, message: "Neplatný dokument." };
+  if (!["auto", "local", "ai", "none"].includes(ocr)) return { ok: false, message: "Neplatný spôsob OCR." };
+  let r: IndexInfo;
   try {
-    await api(`/documents/${id}/text-index`, { method: "POST" });
+    r = await api<IndexInfo>(`/documents/${id}/text-index?ocr=${ocr}`, { method: "POST" });
   } catch (e) {
     return toFormState(e);
   }
   revalidatePath("/", "layout");
+  if (r.status !== "ok") return { ok: false, message: r.message ?? "Text sa nepodarilo prečítať." };
   return { ok: true, message: "Text dokumentu bol prečítaný." };
 }
 

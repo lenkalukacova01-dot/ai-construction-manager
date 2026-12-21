@@ -1,6 +1,14 @@
 export type IndexInfo = {
   document_id: string; version_id: string; title: string; format: string; status: "ok" | "no_text" | "unsupported" | "error";
   parts: number; chars: number; message: string | null; indexed_at: string;
+  ocr_engine: "tesseract" | "ai" | null; ocr_provider: string | null; ocr_pages: number | null; ocr_confidence: number | null;
+  drawing: DrawingSummary | null;
+};
+export type DrawingRoom = { number: string | null; name: string; area_m2: number; text: string };
+export type DrawingSummary = {
+  source: "dxf" | "dwg"; units: string | null; scales: string[]; drawing_number: string | null; title: string | null;
+  attributes: Record<string, string>; rooms: DrawingRoom[]; rooms_area_total_m2: number | null;
+  blocks: { name: string; count: number }[]; layers: string[]; text_count: number; dimension_count: number; note: string;
 };
 export type Hit = {
   n: number; document_id: string; version_id: string; version_no: number; title: string; file_name: string; location: string;

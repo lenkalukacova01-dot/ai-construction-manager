@@ -59,6 +59,18 @@ class Settings(BaseSettings):
     ai_timeout_seconds: int = 60
     ai_max_output_tokens: int = 1200
 
+    # OCR naskenovaných PDF a obrázkov. Tesseract beží na serveri (údaje neopustia server); ak nie je
+    # nainštalovaný (napr. Vercel), použije sa AI model s podporou obrázkov podľa Nastavenia → AI.
+    ocr_tesseract_cmd: str = "tesseract"
+    ocr_languages: str = "slk+ces+eng"
+    ocr_max_pages: int = 40                # strán na jeden dokument pri OCR na serveri
+    ocr_ai_max_pages: int = 10             # strán na jeden dokument pri OCR cez AI (každá strana = platená požiadavka)
+    ocr_page_timeout_seconds: int = 120
+    # Prevod DWG → DXF: cesta k programu dwg2dxf (LibreDWG, GPL – spúšťa sa ako samostatný program)
+    # alebo ODAFileConverter (bezplatný od Open Design Alliance). Bez neho sa z DWG prečíta iba verzia.
+    dwg_converter: str | None = None
+    dwg_timeout_seconds: int = 120
+
 
 @lru_cache
 def get_settings() -> Settings:
