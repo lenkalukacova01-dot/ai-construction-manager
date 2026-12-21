@@ -13,6 +13,7 @@ from ..deps import user_db
 from .controlling import indicators
 from .diary import list_entries
 from .finance import list_invoices
+from .organizations import logo_bytes
 from .projects import get_project
 from .quality import project_quality
 from .schedule import get_schedule
@@ -60,6 +61,8 @@ async def project_report_file(project_id: UUID, format: Literal["xlsx", "pdf"] =
         body = await asyncio.to_thread(project_report.to_xlsx, r)
         media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     else:
+        org = (await (await conn.execute("SELECT organization_id FROM projects.projects WHERE id = %s", [project_id])).fetchone())
+        r["logo"] = await logo_bytes(conn, org["organization_id"]) if org else None
         body = await asyncio.to_thread(project_report.to_pdf, r)
         media = "application/pdf"
     return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{base}.{format}"'})

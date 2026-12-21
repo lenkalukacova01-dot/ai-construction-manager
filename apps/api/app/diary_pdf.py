@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo
 
 from fpdf import FPDF
 
+from .project_report import draw_logo
+
 FONTS = Path(__file__).parent / "fonts"
 TZ = ZoneInfo("Europe/Bratislava")
 WEATHER = {"sunny": "Jasno", "cloudy": "Oblačno", "rain": "Dážď", "storm": "Búrka", "snow": "Sneh", "fog": "Hmla",
@@ -77,6 +79,14 @@ def build_pdf(data: dict, load_photo) -> bytes:
     pdf = _Pdf(title, note)
     pdf.alias_nb_pages()
     pdf.add_page()
+    if p.get("logo"):
+        import base64
+        import binascii
+
+        try:
+            draw_logo(pdf, base64.b64decode(p["logo"]), max_w=50, max_h=20)
+        except (binascii.Error, ValueError):
+            pass
 
     pdf.set_font("DejaVu", "B", 18)
     pdf.multi_cell(0, 9, "Stavebný denník", new_x="LMARGIN", new_y="NEXT")

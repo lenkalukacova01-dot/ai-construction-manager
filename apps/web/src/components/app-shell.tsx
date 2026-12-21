@@ -43,6 +43,11 @@ export function AppShell({ me, membership, unread = 0, inbox = 0, children }: {
       <div className="flex min-w-0 flex-col pb-20 lg:pb-0">
         <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur lg:px-8">
           <span className="font-bold text-navy-900 lg:hidden">AI CM</span>
+          {membership.logo_path && (
+            // eslint-disable-next-line @next/next/no-img-element -- malé logo cez overenú trasu, optimalizácia netreba
+            <img src={`/org-logo?o=${membership.organization_id}&v=${encodeURIComponent(membership.logo_path)}`}
+              alt={`Logo ${membership.organization_name}`} className="h-8 max-w-32 object-contain" />
+          )}
           {me.memberships.length > 1 ? (
             <form action={switchOrganization} className="flex items-center gap-2">
               <label htmlFor="organization_id" className="sr-only">Firma</label>

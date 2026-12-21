@@ -1,6 +1,8 @@
+import asyncio
+import time
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
@@ -89,3 +91,78 @@ async def update_member(org_id: UUID, membership_id: UUID, body: MemberUpdate,
            FROM core.user_roles ur JOIN core.roles r ON r.id = ur.role_id LEFT JOIN core.users u ON u.id = ur.user_id
            WHERE ur.id = %s""", [membership_id])).fetchone()
     return Member(**row)
+
+
+# ---- Logo firmy -------------------------------------------------------------------------------------------------
+LOGO_MAX_UPLOAD = 5 * 1024 * 1024
+LOGO_BOX = (800, 300)          # najväčší rozmer po zmenšení (šírka × výška)
+
+
+def _normalize_logo(raw: bytes) -> tuple[bytes, int, int]:
+    """Overí, že ide o obrázok PNG/JPEG/WebP, a prevedie ho na nové PNG (bez metadát, zmenšené).
+    SVG a iné formáty sa odmietnu – nové PNG z pixelov nemôže obsahovať skript ani skryté údaje."""
+    import io
+
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    Image.MAX_IMAGE_PIXELS = 40_000_000
+    try:
+        with Image.open(io.BytesIO(raw)) as im:
+            if im.format not in ("PNG", "JPEG", "WEBP"):
+                raise HTTPException(422, "Logo nahrajte ako obrázok PNG, JPG alebo WebP.")
+            im = ImageOps.exif_transpose(im)
+            im = im.convert("RGBA")
+            im.thumbnail(LOGO_BOX, Image.Resampling.LANCZOS)
+            for colors in (None, 256, 64):
+                out = io.BytesIO()
+                (im if colors is None else im.quantize(colors)).save(out, format="PNG", optimize=True)
+                if out.tell() <= 380_000:
+                    return out.getvalue(), im.width, im.height
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as e:
+        raise HTTPException(422, "Súbor sa nedá otvoriť ako obrázok. Nahrajte logo vo formáte PNG, JPG alebo WebP.") from e
+    raise HTTPException(422, "Logo je príliš zložité. Nahrajte jednoduchší obrázok.")
+
+
+async def _require_settings(conn: AsyncConnection, org_id: UUID) -> None:
+    row = await (await conn.execute("SELECT core.has_permission(%s, 'org.settings.manage') AS ok", [org_id])).fetchone()
+    if not row["ok"]:
+        raise HTTPException(403, "Logo môže meniť iba správca firmy.")
+
+
+@router.put("/organizations/{org_id}/logo", response_model=Organization, summary="Nahrať logo firmy")
+async def upload_logo(org_id: UUID, file: UploadFile = File(...), conn: AsyncConnection = Depends(user_db)) -> Organization:
+    await _require_settings(conn, org_id)
+    raw = await file.read(LOGO_MAX_UPLOAD + 1)
+    if len(raw) > LOGO_MAX_UPLOAD:
+        raise HTTPException(413, "Logo môže mať najviac 5 MB.")
+    png, w, h = await asyncio.to_thread(_normalize_logo, raw)
+    await conn.execute(
+        "INSERT INTO core.organization_logos (organization_id, image, width, height) VALUES (%s, %s, %s, %s)"
+        " ON CONFLICT (organization_id) DO UPDATE SET image = EXCLUDED.image, width = EXCLUDED.width, height = EXCLUDED.height,"
+        " updated_at = now(), updated_by = auth.uid()", [org_id, png, w, h])
+    # logo_path slúži ako značka verzie (obnovenie vyrovnávacej pamäte v prehliadači) a zapíše zmenu do auditu.
+    await conn.execute("UPDATE core.organizations SET logo_path = %s WHERE id = %s",
+                       [f"db:{int(time.time())}", org_id])
+    return await _get_org(conn, org_id)
+
+
+@router.delete("/organizations/{org_id}/logo", response_model=Organization, summary="Odstrániť logo firmy")
+async def delete_logo(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Organization:
+    await _require_settings(conn, org_id)
+    await conn.execute("DELETE FROM core.organization_logos WHERE organization_id = %s", [org_id])
+    await conn.execute("UPDATE core.organizations SET logo_path = NULL WHERE id = %s", [org_id])
+    return await _get_org(conn, org_id)
+
+
+async def logo_bytes(conn: AsyncConnection, org_id: UUID) -> bytes | None:
+    row = await (await conn.execute("SELECT image FROM core.organization_logos WHERE organization_id = %s", [org_id])).fetchone()
+    return bytes(row["image"]) if row else None
+
+
+@router.get("/organizations/{org_id}/logo", summary="Logo firmy (PNG)", response_class=Response,
+            responses={200: {"content": {"image/png": {}}}})
+async def get_logo(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+    png = await logo_bytes(conn, org_id)
+    if png is None:
+        raise HTTPException(404, "Firma nemá nahraté logo.")
+    return Response(png, media_type="image/png", headers={"Content-Disposition": 'inline; filename="logo.png"'})
