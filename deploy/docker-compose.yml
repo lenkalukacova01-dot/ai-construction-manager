@@ -1,0 +1,79 @@
+# Celá aplikácia na jednom serveri (napr. Oracle Cloud Always Free, Hetzner, vlastný server).
+# Databáza a prihlásenie ostávajú v Supabase (cloud alebo vlastná inštalácia) – mení sa iba adresa v .env.
+#
+#   cp .env.example .env    # doplniť hodnoty
+#   docker compose up -d --build
+#
+# Služby: caddy (HTTPS z Let's Encrypt, jediný verejný vstup) → web (Next.js) → api (FastAPI, iba interná sieť);
+# scheduler volá plánované úlohy. Žiadna služba okrem caddy nemá otvorený port do internetu.
+name: acm
+
+services:
+  api:
+    build:
+      context: ../apps/api
+      args:
+        WITH_LIBREDWG: ${WITH_LIBREDWG:-0}
+    image: acm-api:${TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ACM_ENV: production
+      PORT: "8000"
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  web:
+    build:
+      context: ../apps/web
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+    image: acm-web:${TAG:-latest}
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:8000
+      CRON_SECRET: ${ACM_CRON_SECRET}
+      AUTH_GOOGLE_ENABLED: ${AUTH_GOOGLE_ENABLED:-false}
+    depends_on:
+      api: {condition: service_healthy}
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web: {condition: service_healthy}
+    networks: [internal]
+
+  # Plánované úlohy bez Vercelu: upozornenia e-mailom a čítanie textu dokumentov.
+  scheduler:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${ACM_CRON_SECRET}
+      NOTIFY_EVERY: ${NOTIFY_EVERY:-900}
+      INDEX_EVERY: ${INDEX_EVERY:-300}
+    volumes: ["./scheduler.sh:/scheduler.sh:ro"]
+    entrypoint: ["/bin/sh", "/scheduler.sh"]
+    depends_on:
+      api: {condition: service_healthy}
+    networks: [internal]
+
+networks:
+  internal: {}
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}

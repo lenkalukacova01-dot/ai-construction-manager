@@ -1,18 +1,35 @@
 import Link from "next/link";
-import { Building2, ClipboardList, LayoutDashboard, LogOut, ScrollText, Users } from "lucide-react";
+import { Bell, Building2, GitBranch, Stamp, MessageCircle, CalendarDays, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, ReceiptText, ScrollText, ShieldCheck, Sparkles, Bot, ShoppingCart, TrendingUp, Truck, Users, Warehouse } from "lucide-react";
 import type { Me, Membership } from "@/lib/types";
-import { can } from "@/lib/permissions";
+import { can, canAny } from "@/lib/permissions";
 import { NavLinks, type NavItem } from "./nav-links";
+import { QUALITY_NAV_PERMISSIONS } from "@/lib/types-quality";
 import { switchOrganization, logoutEverywhere } from "@/app/(app)/actions";
 import { signOut } from "@/app/(auth)/actions";
 
-export function AppShell({ me, membership, children }: { me: Me; membership: Membership; children: React.ReactNode }) {
+export function AppShell({ me, membership, unread = 0, inbox = 0, children }: {
+  me: Me; membership: Membership; unread?: number; inbox?: number; children: React.ReactNode;
+}) {
   // Menu obsahuje iba moduly, ktoré sú implementované a na ktoré má používateľ oprávnenie.
   const items: NavItem[] = [
     { href: "/dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
     { href: "/projects", label: "Projekty", icon: <ClipboardList size={18} /> },
+    { href: "/chat", label: "Chat", icon: <MessageCircle size={18} />, badge: unread },
+    ...(can(membership, "ai.use") ? [{ href: "/ai", label: "AI asistent", icon: <Sparkles size={18} /> }] : []),
+    ...(canAny(membership, "attendance.read.own", "attendance.read.assigned", "attendance.read.all") ? [{ href: "/attendance", label: "Dochádzka", icon: <Clock size={18} /> }] : []),
+    ...(canAny(membership, "leave.request.own", "leave.read.assigned", "leave.read.all", "leave.approve.assigned", "leave.approve.all") ? [{ href: "/leave", label: "Neprítomnosti", icon: <CalendarDays size={18} /> }] : []),
+    ...(can(membership, "employees.read") ? [{ href: "/employees", label: "Zamestnanci", icon: <HardHat size={18} /> }] : []),
+    ...(canAny(membership, "invoice.read.all", "invoice.read.assigned") ? [{ href: "/invoices", label: "Faktúry", icon: <ReceiptText size={18} /> }] : []),
+    ...(canAny(membership, "invoice.read.all", "dashboard.finance.read") ? [{ href: "/cash-flow", label: "Cash flow", icon: <TrendingUp size={18} /> }] : []),
+    ...(canAny(membership, "purchase.read.all", "purchase.read.assigned") ? [{ href: "/orders", label: "Objednávky", icon: <ShoppingCart size={18} /> }] : []),
+    ...(canAny(membership, "change.approve.all", "change.approve.assigned") ? [{ href: "/approvals", label: "Na schválenie", icon: <Stamp size={18} /> }] : []),
+    ...(can(membership, "supplier.read") ? [{ href: "/suppliers", label: "Dodávatelia", icon: <Truck size={18} /> }] : []),
+    ...(canAny(membership, ...QUALITY_NAV_PERMISSIONS) ? [{ href: "/quality", label: "Kvalita a BOZP", icon: <ShieldCheck size={18} /> }] : []),
+    ...(can(membership, "stock.read") ? [{ href: "/stock", label: "Sklad", icon: <Warehouse size={18} /> }] : []),
     ...(can(membership, "users.read") ? [{ href: "/settings/users", label: "Používatelia", icon: <Users size={18} /> }] : []),
     ...(can(membership, "org.settings.manage") ? [{ href: "/settings/organization", label: "Nastavenia firmy", icon: <Building2 size={18} /> }] : []),
+    ...(can(membership, "workflow.manage") ? [{ href: "/settings/workflows", label: "Schvaľovacie postupy", icon: <GitBranch size={18} /> }] : []),
+    ...(can(membership, "ai.settings.manage") ? [{ href: "/settings/ai", label: "Nastavenie AI", icon: <Bot size={18} /> }] : []),
     ...(can(membership, "audit.read") ? [{ href: "/audit", label: "Audit", icon: <ScrollText size={18} /> }] : []),
   ];
 
@@ -39,6 +56,15 @@ export function AppShell({ me, membership, children }: { me: Me; membership: Mem
             <span className="text-sm font-semibold text-slate-800">{membership.organization_name}</span>
           )}
           <div className="ml-auto flex items-center gap-2">
+            <Link href="/notifications" aria-label={inbox ? `Upozornenia (${inbox} neprečítaných)` : "Upozornenia"}
+              className="relative flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100">
+              <Bell size={20} />
+              {inbox > 0 && (
+                <span className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-crit-600 px-1 text-center text-[11px] font-bold leading-5 text-white" aria-hidden>
+                  {inbox > 99 ? "99+" : inbox}
+                </span>
+              )}
+            </Link>
             <details className="relative">
               <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-2 text-sm hover:bg-slate-100">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-navy-800 text-xs font-bold text-white">
@@ -48,6 +74,8 @@ export function AppShell({ me, membership, children }: { me: Me; membership: Mem
               </summary>
               <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
                 <p className="truncate px-3 py-2 text-xs text-slate-500">{me.email}</p>
+                <Link href="/settings/notifications" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"><Bell size={16} />Nastavenie upozornení</Link>
+                <Link href="/settings/security" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"><ShieldCheck size={16} />Zabezpečenie účtu</Link>
                 <form action={signOut}>
                   <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"><LogOut size={16} />Odhlásiť</button>
                 </form>

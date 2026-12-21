@@ -20,7 +20,11 @@ export default async function DocumentsPage({ params, searchParams }: { params: 
   const canWrite = may("document.write");
   return (
     <div className="grid gap-6 xl:grid-cols-3">
-      <Card title={`Dokumenty (${docs.length})`} className="xl:col-span-2">
+      <Card title={`Dokumenty (${docs.length})`} className="xl:col-span-2"
+        actions={docs.length > 0 ? <span className="flex gap-4">
+          <Link href={`/projects/${id}/documents/search`} className="text-sm font-medium text-accent-700 hover:underline">Hľadať v dokumentácii</Link>
+          <Link href={`/projects/${id}/documents/consistency`} className="text-sm font-medium text-accent-700 hover:underline">AI kontrola súladu</Link>
+        </span> : undefined}>
         <nav className="mb-4 flex flex-wrap gap-2 text-sm" aria-label="Kategórie">
           <Link href="?" className={!category ? "font-semibold text-accent-700" : "text-slate-600 hover:underline"}>Všetky</Link>
           {DOC_CATEGORIES.map((c) => (

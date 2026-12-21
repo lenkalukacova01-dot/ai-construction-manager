@@ -16,6 +16,7 @@ ALLOWED_MIME = {
     "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.spreadsheet",
     "text/plain", "text/csv", "application/zip", "application/x-zip-compressed",
     "image/vnd.dwg", "application/acad", "application/dxf", "image/vnd.dxf", "application/octet-stream",
+    "application/x-step", "application/ifc", "model/ifc",
 }
 
 

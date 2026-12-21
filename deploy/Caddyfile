@@ -1,0 +1,11 @@
+# HTTPS certifikát z Let's Encrypt sa vybaví sám (doména musí smerovať na verejnú IP servera, porty 80 a 443 otvorené).
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	# API je iba interné; zvonku je dostupný len web. Interné úlohy a kontrola nasadenia sa zvonku nedajú volať.
+	@internal path /api/v1/internal/* /api/health/ready
+	respond @internal 404
+	reverse_proxy web:3000
+	header {
+		-Server
+	}
+}

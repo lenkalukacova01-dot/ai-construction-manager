@@ -9,3 +9,4 @@ node_modules/
 .ruff_cache/
 .pytest_cache/
 *.tsbuildinfo
+.vercel

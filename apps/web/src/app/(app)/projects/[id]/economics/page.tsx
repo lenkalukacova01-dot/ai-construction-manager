@@ -32,6 +32,23 @@ export default async function EconomicsPage({ params }: { params: Promise<{ id: 
     <div className="flex flex-col gap-6">
       {!ind.approved_budget_id && <Alert tone="warn">Projekt nemá schválený rozpočet. Plánované náklady a plánovaná marža sa počítajú až zo schválenej verzie.</Alert>}
       {ind.contract_value === null && <Alert tone="warn">Projekt nemá zadanú zmluvnú cenu, preto nie je možné vypočítať maržu.</Alert>}
+      {ind.changes && ind.changes.approved_count > 0 && (
+        <Card title={`Schválené zmenové listy (${ind.changes.approved_count})`}>
+          <div className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+            <div><div className="text-slate-500">Zmluvná cena so zmenami</div><div className="text-lg font-semibold tabular-nums">{formatMoney(ind.revised_contract_value ?? null, cur)}</div>
+              <div className="text-xs text-slate-500">zmeny {formatMoney(ind.changes.approved_price, cur)}</div></div>
+            <div><div className="text-slate-500">Plánované náklady so zmenami</div><div className="text-lg font-semibold tabular-nums">{formatMoney(ind.revised_planned_cost ?? null, cur)}</div>
+              <div className="text-xs text-slate-500">odhad nákladu zmien {formatMoney(ind.changes.approved_cost, cur)}</div></div>
+            <div><div className="text-slate-500">Plánovaná marža so zmenami</div><div className={`text-lg font-semibold tabular-nums ${neg(ind.revised_planned_margin ?? null) ? "text-crit-600" : ""}`}>{formatMoney(ind.revised_planned_margin ?? null, cur)}</div>
+              <div className="text-xs text-slate-500">{formatPct(ind.revised_planned_margin_pct ?? null)}</div></div>
+            <div><div className="text-slate-500">Predĺženie termínu</div><div className="text-lg font-semibold tabular-nums">{ind.changes.extension_days > 0 ? "+" : ""}{ind.changes.extension_days} dní</div>
+              <div className="text-xs text-slate-500">čaká na schválenie {formatMoney(ind.changes.pending_price, cur)}</div></div>
+          </div>
+          {ind.changes.lines_without_cost > 0 && (
+            <p className="mt-3 text-sm text-warn-600">{ind.changes.lines_without_cost} položiek schválených zmien nemá odhad nákladu – ich náklad nie je v pláne ani v prognóze, kým sa neprejaví v skutočných nákladoch.</p>
+          )}
+        </Card>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Zmluvná cena" value={formatMoney(ind.contract_value, cur)}
           sub={ind.contract_vs_budget_price !== null ? `Rozdiel oproti cene rozpočtu: ${formatMoney(ind.contract_vs_budget_price, cur)}` : undefined} />
@@ -44,7 +61,8 @@ export default async function EconomicsPage({ params }: { params: Promise<{ id: 
         <Kpi label="Plánovaná marža" value={formatMoney(ind.planned_margin, cur)} sub={formatPct(ind.planned_margin_pct)}
           tone={neg(ind.planned_margin) ? "crit" : undefined} />
         <Kpi label="Prognóza nákladov (EAC)" value={formatMoney(ind.forecast_cost, cur)} sub="po položkách: väčšie z plánu a skutočnosti" />
-        <Kpi label="Prognóza marže" value={formatMoney(ind.forecast_margin, cur)} sub={formatPct(ind.forecast_margin_pct)}
+        <Kpi label="Prognóza marže" value={formatMoney(ind.forecast_margin, cur)}
+          sub={`${formatPct(ind.forecast_margin_pct)}${ind.changes?.approved_count ? " · so schválenými zmenami" : ""}`}
           tone={neg(ind.forecast_margin) ? "crit" : ind.forecast_margin_pct !== null && Number(ind.forecast_margin_pct) < 5 ? "warn" : undefined} />
         <Kpi label="Náklady mimo rozpočtu" value={formatMoney(ind.unbudgeted_cost, cur)} sub="bez kódu alebo s kódom mimo platného rozpočtu"
           tone={Number(ind.unbudgeted_cost) > 0 ? "warn" : undefined} />

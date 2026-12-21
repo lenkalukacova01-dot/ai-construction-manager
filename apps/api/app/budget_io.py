@@ -15,7 +15,7 @@ from decimal import Decimal, InvalidOperation
 from .schemas_budget import CODE_PATTERN, CostType
 
 MAX_ROWS = 5000
-MAX_BYTES = 5 * 1024 * 1024
+MAX_BYTES = 4 * 1024 * 1024  # Vercel Functions prijmú telo požiadavky najviac 4,5 MB
 COLUMNS = ["kod", "oddiel", "nazov", "mj", "mnozstvo", "jednotkovy_naklad", "jednotkova_cena", "typ_nakladu", "poznamka"]
 REQUIRED = {"kod", "nazov", "mj", "mnozstvo"}
 HEADER_LABELS = {
@@ -119,7 +119,7 @@ def _rows_from_xlsx(data: bytes) -> list[list[object]]:
 
 def parse_items(data: bytes, filename: str) -> list[ParsedItem]:
     if len(data) > MAX_BYTES:
-        raise ImportError_([(0, "Súbor je väčší ako 5 MB.")])
+        raise ImportError_([(0, "Súbor je väčší ako 4 MB.")])
     is_xlsx = filename.lower().endswith(".xlsx") or data[:2] == b"PK"
     raw_rows = _rows_from_xlsx(data) if is_xlsx else _rows_from_csv(data)
     raw_rows = [r for r in raw_rows if any(c not in (None, "") and str(c).strip() for c in r)]

@@ -63,6 +63,88 @@ Dokumenty sa ukladajú do S3-kompatibilného úložiska. Najjednoduchšie je Sup
 
 Bez nastavenia úložiska API pri dokumentoch vráti 503 a nič sa neukladá inde.
 
+### AI asistent
+
+Poskytovateľa AI si vyberá správca firmy v **Nastavenie AI** a môže ho kedykoľvek prepnúť. Bez kľúča beží skúšobný režim
+(odpoveď zostaví aplikácia z údajov, bez jazykového modelu). Kľúče sa vkladajú iba ako premenné prostredia API:
+`ACM_AI_MISTRAL_API_KEY`, `ACM_AI_GEMINI_API_KEY`, `ACM_AI_GROQ_API_KEY`, `ACM_AI_OPENROUTER_API_KEY`, `ACM_AI_OPENAI_API_KEY`,
+pre lokálny model `ACM_AI_OLLAMA_URL`. Externý poskytovateľ sa dá zapnúť iba s potvrdeným súhlasom správcu.
+
+### AI čítanie PDF
+
+V detaile dokumentu (PDF) tlačidlá „Prečítať technické údaje“ a „Prečítať faktúru“. Text sa číta po stranách (pypdf),
+pravidlá vyťažia profesiu, technické parametre a hlavičku faktúry; pri skutočnom poskytovateľovi ich doplní jazykový model.
+Naskenované PDF bez textu prečíta iba poskytovateľ s podporou obrázkov (Gemini, OpenAI, Mistral). Každý údaj je návrh
+so stranou, úryvkom a spoľahlivosťou; faktúra v systéme vznikne iba z potvrdených údajov, ako návrh.
+
+### E-mailové upozornenia
+
+Upozornenia (žiadosti o neprítomnosť a rozhodnutia, objednávky na schválenie, končiace doklady) sa zapisujú
+do fronty v databáze. Odosiela ich plánovaná úloha cez SMTP:
+
+1. U poskytovateľa e-mailov (napr. Brevo, Mailgun, Amazon SES) overiť doménu odosielateľa a získať SMTP údaje.
+2. Do API nastaviť `ACM_SMTP_HOST`, `ACM_SMTP_PORT`, `ACM_SMTP_USERNAME`, `ACM_SMTP_PASSWORD`, `ACM_SMTP_FROM`
+   a náhodný `ACM_CRON_SECRET` (pozri `apps/api/.env.example`).
+3. Naplánovať volanie `GET /api/v1/internal/notifications/run` s hlavičkou `Authorization: Bearer <ACM_CRON_SECRET>`,
+   napr. každých 15 minút (Vercel Cron, GitHub Actions alebo cron na serveri).
+
+Bez nastavenia SMTP e-maily čakajú vo fronte a úloha vráti 503; nič sa neodošle inou cestou. Neúspešné odoslanie
+sa skúsi znova s rastúcim odstupom (najviac 5 pokusov). Každý používateľ si upozornenia nastaví v menu
+vpravo hore → Moje upozornenia.
+
+### Čítanie textu dokumentov na pozadí, OCR a DWG
+
+- Naplánovať aj `GET /api/v1/internal/documents/text-index/run` (rovnaká hlavička s `ACM_CRON_SECRET`), napr. každých
+  5–15 minút. Prečíta text nových dokumentov vo firmách, ktoré to nevypli (Nastavenia → Organizácia).
+- OCR skenov na serveri: nainštalovať Tesseract so slovenčinou (`apt install tesseract-ocr tesseract-ocr-slk tesseract-ocr-ces`).
+  Bez neho (napr. na Verceli) sa skeny dajú rozpoznať iba cez AI s obrázkami, ak to firma povolí.
+- DWG: nainštalovať `dwg2dxf` (LibreDWG) alebo ODAFileConverter a nastaviť cestu v `ACM_DWG_CONVERTER`.
+
+## Nasadenie na Vercel
+
+> Presun na vlastný server (napr. Oracle Cloud Always Free) bez zmeny kódu: pozri [docs/nasadenie.md](docs/nasadenie.md)
+> a `deploy/` (docker compose s HTTPS, plánovačom a kontrolou nastavenia).
+
+Web (Next.js) aj API (FastAPI) sa nasadzujú ako **jeden Vercel projekt** cez Vercel Services
+(funkcia je zatiaľ v Beta verzii). Konfigurácia je v `vercel.json`:
+
+- región funkcií `fra1` (Frankfurt), blízko databázy Supabase v EÚ;
+- verejne je dostupný iba web. API je súkromná služba a web ho volá zo servera cez väzbu (binding), ktorá do
+  premennej `API_URL` automaticky dosadí adresu API. API tak nie je vystavené do internetu;
+- obe služby sa nasadzujú spolu, takže verzia webu a API je vždy zhodná (aj pri náhľadoch a návrate na
+  predchádzajúcu verziu).
+
+Postup:
+
+1. Na vercel.com: Add New → Project → importovať GitHub repozitár `ai-construction-manager`. Root Directory
+   nechať prázdny (koreň repozitára), Vercel načíta `vercel.json`.
+2. Settings → Environment Variables (Production aj Preview):
+
+   | Premenná | Služba | Hodnota |
+   | --- | --- | --- |
+   | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | web | Supabase → Project Settings → API |
+   | `NEXT_PUBLIC_SITE_URL` | web | adresa aplikácie, napr. `https://acm.vercel.app` |
+   | `AUTH_GOOGLE_ENABLED` | web | `false`, kým nie je nastavený Google |
+   | `ACM_ENV` | api | `production` |
+   | `ACM_DATABASE_URL` | api | Supabase → Connect → **Transaction pooler** (port 6543) |
+   | `ACM_DB_DISABLE_PREPARE` | api | `true` (nutné pre transakčný pooler) |
+   | `ACM_SUPABASE_JWKS_URL`, `ACM_JWT_ISSUER` | api | pozri `apps/api/.env.example` |
+   | `ACM_PUBLIC_APP_URL` | api | rovnaká adresa ako `NEXT_PUBLIC_SITE_URL` |
+   | `ACM_S3_*` | api | úložisko dokumentov (pozri vyššie) |
+   | `ACM_CRON_SECRET` | api | náhodný kľúč plánovaných úloh |
+   | `CRON_SECRET` | web | **rovnaká** hodnota ako `ACM_CRON_SECRET` (Vercel Cron ju posiela sám) |
+   | `ACM_VAPID_PUBLIC_KEY`, `ACM_VAPID_PRIVATE_KEY`, `ACM_VAPID_SUBJECT` | api | push notifikácie (voliteľné); kľúče vytvorí `uv run python -m app.push` |
+
+   `API_URL` nenastavujte, dosadí ho Vercel. Tajné hodnoty sa nikdy nedávajú do repozitára.
+3. Deploy. Každý ďalší push do `main` nasadí produkciu, každý PR dostane vlastný náhľad.
+
+Obmedzenia Vercel Functions, s ktorými aplikácia počíta:
+
+- telo požiadavky má najviac 4,5 MB, preto má import rozpočtu limit 4 MB;
+- dokumenty (do 100 MB) idú z prehliadača priamo do úložiska cez podpísanú URL, nie cez Vercel.
+
+Lokálne sa dá celý projekt spustiť aj príkazom `vercel dev`.
+
 ## Testy
 
 Testy vytvoria dočasnú databázu, aplikujú všetky migrácie a overia kritické procesy

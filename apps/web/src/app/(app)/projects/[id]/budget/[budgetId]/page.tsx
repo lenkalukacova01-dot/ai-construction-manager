@@ -58,7 +58,8 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
         )}
       </Card>
 
-      <Card title={`Položky (${b.item_count})`}>
+      <Card title={`Položky (${b.item_count})`}
+        actions={b.item_count > 0 ? <ButtonLink variant="secondary" href={`/projects/${id}/budget/${b.id}/prices`}>Cenové podklady z histórie</ButtonLink> : undefined}>
         {b.items.length === 0 ? <EmptyState title="Rozpočet nemá položky" text={canWrite ? "Pridajte položku nižšie alebo importujte súbor." : undefined} /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-sm">

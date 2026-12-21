@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/reset-password", "/auth/callback", "/invite"];
+const PUBLIC_PATHS = ["/login", "/signup", "/reset-password", "/auth/callback", "/invite", "/share", "/api/cron"];
 
 // Obnoví reláciu Supabase pri každej navigácii a neprihláseného používateľa presmeruje na prihlásenie.
 export async function proxy(request: NextRequest) {
@@ -34,9 +34,20 @@ export async function proxy(request: NextRequest) {
     if (path !== "/") url.searchParams.set("next", path + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
+  // Používateľ s nastaveným 2FA, ktorý ešte nezadal kód: najprv overenie. (Vynucuje to aj databáza; toto je iba navigácia.)
+  if (data?.claims && !isPublic && path !== "/mfa" && data.claims.aal !== "aal2") {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/mfa";
+      url.search = "";
+      if (path !== "/") url.searchParams.set("next", path + request.nextUrl.search);
+      return NextResponse.redirect(url);
+    }
+  }
   return response;
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw\\.js|icons/|.*\\.(?:svg|png|jpg|jpeg|webp|ico|wasm)$).*)"],
 };

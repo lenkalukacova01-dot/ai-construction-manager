@@ -24,7 +24,13 @@ async def me(conn: AsyncConnection = Depends(user_db)) -> Me:
         WHERE ur.user_id = auth.uid() AND ur.status = 'active' AND ur.record_status = 'active'
         GROUP BY o.id, o.name ORDER BY o.name
         """)).fetchall()
-    return Me(**user, memberships=[Membership(**r) for r in rows])
+    # Firmy s povinným 2FA, kde relácia nie je overená druhým faktorom: bez rolí a oprávnení, iba aby UI vyzvalo na overenie.
+    blocked = await (await conn.execute("SELECT organization_id, organization_name FROM core.my_mfa_blocked_orgs()")).fetchall()
+    seen = {r["organization_id"] for r in rows}
+    extra = [Membership(organization_id=b["organization_id"], organization_name=b["organization_name"], roles=[], permissions=[],
+                        mfa_blocked=True) for b in blocked if b["organization_id"] not in seen]
+    memberships = [Membership(**r, mfa_blocked=r["organization_id"] in {b["organization_id"] for b in blocked}) for r in rows] + extra
+    return Me(**user, memberships=sorted(memberships, key=lambda m: m.organization_name))
 
 
 @router.post("/me/security-events/logout-all", status_code=204,
