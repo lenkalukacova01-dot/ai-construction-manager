@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import uuid
 from contextlib import asynccontextmanager
 
@@ -7,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from psycopg import Error as PgError
 
+from . import push
 from .config import get_settings
 from .db import close_pool, open_pool
 from .errors import database_error_handler
@@ -38,6 +41,7 @@ from .routers import (
     procurement,
     projects,
     public,
+    push_subscriptions,
     quality,
     reports,
     schedule,
@@ -53,6 +57,32 @@ async def lifespan(app: FastAPI):
     await open_pool()
     yield
     await close_pool()
+
+
+class PushAfterWrite:
+    """Push notifikácie: zmena (POST/PUT/PATCH/DELETE) mohla vytvoriť upozornenie – odošle sa hneď po odpovedi
+    a po potvrdení transakcie, nie až pri dennom crone (Vercel Hobby povoľuje cron iba raz denne).
+    Chyba push nikdy nepokazí odpoveď používateľovi."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH", "DELETE") or not push.configured():
+            return await self.app(scope, receive, send)
+        status = {"code": 500}
+
+        async def send_wrapper(message):
+            if message["type"] == "http.response.start":
+                status["code"] = message["status"]
+            await send(message)
+
+        await self.app(scope, receive, send_wrapper)
+        if status["code"] < 400:
+            try:
+                await asyncio.wait_for(push.deliver_pending(20), timeout=8)
+            except Exception:   # noqa: BLE001
+                logging.getLogger("acm.push").warning("Odoslanie push notifikácií zlyhalo", exc_info=True)
 
 
 def create_app() -> FastAPI:
@@ -79,6 +109,7 @@ def create_app() -> FastAPI:
         response.headers["Cache-Control"] = "no-store"
         return response
 
+    app.add_middleware(PushAfterWrite)
     app.add_exception_handler(PgError, database_error_handler)
 
     @app.exception_handler(RequestValidationError)
@@ -97,7 +128,8 @@ def create_app() -> FastAPI:
               documents.router, dashboard.router, dashboard_ops.router, workforce.router, diary.router, public.router,
               finance.router, stock.router, schedule.router, hr.router, procurement.router, notifications.router, quality.router, ai.router,
               ai_documents.router, ai_insights.router, ai_forecast.router, markups.router, chat.router, ai_photos.router,
-              bim.router, inbox.router, reports.router, security.router, changes.router, doc_search.router, audit.router):
+              bim.router, inbox.router, reports.router, security.router, changes.router, doc_search.router, audit.router,
+              push_subscriptions.router):
         app.include_router(r, prefix="/api/v1")
     return app
 

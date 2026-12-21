@@ -133,6 +133,7 @@ Postup:
    | `ACM_S3_*` | api | úložisko dokumentov (pozri vyššie) |
    | `ACM_CRON_SECRET` | api | náhodný kľúč plánovaných úloh |
    | `CRON_SECRET` | web | **rovnaká** hodnota ako `ACM_CRON_SECRET` (Vercel Cron ju posiela sám) |
+   | `ACM_VAPID_PUBLIC_KEY`, `ACM_VAPID_PRIVATE_KEY`, `ACM_VAPID_SUBJECT` | api | push notifikácie (voliteľné); kľúče vytvorí `uv run python -m app.push` |
 
    `API_URL` nenastavujte, dosadí ho Vercel. Tajné hodnoty sa nikdy nedávajú do repozitára.
 3. Deploy. Každý ďalší push do `main` nasadí produkciu, každý PR dostane vlastný náhľad.

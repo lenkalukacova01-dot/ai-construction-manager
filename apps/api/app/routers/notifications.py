@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg import AsyncConnection
 
-from .. import mailer
+from .. import mailer, push
 from ..config import get_settings
 from ..db import service_transaction
 from ..deps import user_db
@@ -25,19 +25,22 @@ class NotificationPrefs(StrictModel):
     email_purchase: bool = True
     email_quality: bool = True
     email_chat: bool = True
+    push_enabled: bool = True
 
 
 class RunResult(StrictModel):
     queued_expiry: int
     sent: int
     failed: int
+    push_sent: int = 0
+    push_failed: int = 0
 
 
 @router.get("/organizations/{org_id}/notification-prefs", response_model=NotificationPrefs, summary="Moje e-mailové upozornenia")
 async def get_prefs(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> NotificationPrefs:
     await _org_member(conn, org_id)
     row = await (await conn.execute(
-        "SELECT email_leave, email_hr_expiry, email_purchase, email_quality, email_chat FROM core.notification_prefs"
+        "SELECT email_leave, email_hr_expiry, email_purchase, email_quality, email_chat, push_enabled FROM core.notification_prefs"
         " WHERE organization_id = %s AND user_id = auth.uid()", [org_id])).fetchone()
     return NotificationPrefs(**row) if row else NotificationPrefs()
 
@@ -47,11 +50,12 @@ async def put_prefs(org_id: UUID, body: NotificationPrefs, conn: AsyncConnection
     await _org_member(conn, org_id)
     await conn.execute(
         "INSERT INTO core.notification_prefs (organization_id, user_id, email_leave, email_hr_expiry, email_purchase,"
-        " email_quality, email_chat) VALUES (%s, auth.uid(), %s, %s, %s, %s, %s) ON CONFLICT (organization_id, user_id) DO UPDATE SET"
+        " email_quality, email_chat, push_enabled) VALUES (%s, auth.uid(), %s, %s, %s, %s, %s, %s)"
+        " ON CONFLICT (organization_id, user_id) DO UPDATE SET"
         " email_leave = EXCLUDED.email_leave, email_hr_expiry = EXCLUDED.email_hr_expiry,"
         " email_purchase = EXCLUDED.email_purchase, email_quality = EXCLUDED.email_quality, email_chat = EXCLUDED.email_chat,"
-        " updated_at = now()",
-        [org_id, body.email_leave, body.email_hr_expiry, body.email_purchase, body.email_quality, body.email_chat])
+        " push_enabled = EXCLUDED.push_enabled, updated_at = now()",
+        [org_id, body.email_leave, body.email_hr_expiry, body.email_purchase, body.email_quality, body.email_chat, body.push_enabled])
     return await get_prefs(org_id, conn)
 
 
@@ -69,6 +73,7 @@ async def run_notifications(batch: int = 100) -> RunResult:
     async with service_transaction() as conn:
         queued = (await (await conn.execute("SELECT workforce.queue_expiry_emails() AS n")).fetchone())["n"]
         await conn.execute("SELECT core.run_retention()")   # lehoty uchovávania (GDPR) vrátane starých upozornení
+    push_sent, push_failed = await push.deliver_pending(500)   # push nezávisí od e-mailu
     if not mailer.configured():
         raise HTTPException(503, "Odosielanie e-mailov nie je nastavené (ACM_SMTP_HOST, ACM_SMTP_FROM). E-maily čakajú vo fronte.")
     async with service_transaction() as conn:
@@ -84,7 +89,8 @@ async def run_notifications(batch: int = 100) -> RunResult:
     async with service_transaction() as conn:
         for r, err in zip(rows, results, strict=True):
             await conn.execute("SELECT core.finish_email(%s, %s, %s)", [r["id"], err is None, err])
-    return RunResult(queued_expiry=queued, sent=sum(e is None for e in results), failed=sum(e is not None for e in results))
+    return RunResult(queued_expiry=queued, sent=sum(e is None for e in results), failed=sum(e is not None for e in results),
+                     push_sent=push_sent, push_failed=push_failed)
 
 
 @router.get("/internal/notifications/run", response_model=RunResult, summary="Plánovaná úloha: odoslať upozornenia (cron)")

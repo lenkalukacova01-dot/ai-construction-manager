@@ -7,14 +7,14 @@ import asyncio
 from fastapi import APIRouter, Header
 from pydantic import BaseModel
 
-from .. import ai_providers, drawing, mailer, ocr, storage
+from .. import ai_providers, drawing, mailer, ocr, push, storage
 from ..config import get_settings
 from ..db import service_transaction
 from .notifications import _check_secret
 
 router = APIRouter(tags=["Systém"])
 
-EXPECTED_SCHEMA = "20261219002900"     # posledná migrácia, ktorú tento kód potrebuje
+EXPECTED_SCHEMA = "20261219003000"     # posledná migrácia, ktorú tento kód potrebuje
 
 
 class Check(BaseModel):
@@ -72,6 +72,8 @@ async def ready(authorization: str | None = Header(None)) -> Readiness:
                         required=True, message=s.public_app_url))
     checks.append(Check(name="e-mail (SMTP)", ok=mailer.configured(), required=False,
                         message="nastavené" if mailer.configured() else "nenastavené – upozornenia čakajú vo fronte"))
+    checks.append(Check(name="push notifikácie (VAPID)", ok=push.configured(), required=False,
+                        message="nastavené" if push.configured() else "nenastavené – upozornenia iba v aplikácii a e-mailom"))
     tess = await asyncio.to_thread(ocr.tesseract_available)
     checks.append(Check(name="OCR na serveri (Tesseract)", ok=tess, required=False,
                         message=f"jazyky {s.ocr_languages}" if tess else "nenainštalovaný – skeny iba cez AI s obrázkami"))

@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     dwg_converter: str | None = None
     dwg_timeout_seconds: int = 120
 
+    # Push notifikácie (Web Push, zadarmo). Kľúče: uv run python -m app.push. Súkromný kľúč iba v prostredí servera.
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    vapid_subject: str | None = None       # mailto:spravca@firma.sk alebo https://adresa-aplikacie
+
 
 @lru_cache
 def get_settings() -> Settings:
