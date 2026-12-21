@@ -65,9 +65,15 @@ export function ChangeLineForm({ coId, currency }: { coId: string; currency: str
           <Field label="MJ" name="unit" error={e.unit}><Input name="unit" defaultValue="ks" maxLength={20} /></Field>
           <Field label={`Cena/MJ (${currency})`} name="unit_price" error={e.unit_price}><Input name="unit_price" required inputMode="decimal" placeholder="0,00" /></Field>
         </div>
-        <Field label="Kód položky rozpočtu" name="budget_code" error={e.budget_code} hint="Rovnaký kód ako v nahranom rozpočte (nepovinné)">
-          <Input name="budget_code" maxLength={40} />
-        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Kód položky rozpočtu" name="budget_code" error={e.budget_code} hint="Rovnaký kód ako v nahranom rozpočte (nepovinné)">
+            <Input name="budget_code" maxLength={40} />
+          </Field>
+          <Field label={`Odhad vlastného nákladu/MJ (${currency})`} name="unit_cost" error={e.unit_cost}
+            hint="Interný údaj pre controlling, investor ho nevidí (nepovinné)">
+            <Input name="unit_cost" inputMode="decimal" placeholder="0,00" />
+          </Field>
+        </div>
       </>}
     </Form>
   );

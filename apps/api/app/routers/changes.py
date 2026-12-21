@@ -31,6 +31,7 @@ class LineIn(StrictModel):
     unit: str = Field(min_length=1, max_length=20)
     quantity: Decimal = Field(max_digits=14, decimal_places=4)
     unit_price: Decimal = Field(ge=0, max_digits=14, decimal_places=4)
+    unit_cost: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=4)   # odhad vlastného nákladu (interný)
     budget_code: str | None = Field(None, pattern=BUDGET_CODE)
     position: int | None = Field(None, ge=0)
 
@@ -41,6 +42,7 @@ class LineUpdate(StrictModel):
     unit: str | None = Field(None, min_length=1, max_length=20)
     quantity: Decimal | None = Field(None, max_digits=14, decimal_places=4)
     unit_price: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=4)
+    unit_cost: Decimal | None = Field(None, ge=0, max_digits=14, decimal_places=4)
     budget_code: str | None = Field(None, pattern=BUDGET_CODE)
     position: int | None = Field(None, ge=0)
 
@@ -86,6 +88,8 @@ class Line(BaseModel):
     quantity: Decimal
     unit_price: Decimal
     net_amount: Decimal
+    unit_cost: Decimal | None = None         # iba s oprávnením na ekonomiku stavby
+    cost_amount: Decimal | None = None
     budget_code: str | None
     version: int
 
@@ -146,6 +150,8 @@ class ProjectChangeSummary(BaseModel):
     original_end: date | None
     revised_end: date | None
     currency: str
+    approved_cost: Decimal | None = None
+    approved_lines_without_cost: int = 0
 
 
 class ProjectChanges(BaseModel):
@@ -241,8 +247,11 @@ async def _change(conn: AsyncConnection, co_id: UUID) -> ChangeDetail:
     if row is None:
         raise HTTPException(404, "Zmenový list neexistuje alebo k nemu nemáte prístup.")
     lines = await (await conn.execute(
-        "SELECT id, position, description, unit, quantity, unit_price, net_amount, budget_code, version"
-        " FROM changes.change_order_lines WHERE change_order_id = %s ORDER BY position, created_at", [co_id])).fetchall()
+        "SELECT l.id, l.position, l.description, l.unit, l.quantity, l.unit_price, l.net_amount, l.budget_code, l.version,"
+        " CASE WHEN core.has_project_permission(c.project_id, 'controlling.read') THEN l.unit_cost END AS unit_cost,"
+        " CASE WHEN core.has_project_permission(c.project_id, 'controlling.read') THEN l.cost_amount END AS cost_amount"
+        " FROM changes.change_order_lines l JOIN changes.change_orders c ON c.id = l.change_order_id"
+        " WHERE l.change_order_id = %s ORDER BY l.position, l.created_at", [co_id])).fetchall()
     steps = await (await conn.execute(
         "SELECT s.id, s.round, s.position, s.label, s.role_code, s.status::text AS status, s.decided_at, s.comment,"
         " CASE WHEN s.decided_by IS NOT NULL THEN core.colleague_name(s.organization_id, s.decided_by) END AS decided_by_name"
@@ -256,9 +265,9 @@ async def _insert_line(conn: AsyncConnection, co_id: UUID, org_id: UUID, ln: Lin
         raise HTTPException(422, "Množstvo nesmie byť nulové. Menej práce zadajte záporným množstvom.")
     await conn.execute(
         "INSERT INTO changes.change_order_lines (organization_id, change_order_id, position, description, unit, quantity, unit_price,"
-        " budget_code) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+        " unit_cost, budget_code) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
         [org_id, co_id, ln.position if ln.position is not None else position, ln.description, ln.unit, ln.quantity,
-         ln.unit_price, ln.budget_code])
+         ln.unit_price, ln.unit_cost, ln.budget_code])
 
 
 async def _line_owner(conn: AsyncConnection, line_id: UUID) -> UUID:
@@ -339,7 +348,7 @@ async def update_line(line_id: UUID, body: LineUpdate, conn: AsyncConnection = D
     if changes.get("quantity") == 0:
         raise HTTPException(422, "Množstvo nesmie byť nulové. Menej práce zadajte záporným množstvom.")
     await versioned_update(conn, ("changes", "change_order_lines"), line_id, body.version, changes,
-                           {"description", "unit", "quantity", "unit_price", "budget_code", "position"})
+                           {"description", "unit", "quantity", "unit_price", "unit_cost", "budget_code", "position"})
     return await _change(conn, co_id)
 
 

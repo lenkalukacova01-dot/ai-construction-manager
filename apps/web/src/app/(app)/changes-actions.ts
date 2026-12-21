@@ -62,7 +62,8 @@ export async function addChangeLine(_: FormState | undefined, fd: FormData): Pro
   const quantity = qty === null ? null : sign < 0 && !qty.startsWith("-") ? `-${qty}` : qty;
   return run(() => api(`/change-orders/${id(fd, "co_id")}/lines`, {
     method: "POST",
-    body: { description: text(fd, "description") ?? "", unit: text(fd, "unit") ?? "", quantity, unit_price: num(fd, "unit_price"), budget_code: text(fd, "budget_code") },
+    body: { description: text(fd, "description") ?? "", unit: text(fd, "unit") ?? "", quantity, unit_price: num(fd, "unit_price"), unit_cost: num(fd, "unit_cost"),
+      budget_code: text(fd, "budget_code") },
   }), "Položka bola pridaná.");
 }
 

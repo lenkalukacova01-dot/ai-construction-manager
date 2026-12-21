@@ -225,7 +225,8 @@ def forecast_cost(ind: dict, committed: dict[str, Decimal], progress: dict[str, 
 @router.get("/projects/{project_id}/ai-forecast", response_model=Forecast, summary="AI predikcia oneskorenia a prekročenia nákladov")
 async def forecast(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Forecast:
     p = await (await conn.execute(
-        "SELECT p.end_date, core.has_project_permission(p.id, 'schedule.read') OR core.has_project_permission(p.id, 'schedule.manage')"
+        "SELECT coalesce((SELECT d.revised_end FROM changes.revised_deadline(p.id) d), p.end_date) AS end_date,"
+        " core.has_project_permission(p.id, 'schedule.read') OR core.has_project_permission(p.id, 'schedule.manage')"
         " AS sched, core.has_project_permission(p.id, 'controlling.read') AS ctrl,"
         " core.has_project_permission(p.id, 'purchase.read') AS purch FROM projects.projects p WHERE p.id = %s",
         [project_id])).fetchone()

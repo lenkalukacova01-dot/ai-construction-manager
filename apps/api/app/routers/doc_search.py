@@ -9,6 +9,7 @@
   * AI nepotvrdzuje statickú bezpečnosť ani súlad s predpismi."""
 import asyncio
 import json
+import logging
 import re
 import time
 from dataclasses import dataclass
@@ -16,7 +17,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
@@ -24,13 +25,16 @@ from pydantic import BaseModel, Field
 from .. import ai_providers, storage
 from .. import doc_text as dt
 from .. import ocr as oc
+from ..db import service_transaction
 from ..deps import user_db
 from ..schemas import StrictModel
 from .ai import _log, _settings_row
 from .ai_documents import _gate
 from .dashboard_ops import _perms
+from .notifications import _check_secret
 
 router = APIRouter(tags=["Vyhľadávanie v dokumentácii"])
+log = logging.getLogger(__name__)
 
 AGENT = "document_search"
 OCR_AGENT = "ocr"
@@ -166,7 +170,7 @@ async def _ocr_ai(conn: AsyncConnection, org: UUID, data: bytes, ex: dt.Extracte
     return res, None
 
 
-async def _run_ocr(conn: AsyncConnection, org: UUID, data: bytes, ex: dt.Extracted, mode: str) -> _Ocr | None:
+async def _run_ocr(conn: AsyncConnection | None, org: UUID, data: bytes, ex: dt.Extracted, mode: str) -> _Ocr | None:
     local = mode in ("auto", "local", "batch") and await asyncio.to_thread(oc.tesseract_available)
     if local:
         try:
@@ -177,7 +181,7 @@ async def _run_ocr(conn: AsyncConnection, org: UUID, data: bytes, ex: dt.Extract
         _ocr_parts(ex, res)
         return _Ocr("tesseract", None, len(res.pages), res.confidence)
     reason = None
-    if mode in ("auto", "ai"):
+    if mode in ("auto", "ai") and conn is not None:
         res, reason = await _ocr_ai(conn, org, data, ex)
         if res is not None:
             _ocr_parts(ex, res)
@@ -193,16 +197,25 @@ async def _run_ocr(conn: AsyncConnection, org: UUID, data: bytes, ex: dt.Extract
 
 
 # ------------------------------------------------------------ indexovanie
-async def _index_version(conn: AsyncConnection, doc: dict, ver: dict, ocr_mode: str = "auto") -> IndexInfo:
+async def _extract(conn: AsyncConnection | None, doc: dict, ver: dict, ocr_mode: str) -> tuple[dt.Extracted, _Ocr | None]:
+    """Prečíta súbor verzie (a pri skene spustí OCR). Bez spojenia (plánovaná úloha) iba OCR na serveri."""
     storage.ensure_configured()
-    meta: _Ocr | None = None
     if ver["size_bytes"] > MAX_BYTES:
-        ex = dt.Extracted("subor", "unsupported", message="Súbor je na čítanie textu príliš veľký (najviac 100 MB).")
-    else:
-        data = await asyncio.to_thread(storage.read_bytes, ver["storage_key"], MAX_BYTES)
-        ex = await asyncio.to_thread(dt.extract, data, ver["file_name"], ver["mime_type"])
-        if ex.ocr and ex.status == "no_text" and ocr_mode != "none":
-            meta = await _run_ocr(conn, doc["organization_id"], data, ex, ocr_mode)
+        return dt.Extracted("subor", "unsupported", message="Súbor je na čítanie textu príliš veľký (najviac 100 MB)."), None
+    data = await asyncio.to_thread(storage.read_bytes, ver["storage_key"], MAX_BYTES)
+    ex = await asyncio.to_thread(dt.extract, data, ver["file_name"], ver["mime_type"])
+    meta = None
+    if ex.ocr and ex.status == "no_text" and ocr_mode != "none":
+        meta = await _run_ocr(conn, doc["organization_id"], data, ex, ocr_mode)
+    return ex, meta
+
+
+def _chunks(ex: dt.Extracted) -> list[tuple[int, str, int | None, str, str]]:
+    return [(i, p.location[:300], p.page, p.text, dt.normalize(p.text)) for i, p in enumerate(ex.parts, 1)]
+
+
+async def _index_version(conn: AsyncConnection, doc: dict, ver: dict, ocr_mode: str = "auto") -> IndexInfo:
+    ex, meta = await _extract(conn, doc, ver, ocr_mode)
     await conn.execute("DELETE FROM documents.text_index WHERE version_id = %s", [ver["id"]])
     await conn.execute(
         "INSERT INTO documents.text_index (version_id, format, status, parts, chars, message, ocr_engine, ocr_provider, ocr_pages,"
@@ -214,13 +227,58 @@ async def _index_version(conn: AsyncConnection, doc: dict, ver: dict, ocr_mode: 
         async with conn.cursor() as cur:
             await cur.executemany(
                 "INSERT INTO documents.text_chunks (version_id, chunk_no, location, page, content, norm) VALUES (%s, %s, %s, %s, %s, %s)",
-                [(ver["id"], i, p.location[:300], p.page, p.text, dt.normalize(p.text)) for i, p in enumerate(ex.parts, 1)])
+                [(ver["id"], *c) for c in _chunks(ex)])
     row = await (await conn.execute("SELECT indexed_at FROM documents.text_index WHERE version_id = %s", [ver["id"]])).fetchone()
     return IndexInfo(document_id=doc["id"], version_id=ver["id"], title=doc["title"], format=ex.format, status=ex.status,
                      parts=len(ex.parts), chars=ex.chars, message=ex.message, indexed_at=row["indexed_at"],
                      ocr_engine=meta.engine if meta else None, ocr_provider=meta.provider if meta else None,
                      ocr_pages=meta.pages if meta else None, ocr_confidence=meta.confidence if meta else None,
                      drawing=ex.drawing)
+
+
+# ------------------------------------------------------------ plánovaná úloha: čítanie na pozadí
+class IndexRunResult(BaseModel):
+    indexed: int
+    failed: int
+    remaining: bool
+
+
+async def run_text_index(batch: int = 20, seconds: float = 50) -> IndexRunResult:
+    """Prečíta text nových verzií dokumentov vo firmách, ktoré to majú zapnuté. OCR iba na serveri (nikdy platené AI)."""
+    async with service_transaction() as conn:
+        rows = await (await conn.execute("SELECT * FROM documents.pending_text_index(%s)", [batch + 1])).fetchall()
+    t0, done, failed = time.monotonic(), 0, 0
+    for r in rows[:batch]:
+        if (done or failed) and time.monotonic() - t0 > seconds:
+            break
+        async with service_transaction() as conn:
+            await conn.execute("SELECT documents.mark_index_attempt(%s)", [r["version_id"]])
+        doc = {"id": r["document_id"], "title": r["title"], "organization_id": r["organization_id"]}
+        ver = {"id": r["version_id"], "storage_key": r["storage_key"], "file_name": r["file_name"], "mime_type": r["mime_type"],
+               "size_bytes": r["size_bytes"]}
+        try:
+            ex, meta = await _extract(None, doc, ver, "batch")
+            chunks = [{"chunk_no": c[0], "location": c[1], "page": c[2], "content": c[3], "norm": c[4]} for c in _chunks(ex)]
+            async with service_transaction() as conn:
+                await conn.execute(
+                    "SELECT documents.store_text_index(%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)",
+                    [r["version_id"], ex.format, ex.status, ex.message[:1000] if ex.message else None,
+                     meta.engine if meta else None, meta.provider if meta else None, meta.pages if meta else None,
+                     meta.confidence if meta else None, json.dumps(ex.drawing, ensure_ascii=False) if ex.drawing else None,
+                     json.dumps(chunks, ensure_ascii=False)])
+            done += 1
+        except Exception:  # noqa: BLE001 – jeden zlý súbor nesmie zastaviť úlohu; po 3 pokusoch sa preskočí
+            log.exception("Čítanie textu verzie %s zlyhalo", r["version_id"])
+            failed += 1
+    return IndexRunResult(indexed=done, failed=failed, remaining=len(rows) > done + failed)
+
+
+@router.get("/internal/documents/text-index/run", response_model=IndexRunResult,
+            summary="Plánovaná úloha: prečítať text nových dokumentov (cron)")
+@router.post("/internal/documents/text-index/run", response_model=IndexRunResult, include_in_schema=False)
+async def run_index(authorization: str | None = Header(None)) -> IndexRunResult:
+    _check_secret(authorization)
+    return await run_text_index()
 
 
 CURRENT = """

@@ -24,6 +24,8 @@ export default async function ProjectChangesPage({ params }: { params: Promise<{
     ["Schválené zmeny", signed(s.approved_net, cur), `${s.approved_count} zmenových listov`],
     ...(s.current_value !== null ? [["Aktuálna hodnota zmluvy", formatMoney(s.current_value, cur), "pôvodná + schválené zmeny"] as [string, string, string]] : []),
     ["Na schválení", signed(s.pending_net, cur), `${s.pending_count} zmenových listov`],
+    ...(s.approved_cost !== null ? [["Odhad nákladu schválených zmien", formatMoney(s.approved_cost, cur),
+      s.approved_lines_without_cost ? `${s.approved_lines_without_cost} položiek bez odhadu` : "všetky položky majú odhad"] as [string, string, string]] : []),
     ["Termín dokončenia", s.revised_end ? formatDate(s.revised_end) : "—",
       s.approved_days ? `pôvodne ${formatDate(s.original_end)}, ${s.approved_days > 0 ? "+" : ""}${s.approved_days} dní` : "bez zmeny"],
   ];

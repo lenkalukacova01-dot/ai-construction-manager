@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { FormMessage } from "@/components/form-message";
 
 export type OrgSecurity = {
-  mfa_required_for_all: boolean; audit_retention_months: number; ai_history_months: number; can_manage: boolean; i_have_aal2: boolean;
+  mfa_required_for_all: boolean; audit_retention_months: number; ai_history_months: number; auto_index_documents: boolean; can_manage: boolean; i_have_aal2: boolean;
   members: { user_id: string; full_name: string | null; email: string; has_mfa: boolean }[] | null;
 };
 
@@ -42,6 +42,11 @@ export function OrgSecurityForm({ s }: { s: OrgSecurity }) {
           <Input name="ai_history_months" type="number" min={1} max={60} defaultValue={s.ai_history_months} />
         </Field>
       </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="auto_index_documents" defaultChecked={s.auto_index_documents} className="mt-1" />
+        <span>Automaticky čítať text nahratých dokumentov (na vyhľadávanie a otázky AI).
+          <span className="block text-xs text-slate-500">Číta sa na serveri, skeny iba cez OCR na serveri – nič sa neposiela AI poskytovateľovi.</span></span>
+      </label>
       <p className="text-xs text-slate-500">Bezpečnostné udalosti sa uchovávajú 24 mesiacov, odoslané e-maily a neplatné zdieľané odkazy 90 dní. Zákonné lehoty (napr. účtovné doklady) si overte s účtovníkom – aplikácia ich nepotvrdzuje.</p>
       <div><SubmitButton>Uložiť zabezpečenie</SubmitButton></div>
     </form>

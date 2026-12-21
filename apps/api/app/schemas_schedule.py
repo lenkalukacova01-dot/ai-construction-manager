@@ -145,3 +145,7 @@ class Schedule(BaseModel):
     conflicts: int
     overdue: int
     progress_pct: Decimal | None
+    contract_end: date | None = None            # zmluvný termín stavby
+    extension_days: int = 0                     # predĺženie zo schválených zmenových listov
+    revised_end: date | None = None
+    finish_vs_deadline_days: int | None = None  # koniec podľa harmonogramu oproti upravenému termínu (+ = neskôr)

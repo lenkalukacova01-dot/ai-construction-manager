@@ -49,6 +49,7 @@ class OrgSecurity(BaseModel):
     mfa_required_for_all: bool
     audit_retention_months: int
     ai_history_months: int
+    auto_index_documents: bool
     can_manage: bool
     i_have_aal2: bool
     members: list[dict] | None
@@ -58,12 +59,13 @@ class OrgSecurityIn(StrictModel):
     mfa_required_for_all: bool | None = None
     audit_retention_months: int | None = Field(None, ge=24, le=120)
     ai_history_months: int | None = Field(None, ge=1, le=60)
+    auto_index_documents: bool | None = None
 
 
 @router.get("/organizations/{org_id}/security", response_model=OrgSecurity, summary="Zabezpečenie firmy: 2FA a lehoty uchovávania")
 async def org_security(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> OrgSecurity:
     s = await (await conn.execute(
-        "SELECT mfa_required_for_all, audit_retention_months, ai_history_months,"
+        "SELECT mfa_required_for_all, audit_retention_months, ai_history_months, auto_index_documents,"
         " core.has_permission(organization_id, 'org.settings.manage') AS can_manage,"
         " core.has_permission(organization_id, 'users.read') AS can_users, core.auth_aal2() AS aal2"
         " FROM core.organization_settings WHERE organization_id = %s", [org_id])).fetchone()
@@ -76,7 +78,8 @@ async def org_security(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -
             " JOIN core.users u ON u.id = m.user_id ORDER BY u.full_name", [org_id])).fetchall()
         members = [dict(r) for r in rows]
     return OrgSecurity(mfa_required_for_all=s["mfa_required_for_all"], audit_retention_months=s["audit_retention_months"],
-                       ai_history_months=s["ai_history_months"], can_manage=s["can_manage"], i_have_aal2=s["aal2"], members=members)
+                       ai_history_months=s["ai_history_months"],
+                       auto_index_documents=s["auto_index_documents"], can_manage=s["can_manage"], i_have_aal2=s["aal2"], members=members)
 
 
 @router.patch("/organizations/{org_id}/security", response_model=OrgSecurity, summary="Zmeniť zabezpečenie firmy")

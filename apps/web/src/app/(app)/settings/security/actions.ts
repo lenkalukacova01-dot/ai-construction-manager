@@ -28,7 +28,8 @@ export async function updateOrgSecurity(_: FormState | undefined, fd: FormData):
   try {
     await api(`/organizations/${membership.organization_id}/security`, {
       method: "PATCH",
-      body: { mfa_required_for_all: fd.get("mfa_required_for_all") === "on", audit_retention_months: audit, ai_history_months: ai },
+      body: { mfa_required_for_all: fd.get("mfa_required_for_all") === "on", audit_retention_months: audit, ai_history_months: ai,
+        auto_index_documents: fd.get("auto_index_documents") === "on" },
     });
   } catch (e) {
     return toFormState(e);

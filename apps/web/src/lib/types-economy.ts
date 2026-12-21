@@ -30,7 +30,13 @@ export type Indicators = {
   cost_variance: string | null; budget_consumption_pct: string | null; unbudgeted_cost: string; forecast_cost: string;
   forecast_margin: string | null; forecast_margin_pct: string | null;
   by_cost_type: Record<CostType, { planned_cost: string; actual_cost: string }>;
-  items: { code: string; name: string | null; in_budget: boolean; planned_cost: string; actual_cost: string; variance: string; consumption_pct: string | null }[];
+  items: {
+    code: string; name: string | null; in_budget: boolean; planned_cost: string; actual_cost: string; variance: string; consumption_pct: string | null;
+    change_cost?: string; change_price?: string; revised_planned_cost?: string | null; revised_variance?: string | null;
+  }[];
+  changes?: { approved_count: number; approved_price: string; approved_cost: string; lines_without_cost: number; pending_price: string; extension_days: number } | null;
+  revised_contract_value?: string | null; revised_planned_cost?: string | null; revised_planned_margin?: string | null;
+  revised_planned_margin_pct?: string | null; revised_consumption_pct?: string | null;
 };
 
 export const DOC_CATEGORIES = ["contract", "drawing", "permit", "technical_report", "protocol", "photo", "invoice", "correspondence", "other"] as const;

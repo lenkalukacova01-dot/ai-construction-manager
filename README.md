@@ -92,6 +92,14 @@ Bez nastavenia SMTP e-maily čakajú vo fronte a úloha vráti 503; nič sa neod
 sa skúsi znova s rastúcim odstupom (najviac 5 pokusov). Každý používateľ si upozornenia nastaví v menu
 vpravo hore → Moje upozornenia.
 
+### Čítanie textu dokumentov na pozadí, OCR a DWG
+
+- Naplánovať aj `GET /api/v1/internal/documents/text-index/run` (rovnaká hlavička s `ACM_CRON_SECRET`), napr. každých
+  5–15 minút. Prečíta text nových dokumentov vo firmách, ktoré to nevypli (Nastavenia → Organizácia).
+- OCR skenov na serveri: nainštalovať Tesseract so slovenčinou (`apt install tesseract-ocr tesseract-ocr-slk tesseract-ocr-ces`).
+  Bez neho (napr. na Verceli) sa skeny dajú rozpoznať iba cez AI s obrázkami, ak to firma povolí.
+- DWG: nainštalovať `dwg2dxf` (LibreDWG) alebo ODAFileConverter a nastaviť cestu v `ACM_DWG_CONVERTER`.
+
 ## Nasadenie na Vercel
 
 Web (Next.js) aj API (FastAPI) sa nasadzujú ako **jeden Vercel projekt** cez Vercel Services

@@ -179,6 +179,19 @@ class ItemIndicator(BaseModel):
     actual_cost: Decimal
     variance: Decimal
     consumption_pct: Decimal | None
+    change_cost: Decimal = Decimal(0)              # odhadovaný náklad schválených zmenových listov s týmto kódom
+    change_price: Decimal = Decimal(0)
+    revised_planned_cost: Decimal | None = None
+    revised_variance: Decimal | None = None
+
+
+class ChangeImpact(BaseModel):
+    approved_count: int
+    approved_price: Decimal
+    approved_cost: Decimal
+    lines_without_cost: int
+    pending_price: Decimal
+    extension_days: int
 
 
 class Indicators(BaseModel):
@@ -201,3 +214,9 @@ class Indicators(BaseModel):
     forecast_margin_pct: Decimal | None
     by_cost_type: dict[CostType, TypeIndicator]
     items: list[ItemIndicator]
+    changes: ChangeImpact | None = None
+    revised_contract_value: Decimal | None = None
+    revised_planned_cost: Decimal | None = None
+    revised_planned_margin: Decimal | None = None
+    revised_planned_margin_pct: Decimal | None = None
+    revised_consumption_pct: Decimal | None = None

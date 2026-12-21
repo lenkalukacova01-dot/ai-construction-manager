@@ -63,7 +63,11 @@ async def _schedule(conn: AsyncConnection, project_id: UUID) -> Schedule:
     if total_days:
         progress = (sum(a.progress_pct * a.duration_days for a in acts) / total_days).quantize(Decimal("0.01"), ROUND_HALF_UP)
     critical = [a.id for a in sorted(acts, key=lambda x: (x.early_start, x.name)) if a.critical]
-    return Schedule(project_id=project_id, can_manage=p["can_manage"], phases=[Phase(**r) for r in phases], activities=acts,
+    dl = await (await conn.execute("SELECT * FROM changes.revised_deadline(%s)", [project_id])).fetchone()
+    revised = dl["revised_end"] if dl else None
+    return Schedule(contract_end=dl["contract_end"] if dl else None, extension_days=dl["extension_days"] if dl else 0,
+                    revised_end=revised, finish_vs_deadline_days=(finish - revised).days if finish and revised else None,
+                    project_id=project_id, can_manage=p["can_manage"], phases=[Phase(**r) for r in phases], activities=acts,
                     dependencies=[Dependency(**d) for d in deps], project_start=start, project_finish=finish,
                     critical_path=critical, conflicts=sum(a.conflict for a in acts), overdue=sum(a.overdue for a in acts),
                     progress_pct=progress)

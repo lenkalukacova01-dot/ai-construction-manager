@@ -58,7 +58,8 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
                   <tbody className="divide-y divide-slate-100">
                     {c.lines.map((l) => (
                       <tr key={l.id}>
-                        <td className="py-2 pr-3">{l.description}{l.budget_code && <div className="text-xs text-slate-500">rozpočet {l.budget_code}</div>}</td>
+                        <td className="py-2 pr-3">{l.description}{l.budget_code && <div className="text-xs text-slate-500">rozpočet {l.budget_code}</div>}
+                          {l.cost_amount !== null && <div className="text-xs text-slate-500">odhad nákladu {formatMoney(l.cost_amount, cur)}</div>}</td>
                         <td className="py-2 pr-3 text-right tabular-nums whitespace-nowrap">{formatNumber(l.quantity)} {l.unit}</td>
                         <td className="py-2 pr-3 text-right tabular-nums">{formatNumber(l.unit_price)}</td>
                         <td className={`py-2 pr-3 text-right font-medium tabular-nums whitespace-nowrap ${Number(l.net_amount) < 0 ? "text-crit-600" : ""}`}>{formatMoney(l.net_amount, cur)}</td>

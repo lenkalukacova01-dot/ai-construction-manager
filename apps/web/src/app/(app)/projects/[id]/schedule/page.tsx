@@ -39,12 +39,22 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
       {s.activities.length > 0 && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <Stat label="Začiatok" value={formatDate(s.project_start)} />
-          <Stat label="Koniec podľa nadväzností" value={formatDate(s.project_finish)} />
+          <Stat label="Koniec podľa nadväzností" value={formatDate(s.project_finish)}
+            tone={s.finish_vs_deadline_days !== null && s.finish_vs_deadline_days > 0 ? "crit" : undefined} />
           <Stat label="Plnenie (vážené trvaním)" value={s.progress_pct === null ? "—" : `${formatNumber(s.progress_pct, 2)} %`} />
           <Stat label="Činnosti na kritickej ceste" value={String(s.critical_path.length)} />
           <Stat label="Nedodržané nadväznosti" value={String(s.conflicts)} tone={s.conflicts ? "warn" : undefined} />
           <Stat label="Po termíne" value={String(s.overdue)} tone={s.overdue ? "crit" : undefined} />
         </div>
+      )}
+      {s.revised_end && (
+        <p className="text-sm text-slate-600">
+          Termín dokončenia: <strong>{formatDate(s.revised_end)}</strong>
+          {s.extension_days !== 0 && <> (zmluvne {formatDate(s.contract_end)}, {s.extension_days > 0 ? "+" : ""}{s.extension_days} dní zo schválených zmenových listov)</>}
+          {s.finish_vs_deadline_days !== null && (s.finish_vs_deadline_days > 0
+            ? <span className="text-crit-600"> · harmonogram končí o {s.finish_vs_deadline_days} dní neskôr</span>
+            : <span> · rezerva {-s.finish_vs_deadline_days} dní</span>)}
+        </p>
       )}
       {s.conflicts > 0 && (
         <Alert tone="warn">

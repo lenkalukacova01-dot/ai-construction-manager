@@ -24,4 +24,5 @@ export type Schedule = {
   project_id: string; can_manage: boolean; phases: Phase[]; activities: Activity[]; dependencies: Dependency[];
   project_start: string | null; project_finish: string | null; critical_path: string[]; conflicts: number; overdue: number;
   progress_pct: string | null;
+  contract_end: string | null; extension_days: number; revised_end: string | null; finish_vs_deadline_days: number | null;
 };
