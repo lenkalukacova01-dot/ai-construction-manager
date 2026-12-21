@@ -9,7 +9,6 @@ from .test_core_flows import API, invite_and_join, new_project, register
 from .test_doc_search import DOCX_MIME, key_from_url, make_docx
 from .test_ocr_drawings import PLAN_DXF
 
-
 BUDGET_CSV = "Kód;Názov;MJ;Množstvo;Jednotkový náklad\n271-01;Základové pásy;m3;12,5;95\n311-02;Murivo obvodové;m2;140;38,4\n"
 
 
