@@ -18,6 +18,10 @@ export function formatMoney(v: string | number | null | undefined, currency = "E
   const n = typeof v === "number" ? v : Number(v);
   return currency === "EUR" ? money.format(n) : new Intl.NumberFormat("sk-SK", { style: "currency", currency }).format(n);
 }
+/** Suma na celé eurá pre prehľadové dlaždice a osi grafov, kde by centy iba prekážali. */
+export function wholeMoney(v: string | number, currency = "EUR"): string {
+  return new Intl.NumberFormat("sk-SK", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(v));
+}
 // Server beží v UTC; časy sa vždy zobrazujú v pásme firmy (Slovensko).
 const TZ = "Europe/Bratislava";
 export function formatDate(v: string | null | undefined): string {

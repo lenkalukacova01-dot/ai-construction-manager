@@ -8,6 +8,7 @@ Model je zámerne vysvetliteľný (bod 19: odpovedať iba z dostupných údajov 
 Každá predikcia uvádza metódu, vstupy, hlavné príčiny a spoľahlivosť. Nie je to záväzný termín ani rozpočet."""
 import json
 import math
+from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
@@ -102,6 +103,38 @@ def _level(share: float) -> Level:
 
 
 # ------------------------------------------------------------ termín
+def bridge_milestones(deps: list[dict], milestones: set[UUID]) -> list[dict]:
+    """Míľniky do výpočtu nevstupujú, ale nadväznosť cez ne musí zostať: A → míľnik → B sa nahradí A → B.
+    Posun je súčet oboch väzieb + 1 deň, ktorý míľnik zaberá aj vo výpočte harmonogramu, aby oba výpočty dali rovnaký termín."""
+    out = [dict(d) for d in deps]
+    for m in milestones:
+        into = [d for d in out if d["successor_id"] == m]
+        outof = [d for d in out if d["predecessor_id"] == m]
+        out = [d for d in out if m not in (d["predecessor_id"], d["successor_id"])] + [
+            {"predecessor_id": i["predecessor_id"], "successor_id": o["successor_id"], "lag_days": i["lag_days"] + o["lag_days"] + 1}
+            for i in into for o in outof]
+    return out
+
+
+def project_activity(a: dict, today: date) -> tuple[date, int, str]:
+    """Predpokladaný začiatok a trvanie jednej činnosti podľa doterajšieho tempa (bez závislostí) a dôvod posunu."""
+    dur = (a["end_date"] - a["start_date"]).days + 1
+    prog = float(a["progress_pct"])
+    start = a["actual_start"] or a["start_date"]
+    if a["status"] in DONE or prog >= 100:
+        end = a["actual_end"] or (a["end_date"] if a["end_date"] <= today else today)
+        return start, max(1, (end - start).days + 1), ""
+    if today < start:
+        return a["start_date"], dur, ""
+    if prog <= 0:
+        late = (today - a["start_date"]).days
+        return today, dur, f"nezačatá, mala začať pred {late} dňami" if late > 0 else "začína dnes bez zapísaného postupu"
+    elapsed = (today - start).days + 1
+    expected = min(100.0, elapsed / dur * 100)
+    reason = f"postup {prog:.0f} % namiesto plánovaných {expected:.0f} %" if prog + 0.5 < expected else "tempo podľa plánu"
+    return start, elapsed + math.ceil((100 - prog) / (prog / elapsed)), reason
+
+
 def forecast_schedule(acts: list[dict], deps: list[dict], today: date, contract_end: date | None) -> ScheduleForecast:
     if not acts:
         return ScheduleForecast(available=False, reason="Stavba nemá harmonogram – predikcia termínu nie je možná.")
@@ -112,23 +145,7 @@ def forecast_schedule(acts: list[dict], deps: list[dict], today: date, contract_
         dur = (a["end_date"] - a["start_date"]).days + 1
         plan_acts.append(Act(a["id"], a["start_date"], dur))
         prog = float(a["progress_pct"])
-        start = a["actual_start"] or a["start_date"]
-        reason = ""
-        if a["status"] in DONE or prog >= 100:
-            end = a["actual_end"] or (a["end_date"] if a["end_date"] <= today else today)
-            p_start, p_dur = start, max(1, (end - start).days + 1)
-        elif today < start:
-            p_start, p_dur = a["start_date"], dur
-        elif prog <= 0:
-            late = (today - a["start_date"]).days
-            p_start, p_dur = today, dur
-            reason = f"nezačatá, mala začať pred {late} dňami" if late > 0 else "začína dnes bez zapísaného postupu"
-        else:
-            elapsed = (today - start).days + 1
-            rate = prog / elapsed
-            p_start, p_dur = start, elapsed + math.ceil((100 - prog) / rate)
-            expected = min(100.0, elapsed / dur * 100)
-            reason = f"postup {prog:.0f} % namiesto plánovaných {expected:.0f} %" if prog + 0.5 < expected else "tempo podľa plánu"
+        p_start, p_dur, reason = project_activity(a, today)
         proj_acts.append(Act(a["id"], p_start, max(1, p_dur)))
         info[a["id"]] = (a, dur, reason)
         # postup k dnešku vážený trvaním
@@ -170,12 +187,17 @@ def forecast_schedule(acts: list[dict], deps: list[dict], today: date, contract_
 
 
 # ------------------------------------------------------------ náklady
-def forecast_cost(ind: dict, committed: dict[str, Decimal], progress: dict[str, Decimal], uncoded_committed: Decimal) -> CostForecast:
-    if ind.get("approved_budget_id") is None:
-        return CostForecast(available=False, reason="Stavba nemá schválený rozpočet – predikcia nákladov nie je možná.",
-                            currency=ind.get("currency"), actual_cost=ind.get("actual_cost"))
+@dataclass
+class CostLines:
+    lines: list[CostDriver]     # všetky kódy, nielen tie s prekročením
+    total: Decimal              # prognóza spolu vrátane nákladov a záväzkov bez kódu
+    covered: Decimal
+    earned: Decimal
+    covered_actual: Decimal
+
+
+def cost_lines(ind: dict, committed: dict[str, Decimal], progress: dict[str, Decimal], uncoded_committed: Decimal) -> CostLines:
     drivers: list[CostDriver] = []
-    planned_total = Decimal(ind["planned_cost"] or 0)
     covered = Decimal(0)
     ev = Decimal(0)        # zarobená hodnota (plán × postup) pri kódoch s postupom
     ac_cov = Decimal(0)
@@ -203,6 +225,16 @@ def forecast_cost(ind: dict, committed: dict[str, Decimal], progress: dict[str, 
     # náklady a záväzky bez kódu rozpočtu idú do prognózy celou sumou
     uncoded_actual = Decimal(ind["unbudgeted_cost"] or 0) - sum((d.actual_cost for d in drivers if d.planned_cost == 0), Decimal(0))
     fc_total += max(uncoded_actual, Decimal(0)) + uncoded_committed
+    return CostLines(drivers, fc_total, covered, ev, ac_cov)
+
+
+def forecast_cost(ind: dict, committed: dict[str, Decimal], progress: dict[str, Decimal], uncoded_committed: Decimal) -> CostForecast:
+    if ind.get("approved_budget_id") is None:
+        return CostForecast(available=False, reason="Stavba nemá schválený rozpočet – predikcia nákladov nie je možná.",
+                            currency=ind.get("currency"), actual_cost=ind.get("actual_cost"))
+    planned_total = Decimal(ind["planned_cost"] or 0)
+    cl = cost_lines(ind, committed, progress, uncoded_committed)
+    drivers, fc_total, covered, ev, ac_cov = cl.lines, cl.total, cl.covered, cl.earned, cl.covered_actual
     overrun = (fc_total - planned_total).quantize(D2)
     contract = ind.get("contract_value")
     margin = (Decimal(contract) - fc_total).quantize(D2) if contract is not None else None
@@ -221,6 +253,49 @@ def forecast_cost(ind: dict, committed: dict[str, Decimal], progress: dict[str, 
         risk=risk, confidence=_level(coverage), drivers=drivers[:10])
 
 
+# ------------------------------------------------------------ načítanie (spoločné so simuláciou „Čo ak?“)
+async def load_activities(conn: AsyncConnection, project_id: UUID) -> tuple[list[dict], list[dict]]:
+    rows = await (await conn.execute(
+        "SELECT id, code, name, start_date, end_date, progress_pct, status::text AS status, budget_code, baseline_end, actual_start,"
+        " actual_end, is_milestone FROM schedule.activities WHERE project_id = %s ORDER BY start_date, name", [project_id])).fetchall()
+    deps = await (await conn.execute("SELECT predecessor_id, successor_id, lag_days FROM schedule.dependencies WHERE project_id = %s",
+                                     [project_id])).fetchall()
+    return [r for r in rows if not r["is_milestone"]], bridge_milestones(deps, {r["id"] for r in rows if r["is_milestone"]})
+
+
+async def load_committed(conn: AsyncConnection, project_id: UUID) -> tuple[dict[str, Decimal], Decimal]:
+    """Zvyšok objednávok, ktorý ešte nie je vyfakturovaný, rozdelený na kódy podľa podielu riadkov."""
+    committed: dict[str, Decimal] = {}
+    uncoded = Decimal(0)
+    rows = await (await conn.execute("""
+        SELECT l.budget_code, l.net_amount, o.total_net,
+               greatest(o.total_net - coalesce((SELECT sum(i.total_net) FROM finance.invoices i
+                        WHERE i.purchase_order_id = o.id AND i.status = 'approved'), 0), 0) AS remaining
+        FROM procurement.purchase_order_lines l JOIN procurement.purchase_orders o ON o.id = l.order_id
+        WHERE o.project_id = %s AND o.status::text IN ('approved', 'partially_received', 'received') AND o.total_net > 0""",
+        [project_id])).fetchall()
+    for r in rows:
+        share = (r["remaining"] * r["net_amount"] / r["total_net"]).quantize(D2)
+        if r["budget_code"]:
+            committed[r["budget_code"]] = committed.get(r["budget_code"], Decimal(0)) + share
+        else:
+            uncoded += share
+    return committed, uncoded
+
+
+def code_progress(acts: list[dict]) -> dict[str, Decimal]:
+    """Postup prác podľa kódu rozpočtu z harmonogramu (vážený trvaním)."""
+    agg: dict[str, list[float]] = {}
+    for a in acts:
+        if a["budget_code"]:
+            dur = (a["end_date"] - a["start_date"]).days + 1
+            prog = 100.0 if a["status"] in DONE else float(a["progress_pct"])
+            agg.setdefault(a["budget_code"], [0.0, 0.0])
+            agg[a["budget_code"]][0] += prog * dur
+            agg[a["budget_code"]][1] += dur
+    return {k: Decimal(v[0] / v[1]).quantize(D2) for k, v in agg.items() if v[1] > 0}
+
+
 # ------------------------------------------------------------ endpoint
 @router.get("/projects/{project_id}/ai-forecast", response_model=Forecast, summary="AI predikcia oneskorenia a prekročenia nákladov")
 async def forecast(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Forecast:
@@ -237,11 +312,7 @@ async def forecast(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -
     today = date.today()
     acts = []
     if p["sched"]:
-        acts = await (await conn.execute(
-            "SELECT id, code, name, start_date, end_date, progress_pct, status::text AS status, budget_code, baseline_end, actual_start,"
-            " actual_end FROM schedule.activities WHERE project_id = %s AND NOT is_milestone", [project_id])).fetchall()
-        deps = await (await conn.execute("SELECT predecessor_id, successor_id, lag_days FROM schedule.dependencies WHERE project_id = %s",
-                                         [project_id])).fetchall()
+        acts, deps = await load_activities(conn, project_id)
         sched = forecast_schedule(acts, deps, today, p["end_date"])
     else:
         sched = ScheduleForecast(available=False, reason="Harmonogram tejto stavby nemáte oprávnenie vidieť.")
@@ -252,33 +323,8 @@ async def forecast(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -
         committed: dict[str, Decimal] = {}
         uncoded = Decimal(0)
         if p["purch"]:
-            # zvyšok objednávky, ktorý ešte nie je vyfakturovaný, rozdelený na kódy podľa podielu riadkov
-            rows = await (await conn.execute("""
-                SELECT l.budget_code, l.net_amount, o.total_net,
-                       greatest(o.total_net - coalesce((SELECT sum(i.total_net) FROM finance.invoices i
-                                WHERE i.purchase_order_id = o.id AND i.status = 'approved'), 0), 0) AS remaining
-                FROM procurement.purchase_order_lines l JOIN procurement.purchase_orders o ON o.id = l.order_id
-                WHERE o.project_id = %s AND o.status::text IN ('approved', 'partially_received', 'received') AND o.total_net > 0""",
-                [project_id])).fetchall()
-            for r in rows:
-                share = (r["remaining"] * r["net_amount"] / r["total_net"]).quantize(D2)
-                if r["budget_code"]:
-                    committed[r["budget_code"]] = committed.get(r["budget_code"], Decimal(0)) + share
-                else:
-                    uncoded += share
-        # postup prác podľa kódu rozpočtu z harmonogramu (vážený trvaním)
-        progress: dict[str, Decimal] = {}
-        if acts:
-            agg: dict[str, list[float]] = {}
-            for a in acts:
-                if a["budget_code"]:
-                    dur = (a["end_date"] - a["start_date"]).days + 1
-                    prog = 100.0 if a["status"] in DONE else float(a["progress_pct"])
-                    agg.setdefault(a["budget_code"], [0.0, 0.0])
-                    agg[a["budget_code"]][0] += prog * dur
-                    agg[a["budget_code"]][1] += dur
-            progress = {k: Decimal(v[0] / v[1]).quantize(D2) for k, v in agg.items() if v[1] > 0}
-        cost = forecast_cost(ind, committed, progress, uncoded)
+            committed, uncoded = await load_committed(conn, project_id)
+        cost = forecast_cost(ind, committed, code_progress(acts), uncoded)
     else:
         cost = CostForecast(available=False, reason="Ekonomiku tejto stavby nemáte oprávnenie vidieť.")
 
