@@ -109,14 +109,14 @@ def snapshot():
 @pytest.mark.asyncio
 async def test_what_if_api(client):
     owner = Actor(unique_email("wi-owner"))
-    org = await register(client, owner, 8900301)
+    org = await register(client, owner, 9370001)
     oid, today = org["id"], date.today()
     p = await new_project(client, owner, oid, "WI-1", contract_value="20000", end_date=str(today + timedelta(days=20)))
     pid = p["id"]
     site = await invite_and_join(client, owner, oid, "site_manager", [pid])
     sub = await invite_and_join(client, owner, oid, "subcontractor", [pid])
     outsider = Actor(unique_email("wi-out"))
-    await register(client, outsider, 8900302, "Iná s.r.o.")
+    await register(client, outsider, 9370002, "Iná s.r.o.")
 
     r = await sim(client, owner, pid)
     assert not r["finish"]["available"] and not r["profit"]["available"] and not r["cash"]["available"]
