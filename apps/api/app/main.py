@@ -28,6 +28,7 @@ from .routers import (
     dashboard,
     dashboard_ops,
     diary,
+    diary_voice,
     doc_search,
     documents,
     finance,
@@ -128,7 +129,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     for r in (me.router, organizations.router, invitations.router, projects.router, budgets.router, controlling.router,
-              documents.router, dashboard.router, dashboard_ops.router, workforce.router, diary.router, public.router,
+              documents.router, dashboard.router, dashboard_ops.router, workforce.router, diary.router, diary_voice.router, public.router,
               finance.router, stock.router, schedule.router, hr.router, procurement.router, notifications.router, quality.router, ai.router,
               ai_documents.router, ai_insights.router, ai_forecast.router, markups.router, chat.router, ai_photos.router,
               bim.router, inbox.router, reports.router, security.router, changes.router, doc_search.router, audit.router,
