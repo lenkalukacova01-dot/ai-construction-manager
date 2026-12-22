@@ -1,19 +1,22 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
-import { addAddendum, createDiaryEntry, updateDiaryEntry } from "@/app/(app)/diary-actions";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { addAddendum, correctDiaryEntry, createDiaryEntry, updateDiaryEntry } from "@/app/(app)/diary-actions";
 import { WEATHER, WEATHER_LABEL, type DiaryEntry } from "@/lib/types-diary";
 import { Field, Input, Select, Textarea } from "./ui";
+import { SignaturePad } from "./signature-pad";
 import { SubmitButton } from "./submit-button";
 import { FormMessage } from "./form-message";
 
-/** Denný záznam: nový (bez `entry`) alebo úprava nepodpísaného. */
-export function DiaryForm({ projectId, entry }: { projectId: string; entry?: DiaryEntry }) {
-  const [state, action] = useActionState(entry ? updateDiaryEntry : createDiaryEntry, undefined);
+/** Denný záznam: nový (bez `entry`), úprava nepodpísaného alebo oprava podpísaného (`correction`, s dôvodom a novým podpisom). */
+export function DiaryForm({ projectId, entry, correction = false }: { projectId: string; entry?: DiaryEntry; correction?: boolean }) {
+  const [state, action] = useActionState(correction ? correctDiaryEntry : entry ? updateDiaryEntry : createDiaryEntry, undefined);
+  const [signed, setSigned] = useState(false);
   const e = state?.errors ?? {};
   const today = new Date().toISOString().slice(0, 10);
   const dec = (v: string | null | undefined) => v?.replace(".", ",") ?? "";
+  // React po odoslaní formulár vynuluje; pri chybe by sa stratili upravené údaje.
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form onReset={(ev) => ev.preventDefault()} action={action} className="flex flex-col gap-3">
       <input type="hidden" name="project_id" value={projectId} />
       {entry && <><input type="hidden" name="entry_id" value={entry.id} /><input type="hidden" name="version" value={entry.version} /></>}
       <FormMessage state={state} />
@@ -43,7 +46,14 @@ export function DiaryForm({ projectId, entry }: { projectId: string; entry?: Dia
         <Field label="Kontroly a zápisy dozoru" name="inspections" error={e.inspections}><Textarea name="inspections" maxLength={5000} defaultValue={entry?.inspections ?? ""} /></Field>
         <Field label="Udalosti, prekážky, úrazy" name="events" error={e.events}><Textarea name="events" maxLength={5000} defaultValue={entry?.events ?? ""} /></Field>
       </div>
-      <div><SubmitButton>{entry ? "Uložiť zmeny" : "Vytvoriť záznam"}</SubmitButton></div>
+      {correction && (
+        <div className="flex max-w-xl flex-col gap-3">
+          <Field label="Dôvod opravy" name="reason" error={e.reason}><Input name="reason" required minLength={3} maxLength={500} placeholder="napr. nesprávny počet pracovníkov" /></Field>
+          <SignaturePad name="signature" onChange={setSigned} />
+        </div>
+      )}
+      <div>{correction ? <SubmitButton disabled={!signed} pendingText="Podpisujem…">Podpísať opravu</SubmitButton>
+        : <SubmitButton>{entry ? "Uložiť zmeny" : "Vytvoriť záznam"}</SubmitButton>}</div>
     </form>
   );
 }

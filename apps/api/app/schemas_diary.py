@@ -81,9 +81,24 @@ class DiaryEntry(BaseModel):
     can_edit: bool
     can_sign: bool
     can_add_addendum: bool
+    correctable_until: datetime | None = None   # 7 dní od prvého podpisu
+    can_correct: bool = False
+
+
+class Revision(BaseModel):
+    """Znenie záznamu pred opravou."""
+    id: UUID
+    content: dict
+    signature: str | None
+    signed_at: datetime
+    signed_by_name: str | None
+    reason: str
+    created_at: datetime
+    created_by_name: str | None
 
 
 class DiaryEntryDetail(DiaryEntry):
+    revisions: list[Revision] = []
     addenda: list[Addendum]
     photos: list["Photo"] = []
     signature: str | None = None   # nakreslený podpis (PNG v base64); staršie záznamy ho nemajú
@@ -91,6 +106,11 @@ class DiaryEntryDetail(DiaryEntry):
 
 class SignBody(StrictModel):
     version: int
+    signature: str = Field(min_length=1, max_length=700_000, description="Vlastnoručný podpis: PNG v base64")
+
+
+class DiaryCorrection(DiaryUpdate):
+    reason: str = Field(min_length=3, max_length=500)
     signature: str = Field(min_length=1, max_length=700_000, description="Vlastnoručný podpis: PNG v base64")
 
 

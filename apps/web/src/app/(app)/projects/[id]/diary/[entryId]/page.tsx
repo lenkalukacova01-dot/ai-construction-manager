@@ -42,7 +42,7 @@ export default async function DiaryEntryPage({ params }: { params: Promise<{ id:
       <Card title={`Denný záznam ${formatDate(e.entry_date)}`}
         actions={e.status === "signed" ? <Badge tone="ok">Podpísané</Badge> : <Badge tone="warn">Návrh</Badge>}>
         {e.status === "signed" && (
-          <div className="mb-4"><Alert tone="info">Podpísal(a) {e.signed_by_name ?? "—"} dňa {formatDateTime(e.signed_at as string)}. Záznam je uzamknutý, opravy sa zapisujú ako doplnky.</Alert>
+          <div className="mb-4"><Alert tone="info">Podpísal(a) {e.signed_by_name ?? "—"} dňa {formatDateTime(e.signed_at as string)}. {e.can_correct ? `Chybu môžete opraviť do ${formatDateTime(e.correctable_until as string)}, potom už iba doplnkom.` : "Záznam je uzamknutý, opravy sa zapisujú ako doplnky."}{e.revisions.length > 0 && " Záznam bol po podpise opravený, pôvodné znenie je v histórii opráv."}</Alert>
             {e.signature && <InkImage data={e.signature} alt={`Vlastnoručný podpis: ${e.signed_by_name ?? ""}`} className="mt-3 max-h-24 max-w-60 rounded-lg bg-white object-contain p-2" />}
           </div>
         )}
@@ -63,6 +63,15 @@ export default async function DiaryEntryPage({ params }: { params: Promise<{ id:
           </div>
         )}
       </Card>
+      {e.can_correct && (
+        <Card title="Oprava podpísaného záznamu">
+          <details key={e.version}>
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent-700">Opraviť chybu v zázname</summary>
+            <p className="mb-4 mt-2 text-sm text-slate-600">Upravte údaje, uveďte dôvod a podpíšte sa znova. Pôvodné znenie aj s podpisom zostane v histórii.</p>
+            <DiaryForm projectId={id} entry={e} correction />
+          </details>
+        </Card>
+      )}
       {e.can_sign && <Card title="Podpis denného záznamu"><DiarySignForm key={e.version} projectId={id} entryId={e.id} version={e.version} /></Card>}
       {(e.photos.length > 0 || e.can_edit || e.can_add_addendum) && (
         <Card title={`Fotky (${e.photos.length})`}>
@@ -85,6 +94,33 @@ export default async function DiaryEntryPage({ params }: { params: Promise<{ id:
             </ul>
           )}
           {(e.can_edit || e.can_add_addendum) && <PhotoUpload projectId={id} entryId={e.id} signed={e.status === "signed"} />}
+        </Card>
+      )}
+      {e.revisions.length > 0 && (
+        <Card title={`História opráv (${e.revisions.length})`}>
+          <ol className="flex flex-col gap-3">
+            {e.revisions.map((r) => (
+              <li key={r.id} className="rounded-lg bg-slate-50 p-3">
+                <p className="text-sm text-slate-800"><strong>Dôvod opravy:</strong> {r.reason}</p>
+                <p className="mt-1 text-xs text-slate-500">Opravil(a) {r.created_by_name ?? "—"} · {formatDateTime(r.created_at)}</p>
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-sm font-medium text-accent-700">Znenie pred opravou</summary>
+                  <dl className="mt-3 grid gap-3">
+                    <p className="text-sm text-slate-600">{[formatDate(r.content.entry_date), r.content.weather && WEATHER_LABEL[r.content.weather],
+                      r.content.temperature_min !== null || r.content.temperature_max !== null ? `${r.content.temperature_min ?? "—"} až ${r.content.temperature_max ?? "—"} °C` : null,
+                      r.content.workers_count !== null ? `${r.content.workers_count} pracovníkov` : null].filter(Boolean).join(" · ")}</p>
+                    <Section label="Vykonané práce" text={r.content.work_description} />
+                    <Section label="Materiál a dodávky" text={r.content.materials} />
+                    <Section label="Mechanizmy" text={r.content.machinery} />
+                    <Section label="Kontroly a zápisy dozoru" text={r.content.inspections} />
+                    <Section label="Udalosti, prekážky, úrazy" text={r.content.events} />
+                  </dl>
+                  <p className="mt-3 text-xs text-slate-500">Podpísal(a) {r.signed_by_name ?? "—"} · {formatDateTime(r.signed_at)}</p>
+                  {r.signature && <InkImage data={r.signature} alt={`Pôvodný podpis: ${r.signed_by_name ?? ""}`} className="mt-2 max-h-20 max-w-52 rounded-lg bg-white object-contain p-2" />}
+                </details>
+              </li>
+            ))}
+          </ol>
         </Card>
       )}
       {(e.addenda.length > 0 || e.can_add_addendum) && (

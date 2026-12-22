@@ -63,6 +63,20 @@ export async function signDiaryEntry(_: FormState | undefined, fd: FormData): Pr
   return { ok: true, message: "Záznam je podpísaný a uzamknutý." };
 }
 
+export async function correctDiaryEntry(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  const projectId = id(fd, "project_id");
+  if (!text(fd, "signature")) return { ok: false, message: "Podpíšte sa do vyznačeného poľa." };
+  try {
+    await api(`/diary/${id(fd, "entry_id")}/correct`, {
+      method: "POST", body: { ...diaryBody(fd), version: Number(fd.get("version")), reason: text(fd, "reason") ?? "", signature: text(fd, "signature") },
+    });
+  } catch (err) {
+    return toFormState(err);
+  }
+  revalidatePath(`/projects/${projectId}/diary`, "layout");
+  return { ok: true, message: "Oprava je podpísaná a uložená." };
+}
+
 export async function deleteDiaryEntry(_: FormState | undefined, fd: FormData): Promise<FormState> {
   const projectId = id(fd, "project_id");
   try {

@@ -144,6 +144,10 @@ def build_pdf(data: dict, load_photo) -> bytes:
                 pdf.add_page()
             y = pdf.get_y() + 1
             pdf.set_y(y + draw_fit(pdf, base64.b64decode(e["signature"]), pdf.l_margin, y, 55, 18) + 1)
+        for c in e.get("corrections") or []:
+            pdf.set_font("DejaVu", "", 8)
+            pdf.multi_cell(0, 5, f"Opravené po podpise ({c.get('author_name') or '—'}, {_dt(c.get('created_at'))}). Dôvod: {c['reason']}",
+                           new_x="LMARGIN", new_y="NEXT")
         for a in e.get("addenda") or []:
             pdf.set_font("DejaVu", "B", 9)
             pdf.multi_cell(0, 5, f"Doplnok ({a.get('author_name') or '—'}, {_dt(a.get('created_at'))}):", new_x="LMARGIN", new_y="NEXT")
