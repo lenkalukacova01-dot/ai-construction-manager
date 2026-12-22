@@ -72,6 +72,7 @@ async def run_notifications(batch: int = 100) -> RunResult:
     """Zaradí pripomenutia končiacich dokladov (aj do aplikácie), upratá staré upozornenia a odošle čakajúce e-maily."""
     async with service_transaction() as conn:
         queued = (await (await conn.execute("SELECT workforce.queue_expiry_emails() AS n")).fetchone())["n"]
+        await conn.execute("SELECT fleet.run_daily()")       # servis, výpadky GPS, lehoty uchovávania polôh
         await conn.execute("SELECT core.run_retention()")   # lehoty uchovávania (GDPR) vrátane starých upozornení
     push_sent, push_failed = await push.deliver_pending(500)   # push nezávisí od e-mailu
     if not mailer.configured():

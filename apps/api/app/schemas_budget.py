@@ -34,6 +34,7 @@ class CostSource(StrEnum):
     timesheet = "timesheet"
     warehouse = "warehouse"
     import_ = "import"
+    fleet = "fleet"
 
 
 # --------------------------------------------------------------- rozpočty

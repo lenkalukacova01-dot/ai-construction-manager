@@ -37,7 +37,8 @@ async def revoke(session_id: UUID, conn: AsyncConnection = Depends(user_db)) -> 
 
 @router.get("/me/data-export", summary="Export mojich osobných údajov (JSON)")
 async def data_export(conn: AsyncConnection = Depends(user_db)) -> Response:
-    row = await (await conn.execute("SELECT core.export_my_data()::text AS j")).fetchone()
+    row = await (await conn.execute(
+        "SELECT (core.export_my_data() || jsonb_build_object('fleet', fleet.export_my_data()))::text AS j")).fetchone()
     await conn.execute("SELECT core.log_security_event('personal_data_export')")
     body = json.dumps(json.loads(row["j"]), ensure_ascii=False, indent=2)
     name = f"moje-udaje-{datetime.now(UTC):%Y-%m-%d}.json"
