@@ -9,10 +9,17 @@ export type DiaryEntry = {
   machinery: string | null; inspections: string | null; events: string | null; status: "draft" | "signed";
   signed_at: string | null; signed_by_name: string | null; author_name: string | null; addenda_count: number; version: number;
   can_edit: boolean; can_sign: boolean; can_add_addendum: boolean;
+  correctable_until: string | null; can_correct: boolean;
 };
 export type Addendum = { id: string; text: string; created_at: string; author_name: string | null };
 export type Photo = { id: string; file_name: string; caption: string | null; created_at: string; author_name: string | null; after_signing: boolean; url: string | null };
-export type DiaryEntryDetail = DiaryEntry & { addenda: Addendum[]; photos: Photo[]; signature: string | null };
+export type DiaryEntryDetail = DiaryEntry & { addenda: Addendum[]; photos: Photo[]; signature: string | null; revisions: DiaryRevision[] };
+/** Znenie záznamu pred opravou. */
+export type DiaryRevision = {
+  id: string; signature: string | null; signed_at: string; signed_by_name: string | null; reason: string; created_at: string; created_by_name: string | null;
+  content: Pick<DiaryEntry, "entry_date" | "weather" | "workers_count" | "work_description" | "materials" | "machinery" | "inspections" | "events">
+    & { temperature_min: number | null; temperature_max: number | null };
+};
 export type Share = {
   id: string; label: string; date_from: string | null; date_to: string | null; include_photos: boolean; expires_at: string;
   revoked_at: string | null; access_count: number; last_accessed_at: string | null; created_at: string;

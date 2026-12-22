@@ -13,7 +13,7 @@ export function DiarySignForm({ projectId, entryId, version }: { projectId: stri
       <input type="hidden" name="project_id" value={projectId} />
       <input type="hidden" name="entry_id" value={entryId} />
       <input type="hidden" name="version" value={version} />
-      <p className="text-sm text-slate-600">Podpisuje sa uložený obsah záznamu. Neuložené zmeny vo formulári najprv uložte. Po podpise sa záznam už nedá zmeniť ani zmazať, iba doplniť.</p>
+      <p className="text-sm text-slate-600">Podpisuje sa uložený obsah záznamu. Neuložené zmeny vo formulári najprv uložte. Po podpise sa záznam uzamkne. Chybu v ňom môžete opraviť ešte 7 dní, s dôvodom a novým podpisom.</p>
       <SignaturePad name="signature" onChange={setSigned} />
       <FormMessage state={state} />
       <div><SubmitButton disabled={!signed} pendingText="Podpisujem…">Podpísať a uzamknúť</SubmitButton></div>

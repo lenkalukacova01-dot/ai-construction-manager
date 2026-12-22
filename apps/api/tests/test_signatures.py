@@ -188,3 +188,81 @@ async def test_invoice_marks_and_pdf(client):
     received = await new_invoice(client, owner, p["id"])
     assert (await client.get(f"{API}/invoices/{received['id']}/pdf", headers=owner.headers)).status_code == 409
     assert (await client.get(url + "/pdf", headers=outsider.headers)).status_code == 404
+
+
+async def test_diary_correction_within_7_days(client):
+    owner = Actor(unique_email("dc-owner"), "Ján Vlastník")
+    oid = (await register(client, owner, 8941506))["id"]
+    p = await new_project(client, owner, oid, "DC-1")
+    foreman = await invite_and_join(client, owner, oid, "foreman", [p["id"]])
+    outsider = Actor(unique_email("dc-out"))
+    await register(client, outsider, 8941507, "Iná s.r.o.")
+    e = await entry(client, owner, p["id"], str(date.today()), workers_count=5, temperature_min="-1.5", weather="snow")
+    url = f"{API}/diary/{e['id']}"
+
+    async def get(actor=owner):
+        return (await client.get(url, headers=actor.headers)).json()
+
+    async def correct(actor, expect, **body):
+        version = (await get())["version"]
+        r = await client.post(url + "/correct", headers=actor.headers,
+                              json={"version": version, "reason": "Zlý počet ľudí", "signature": SIG, "workers_count": 8, **body})
+        assert r.status_code == expect, r.text
+        return r.json()
+
+    def db(query, *params):
+        with psycopg.connect(TEST_DSN, autocommit=True) as conn:
+            cur = conn.execute(query, params)
+            return cur.fetchall() if cur.description else None
+
+    await correct(owner, 409)                                        # návrh sa upravuje priamo
+    r = await client.post(url + "/sign", headers=owner.headers, json={"version": e["version"], "signature": SIG})
+    assert r.status_code == 200 and r.json()["can_correct"] and r.json()["correctable_until"]
+    first = await get()
+    assert not (await get(foreman))["can_correct"]
+
+    await correct(foreman, 403)
+    await correct(outsider, 404)
+    await correct(owner, 422, reason="")
+    await correct(owner, 422, signature=signature_png(strokes=False))
+    await correct(owner, 422, workers_count=5)                       # bez zmeny
+    await correct(owner, 422, work_description=None)
+    await correct(owner, 422, temperature_max="-9")
+    await correct(owner, 409, version=first["version"] - 1)
+    assert (await get()) == first or (await get())["revisions"] == []
+
+    d = await correct(owner, 200, materials="Betón C25/30")
+    assert d["status"] == "signed" and d["workers_count"] == 8 and d["materials"] == "Betón C25/30" and d["weather"] == "snow"
+    assert d["correctable_until"] == first["correctable_until"]      # lehota sa opravou nepredlžuje
+    d = await get(foreman)
+    old = d["revisions"][0]
+    assert len(d["revisions"]) == 1 and old["content"]["workers_count"] == 5 and old["content"]["materials"] is None
+    assert old["signature"] and old["reason"] == "Zlý počet ľudí" and old["signed_at"] == first["signed_at"]
+
+    r = await client.get(f"{API}/projects/{p['id']}/diary/export.pdf", headers=owner.headers)
+    assert "Opravené po podpise (Ján Vlastník" in pdf(r.content)[0] and "Zlý počet ľudí" in pdf(r.content)[0]
+
+    # Bežná úprava a zmazanie zostávajú zakázané, história je nemenná, priame SQL používateľa neprejde.
+    r = await client.patch(url, headers=owner.headers, json={"version": d["version"], "workers_count": 1})
+    assert r.status_code == 409
+    assert (await client.delete(url, headers=owner.headers)).status_code == 409
+    for q in ("UPDATE diary.revisions SET reason = 'iné' WHERE entry_id = %s", "DELETE FROM diary.revisions WHERE entry_id = %s"):
+        with pytest.raises(psycopg.Error, match="nemenná"):
+            db(q, e["id"])
+    with psycopg.connect(TEST_DSN) as conn:
+        conn.execute("SELECT set_config('request.jwt.claims', %s, true), set_config('app.diary_correct', 'on', true)",
+                     [f'{{"sub": "{owner.id}"}}'])
+        conn.execute("SET LOCAL ROLE authenticated")
+        with pytest.raises(psycopg.Error, match="uzamknutý"):
+            conn.execute("UPDATE diary.entries SET workers_count = 99 WHERE id = %s", [e["id"]])
+    log = db("SELECT new_values FROM core.audit_logs WHERE table_name = 'revisions' AND record_id = %s", e["id"])
+    assert len(log) == 1 and "signature" not in log[0][0]
+
+    # Po 7 dňoch od prvého podpisu sa už opraviť nedá, doplnok áno.
+    with psycopg.connect(TEST_DSN, autocommit=True) as conn:
+        conn.execute("SET session_replication_role = replica")
+        conn.execute("UPDATE diary.revisions SET signed_at = signed_at - interval '7 days 1 minute' WHERE entry_id = %s", [e["id"]])
+    assert not (await get())["can_correct"]
+    assert "7 dní" in (await correct(owner, 409, workers_count=9))["detail"]
+    r = await client.post(url + "/addenda", headers=owner.headers, json={"text": "Doplnok po lehote"})
+    assert r.status_code == 201

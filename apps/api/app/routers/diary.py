@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection, sql
+from psycopg.types.json import Jsonb
 
 from .. import storage
 from ..config import get_settings
@@ -18,6 +19,7 @@ from ..schemas_diary import (
     Addendum,
     AddendumCreate,
     Assignable,
+    DiaryCorrection,
     DiaryCreate,
     DiaryEntry,
     DiaryEntryDetail,
@@ -25,6 +27,7 @@ from ..schemas_diary import (
     Photo,
     PhotoUploadStart,
     PhotoUploadTicket,
+    Revision,
     Share,
     ShareCreate,
     ShareCreated,
@@ -48,7 +51,10 @@ SELECT e.id, e.project_id, e.entry_date, e.weather, e.temperature_min, e.tempera
        (SELECT count(*) FROM diary.addenda a WHERE a.entry_id = e.id)::int AS addenda_count, e.version,
        (e.status = 'draft' AND core.has_project_permission(e.project_id, 'diary.write')) AS can_edit,
        (e.status = 'draft' AND core.has_project_permission(e.project_id, 'diary.sign')) AS can_sign,
-       (e.status = 'signed' AND core.has_project_permission(e.project_id, 'diary.write')) AS can_add_addendum
+       (e.status = 'signed' AND core.has_project_permission(e.project_id, 'diary.write')) AS can_add_addendum,
+       diary.correctable_until(e.id) AS correctable_until,
+       coalesce(e.status = 'signed' AND now() <= diary.correctable_until(e.id)
+                AND core.has_project_permission(e.project_id, 'diary.sign'), false) AS can_correct
 FROM diary.entries e
 """
 TASK_SELECT = """
@@ -119,7 +125,12 @@ async def get_entry(entry_id: UUID, conn: AsyncConnection = Depends(user_db)) ->
         "SELECT a.id, a.text, a.created_at, core.colleague_name(a.organization_id, a.created_by) AS author_name"
         " FROM diary.addenda a WHERE a.entry_id = %s ORDER BY a.created_at", [entry_id])).fetchall()
     sig = await (await conn.execute("SELECT image FROM diary.signatures WHERE entry_id = %s", [entry_id])).fetchone()
+    revs = await (await conn.execute(
+        "SELECT r.id, r.content, r.signature, r.signed_at, core.colleague_name(r.organization_id, r.signed_by) AS signed_by_name,"
+        " r.reason, r.created_at, core.colleague_name(r.organization_id, r.created_by) AS created_by_name"
+        " FROM diary.revisions r WHERE r.entry_id = %s ORDER BY r.created_at DESC", [entry_id])).fetchall()
     return DiaryEntryDetail(**e.model_dump(), addenda=[Addendum(**r) for r in rows], photos=await _photos(conn, entry_id),
+                            revisions=[Revision(**{**r, "signature": b64(r["signature"])}) for r in revs],
                             signature=b64(sig["image"]) if sig else None)
 
 
@@ -159,6 +170,19 @@ async def delete_entry(entry_id: UUID, conn: AsyncConnection = Depends(user_db))
 async def sign_entry(entry_id: UUID, body: SignBody, conn: AsyncConnection = Depends(user_db)) -> DiaryEntry:
     image = await run_in_threadpool(clean_signature, body.signature)
     await conn.execute("SELECT diary.sign_entry(%s, %s, %s)", [entry_id, body.version, image])
+    return await _entry(conn, entry_id)
+
+
+@router.post("/diary/{entry_id}/correct", response_model=DiaryEntry,
+             summary="Opraviť podpísaný záznam do 7 dní od podpisu (s dôvodom a novým podpisom)")
+async def correct_entry(entry_id: UUID, body: DiaryCorrection, conn: AsyncConnection = Depends(user_db)) -> DiaryEntry:
+    changes = body.model_dump(mode="json", exclude_unset=True, exclude={"version", "reason", "signature"})
+    for required in ("entry_date", "work_description"):
+        if required in changes and changes[required] is None:
+            raise HTTPException(422, "Dátum a popis prác sú povinné.")
+    image = await run_in_threadpool(clean_signature, body.signature)
+    await conn.execute("SELECT diary.correct_entry(%s, %s, %s, %s, %s)",
+                       [entry_id, body.version, Jsonb(changes), body.reason, image])
     return await _entry(conn, entry_id)
 
 
