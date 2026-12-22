@@ -14,6 +14,7 @@ const TABLES: Record<string, string> = {
   organizations: "Firma", organization_settings: "Nastavenia", user_roles: "Členstvo", invitations: "Pozvánka",
   user_project_assignments: "Priradenie k stavbe", user_permission_overrides: "Výnimka z oprávnení", projects: "Projekt",
   roles: "Rola", role_permissions: "Oprávnenie roly",
+  passports: "Pas budovy", assets: "Zariadenie v pase budovy", codes: "QR kód pasu budovy",
 };
 const PAGE = 100;
 
