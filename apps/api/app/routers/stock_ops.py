@@ -175,8 +175,9 @@ async def catalog(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row
         "generated_at": (await _one(conn, "SELECT now() AS t"))["t"],
         "permissions": [p for p in perms if p.startswith("stock.")],
         "materials": await _all(conn, "SELECT m.id, q.token, m.code, m.name, m.unit, m.item_type, m.category, m.catalog_number, m.min_quantity, m.default_location_id, m.purchase_price,"
-                                      " (SELECT f.id FROM stock.files f WHERE f.material_id = m.id AND f.kind = 'photo' AND f.status = 'ready' AND f.record_status = 'active' ORDER BY f.created_at DESC LIMIT 1) AS photo_id"
-                                      " FROM stock.materials m JOIN stock.qr_codes q ON q.material_id = m.id WHERE m.organization_id = %s AND m.is_active ORDER BY m.code", [org_id]),
+                                      " (SELECT f.id FROM stock.files f WHERE f.material_id = m.id AND f.kind = 'photo' AND f.status = 'ready' AND f.record_status = 'active' ORDER BY f.created_at DESC LIMIT 1) AS photo_id, v.last_movement"
+                                      " FROM stock.materials m JOIN stock.qr_codes q ON q.material_id = m.id LEFT JOIN (SELECT material_id, max(movement_date) AS last_movement FROM stock.movements WHERE organization_id = %s"
+                                      " GROUP BY material_id) v ON v.material_id = m.id WHERE m.organization_id = %s AND m.is_active ORDER BY m.code", [org_id, org_id]),
         "warehouses": await _all(conn, "SELECT id, code, name, kind FROM stock.warehouses WHERE organization_id = %s AND is_active AND kind <> 'custody' ORDER BY code", [org_id]),
         "locations": await _all(conn, "SELECT l.id, l.warehouse_id, l.code, l.rack, q.token FROM stock.locations l JOIN stock.qr_codes q ON q.location_id = l.id"
                                       " WHERE l.organization_id = %s AND l.is_active ORDER BY l.code", [org_id]),
@@ -506,6 +507,8 @@ async def labels_preview(org_id: UUID, body: LabelsIn, conn: AsyncConnection = D
     rows = await _label_rows(conn, org_id, body)
     count_ = len(rows) * body.copies
     cols, per_col = layout.grid
+    # Obrázok QR kódu iba pri prvých položkách, aby náhľad veľkého výberu ostal rýchly.
+    rows = [{**r, "qr": labels.qr_uri(r["url"]) if i < 60 else None} for i, r in enumerate(rows)]
     return {"items": rows, "count": count_, "pages": layout.pages(count_), "columns": cols, "rows": per_col}
 
 

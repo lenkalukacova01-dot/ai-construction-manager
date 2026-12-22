@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Building2, GitBranch, Stamp, MessageCircle, CalendarDays, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, ReceiptText, ScrollText, ShieldCheck, Sparkles, Bot, ShoppingCart, TrendingUp, Truck, Users, Van, Warehouse } from "lucide-react";
+import { Bell, Building2, GitBranch, Stamp, MessageCircle, CalendarDays, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, ReceiptText, ScanLine, ScrollText, ShieldCheck, Sparkles, Bot, ShoppingCart, TrendingUp, Truck, Users, Van, Warehouse } from "lucide-react";
 import type { Me, Membership } from "@/lib/types";
 import { can, canAny } from "@/lib/permissions";
 import { NavLinks, type NavItem } from "./nav-links";
@@ -10,9 +10,12 @@ import { signOut } from "@/app/(auth)/actions";
 export function AppShell({ me, membership, unread = 0, inbox = 0, children }: {
   me: Me; membership: Membership; unread?: number; inbox?: number; children: React.ReactNode;
 }) {
+  const scan: NavItem = { href: "/scan", label: "Skenovať QR", icon: <ScanLine size={18} /> };
   // Menu obsahuje iba moduly, ktoré sú implementované a na ktoré má používateľ oprávnenie.
   const items: NavItem[] = [
     { href: "/dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
+    // Skladník skenuje celý deň, preto má skenovanie na mobile priamo v spodnej lište.
+    ...(can(membership, "stock.receive") && !can(membership, "org.settings.manage") ? [scan] : []),
     { href: "/projects", label: "Projekty", icon: <ClipboardList size={18} /> },
     { href: "/chat", label: "Chat", icon: <MessageCircle size={18} />, badge: unread },
     ...(can(membership, "ai.use") ? [{ href: "/ai", label: "AI asistent", icon: <Sparkles size={18} /> }] : []),
@@ -27,6 +30,7 @@ export function AppShell({ me, membership, unread = 0, inbox = 0, children }: {
     ...(canAny(membership, ...QUALITY_NAV_PERMISSIONS) ? [{ href: "/quality", label: "Kvalita a BOZP", icon: <ShieldCheck size={18} /> }] : []),
     ...(canAny(membership, "fleet.read.all", "fleet.read.assigned", "fleet.own") ? [{ href: "/fleet", label: "Vozový park", icon: <Van size={18} /> }] : []),
     ...(can(membership, "stock.read") ? [{ href: "/stock", label: "Sklad", icon: <Warehouse size={18} /> }] : []),
+    ...(can(membership, "stock.read") && !(can(membership, "stock.receive") && !can(membership, "org.settings.manage")) ? [scan] : []),
     ...(can(membership, "users.read") ? [{ href: "/settings/users", label: "Používatelia", icon: <Users size={18} /> }] : []),
     ...(can(membership, "org.settings.manage") ? [{ href: "/settings/organization", label: "Nastavenia firmy", icon: <Building2 size={18} /> }] : []),
     ...(can(membership, "workflow.manage") ? [{ href: "/settings/workflows", label: "Schvaľovacie postupy", icon: <GitBranch size={18} /> }] : []),

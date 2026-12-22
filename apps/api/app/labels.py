@@ -43,6 +43,11 @@ class Layout:
         return -(-(count + skip) // per_page)
 
 
+def qr_uri(url: str) -> str:
+    """QR kód ako malý SVG obrázok na zobrazenie v aplikácii."""
+    return segno.make(url, error="m", micro=False).svg_data_uri(scale=4, border=2)
+
+
 def _pdf(size: Any) -> FPDF:
     pdf = FPDF(unit="mm", format=size)
     pdf.add_font("DejaVu", "", str(FONTS / "DejaVuSans.ttf"))
