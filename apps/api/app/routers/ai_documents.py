@@ -326,16 +326,17 @@ async def get_analysis(analysis_id: UUID, conn: AsyncConnection = Depends(user_d
 
 
 # ------------------------------------------------------------ analýza
-async def _gate(conn: AsyncConnection, org: UUID, s: dict, provider: str, model: str | None) -> JSONResponse | None:
+async def _gate(conn: AsyncConnection, org: UUID, s: dict, provider: str, model: str | None,
+                agent: str = AGENT) -> JSONResponse | None:
     if not s["enabled"]:
-        await _log(conn, org, None, AGENT, provider, model, [], "disabled")
+        await _log(conn, org, None, agent, provider, model, [], "disabled")
         return JSONResponse(status_code=403, content={"detail": "AI je vo firme vypnutá. Zapnúť ju môže správca v Nastavenia → AI."})
     usage = await _usage(conn, org)
     if usage["user_hour_runs"] >= s["user_hourly_limit"]:
-        await _log(conn, org, None, AGENT, provider, model, [], "limited", "hodinový limit používateľa")
+        await _log(conn, org, None, agent, provider, model, [], "limited", "hodinový limit používateľa")
         return JSONResponse(status_code=429, content={"detail": f"Dosiahli ste limit {s['user_hourly_limit']} AI úloh za hodinu."})
     if provider != "mock" and usage["month_runs"] >= s["monthly_limit"]:
-        await _log(conn, org, None, AGENT, provider, model, [], "limited", "mesačný limit firmy")
+        await _log(conn, org, None, agent, provider, model, [], "limited", "mesačný limit firmy")
         return JSONResponse(status_code=429, content={"detail": "Firma vyčerpala mesačný limit AI. Správca ho môže zvýšiť."})
     return None
 

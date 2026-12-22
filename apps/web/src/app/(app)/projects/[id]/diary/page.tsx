@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/i18n";
+import type { VoiceInfo } from "@/lib/types-diary-voice";
 import { WEATHER_LABEL, type DiaryEntry, type Share } from "@/lib/types-diary";
 import { Badge, Button, Card, EmptyState, Field, Input } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
-import { DiaryForm } from "@/components/diary-form";
+import { DiaryComposer } from "@/components/diary-composer";
 import { ShareForm } from "@/components/share-form";
 import { revokeShare } from "../../../diary-actions";
 import { loadProject } from "../context";
@@ -18,18 +19,20 @@ export default async function DiaryPage({ params }: { params: Promise<{ id: stri
   const { may } = await loadProject(id);
   if (!may("diary.read")) notFound();
   const canShare = may("diary.share");
-  const [entries, shares] = await Promise.all([
+  const canWrite = may("diary.write");
+  const [entries, shares, voice, people] = await Promise.all([
     api<DiaryEntry[]>(`/projects/${id}/diary`, { query: { limit: "400" } }),
     canShare ? api<Share[]>(`/projects/${id}/diary/shares`) : Promise.resolve([]),
+    canWrite ? api<VoiceInfo>(`/projects/${id}/diary/voice`) : null,
+    canWrite && may("tasks.manage") ? api<{ user_id: string; full_name: string }[]>(`/projects/${id}/tasks/assignable`) : [],
   ]);
-  const canWrite = may("diary.write");
   const unsigned = entries.filter((e) => e.status === "draft").length;
   return (
     <div className="grid gap-6">
-      {canWrite && (
+      {voice && (
         <details className="rounded-xl border border-slate-200 bg-white shadow-sm" open={entries.length === 0}>
           <summary className="cursor-pointer px-5 py-3 font-semibold text-slate-900">Nový denný záznam</summary>
-          <div className="border-t border-slate-100 p-5"><DiaryForm projectId={id} /></div>
+          <div className="border-t border-slate-100 p-5"><DiaryComposer projectId={id} voice={voice} people={people} /></div>
         </details>
       )}
       <Card title={`Denné záznamy (${entries.length})`} actions={unsigned > 0 ? <Badge tone="warn">Nepodpísané: {unsigned}</Badge> : undefined}>
