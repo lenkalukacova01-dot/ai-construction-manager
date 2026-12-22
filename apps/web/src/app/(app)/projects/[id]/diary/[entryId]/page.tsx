@@ -7,8 +7,10 @@ import { WEATHER_LABEL, type DiaryEntryDetail } from "@/lib/types-diary";
 import { Alert, Badge, Card } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
 import { AddendumForm, DiaryForm } from "@/components/diary-form";
+import { DiarySignForm } from "@/components/diary-sign-form";
+import { InkImage } from "@/components/signature-pad";
 import { PhotoUpload } from "@/components/photo-upload";
-import { deleteDiaryEntry, deletePhoto, signDiaryEntry } from "../../../../diary-actions";
+import { deleteDiaryEntry, deletePhoto } from "../../../../diary-actions";
 import { loadProject } from "../../context";
 
 export const metadata: Metadata = { title: "Denný záznam" };
@@ -40,7 +42,9 @@ export default async function DiaryEntryPage({ params }: { params: Promise<{ id:
       <Card title={`Denný záznam ${formatDate(e.entry_date)}`}
         actions={e.status === "signed" ? <Badge tone="ok">Podpísané</Badge> : <Badge tone="warn">Návrh</Badge>}>
         {e.status === "signed" && (
-          <div className="mb-4"><Alert tone="info">Podpísal(a) {e.signed_by_name ?? "—"} dňa {formatDateTime(e.signed_at as string)}. Záznam je uzamknutý, opravy sa zapisujú ako doplnky.</Alert></div>
+          <div className="mb-4"><Alert tone="info">Podpísal(a) {e.signed_by_name ?? "—"} dňa {formatDateTime(e.signed_at as string)}. Záznam je uzamknutý, opravy sa zapisujú ako doplnky.</Alert>
+            {e.signature && <InkImage data={e.signature} alt={`Vlastnoručný podpis: ${e.signed_by_name ?? ""}`} className="mt-3 max-h-24 max-w-60 rounded-lg bg-white object-contain p-2" />}
+          </div>
         )}
         {e.can_edit ? <DiaryForm projectId={id} entry={e} /> : (
           <dl className="grid gap-4">
@@ -53,18 +57,13 @@ export default async function DiaryEntryPage({ params }: { params: Promise<{ id:
           </dl>
         )}
         <p className="mt-4 text-xs text-slate-500">Zapísal(a): {e.author_name ?? "—"}</p>
-        {(e.can_sign || e.can_edit) && (
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-            {e.can_sign && (
-              <ActionButton action={signDiaryEntry} fields={{ project_id: id, entry_id: e.id, version: e.version }}
-                confirm="Podpísať záznam? Po podpise ho už nebude možné zmeniť ani zmazať.">Podpísať a uzamknúť</ActionButton>
-            )}
-            {e.can_edit && (
-              <ActionButton action={deleteDiaryEntry} variant="ghost" fields={{ project_id: id, entry_id: e.id }} confirm="Zmazať nepodpísaný záznam?">Zmazať návrh</ActionButton>
-            )}
+        {e.can_edit && (
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <ActionButton action={deleteDiaryEntry} variant="ghost" fields={{ project_id: id, entry_id: e.id }} confirm="Zmazať nepodpísaný záznam?">Zmazať návrh</ActionButton>
           </div>
         )}
       </Card>
+      {e.can_sign && <Card title="Podpis denného záznamu"><DiarySignForm key={e.version} projectId={id} entryId={e.id} version={e.version} /></Card>}
       {(e.photos.length > 0 || e.can_edit || e.can_add_addendum) && (
         <Card title={`Fotky (${e.photos.length})`}>
           {e.photos.length > 0 && (

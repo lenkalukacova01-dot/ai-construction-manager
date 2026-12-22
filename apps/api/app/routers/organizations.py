@@ -7,6 +7,7 @@ from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
 from ..deps import user_db
+from ..images import STAMP_MAX_UPLOAD, clean_stamp
 from ..schemas import Member, MemberUpdate, Organization, OrganizationCreate, OrganizationUpdate, Role
 from ..sqlutil import versioned_update
 
@@ -126,7 +127,7 @@ def _normalize_logo(raw: bytes) -> tuple[bytes, int, int]:
 async def _require_settings(conn: AsyncConnection, org_id: UUID) -> None:
     row = await (await conn.execute("SELECT core.has_permission(%s, 'org.settings.manage') AS ok", [org_id])).fetchone()
     if not row["ok"]:
-        raise HTTPException(403, "Logo môže meniť iba správca firmy.")
+        raise HTTPException(403, "Logo a pečiatku môže meniť iba správca firmy.")
 
 
 @router.put("/organizations/{org_id}/logo", response_model=Organization, summary="Nahrať logo firmy")
@@ -166,3 +167,34 @@ async def get_logo(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Re
     if png is None:
         raise HTTPException(404, "Firma nemá nahraté logo.")
     return Response(png, media_type="image/png", headers={"Content-Disposition": 'inline; filename="logo.png"'})
+
+
+# ---- Pečiatka firmy ---------------------------------------------------------------------------------------------
+@router.put("/organizations/{org_id}/stamp", status_code=204, summary="Nahrať pečiatku firmy")
+async def upload_stamp(org_id: UUID, file: UploadFile = File(...), conn: AsyncConnection = Depends(user_db)) -> Response:
+    await _require_settings(conn, org_id)
+    raw = await file.read(STAMP_MAX_UPLOAD + 1)
+    if len(raw) > STAMP_MAX_UPLOAD:
+        raise HTTPException(413, "Pečiatka môže mať najviac 5 MB.")
+    png = await asyncio.to_thread(clean_stamp, raw)
+    await conn.execute(
+        "INSERT INTO core.organization_stamps (organization_id, image) VALUES (%s, %s)"
+        " ON CONFLICT (organization_id) DO UPDATE SET image = EXCLUDED.image, updated_at = now(), updated_by = auth.uid()",
+        [org_id, png])
+    return Response(status_code=204)
+
+
+@router.delete("/organizations/{org_id}/stamp", status_code=204, summary="Odstrániť pečiatku firmy (faktúry sa nezmenia)")
+async def delete_stamp(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+    await _require_settings(conn, org_id)
+    await conn.execute("DELETE FROM core.organization_stamps WHERE organization_id = %s", [org_id])
+    return Response(status_code=204)
+
+
+@router.get("/organizations/{org_id}/stamp", summary="Pečiatka firmy (PNG) pre správcu a vystavovateľa faktúr",
+            response_class=Response, responses={200: {"content": {"image/png": {}}}})
+async def get_stamp(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+    row = await (await conn.execute("SELECT image FROM core.organization_stamps WHERE organization_id = %s", [org_id])).fetchone()
+    if row is None:
+        raise HTTPException(404, "Firma nemá nahratú pečiatku alebo ju nemáte oprávnenie vidieť.")
+    return Response(bytes(row["image"]), media_type="image/png")

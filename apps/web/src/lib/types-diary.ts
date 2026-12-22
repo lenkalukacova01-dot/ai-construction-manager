@@ -12,7 +12,7 @@ export type DiaryEntry = {
 };
 export type Addendum = { id: string; text: string; created_at: string; author_name: string | null };
 export type Photo = { id: string; file_name: string; caption: string | null; created_at: string; author_name: string | null; after_signing: boolean; url: string | null };
-export type DiaryEntryDetail = DiaryEntry & { addenda: Addendum[]; photos: Photo[] };
+export type DiaryEntryDetail = DiaryEntry & { addenda: Addendum[]; photos: Photo[]; signature: string | null };
 export type Share = {
   id: string; label: string; date_from: string | null; date_to: string | null; include_photos: boolean; expires_at: string;
   revoked_at: string | null; access_count: number; last_accessed_at: string | null; created_at: string;
