@@ -1,13 +1,16 @@
 "use client";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { signInWithGoogle, signInWithPassword } from "../actions";
 import { Field, Input } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { FormMessage } from "@/components/form-message";
+import { dropSnapshot } from "@/lib/scan-store";
 
 export function LoginForm({ next, error, google }: { next: string; error?: string; google: boolean }) {
   const [state, action] = useActionState(signInWithPassword, undefined);
+  // Po odhlásení neostane v telefóne katalóg skladu; neodoslané zápisy čakajú na svojho autora.
+  useEffect(() => { if ("indexedDB" in window) dropSnapshot().catch(() => undefined); }, []);
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-xl font-bold text-navy-900">Prihlásenie</h1>

@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/reset-password", "/auth/callback", "/invite", "/share", "/api/cron"];
+const PUBLIC_PATHS = ["/login", "/signup", "/reset-password", "/auth/callback", "/invite", "/share", "/api/cron", "/api/gps"];
 
 // Obnoví reláciu Supabase pri každej navigácii a neprihláseného používateľa presmeruje na prihlásenie.
 export async function proxy(request: NextRequest) {
@@ -27,7 +27,10 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
   const isPublic = path === "/" ? false : PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/"));
+  const isApi = path.startsWith("/api/");
   if (!data?.claims && !isPublic) {
+    // Volanie z aplikácie (synchronizácia skladu) potrebuje chybu, nie presmerovanie na stránku prihlásenia.
+    if (isApi) return NextResponse.json({ detail: "Prihláste sa, prosím." }, { status: 401 });
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
@@ -38,6 +41,7 @@ export async function proxy(request: NextRequest) {
   if (data?.claims && !isPublic && path !== "/mfa" && data.claims.aal !== "aal2") {
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      if (isApi) return NextResponse.json({ detail: "Dokončite dvojfaktorové overenie." }, { status: 401 });
       const url = request.nextUrl.clone();
       url.pathname = "/mfa";
       url.search = "";

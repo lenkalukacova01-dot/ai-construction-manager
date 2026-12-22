@@ -17,6 +17,7 @@ const SYSTEM_SOURCE: Record<string, { label: string; title: string }> = {
   timesheet: { label: "z dochádzky", title: "Mení sa iba vrátením hodín v dochádzke" },
   invoice: { label: "z faktúry", title: "Mení sa iba schválením alebo stornom faktúry" },
   warehouse: { label: "zo skladu", title: "Ruší sa stornom výdajky v sklade" },
+  fleet: { label: "z vozového parku", title: "Mení sa vo vozovom parku pri náklade vozidla" },
 };
 
 export default async function CostsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ archived?: string }> }) {
