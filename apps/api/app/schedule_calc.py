@@ -36,7 +36,7 @@ class Result:
     conflict: bool
 
 
-def _topo(ids: list[UUID], deps: list[Dep]) -> list[UUID]:
+def topological_order(ids: list[UUID], deps: list[Dep]) -> list[UUID]:
     indeg = {i: 0 for i in ids}
     succ: dict[UUID, list[UUID]] = {i: [] for i in ids}
     for d in deps:
@@ -61,7 +61,7 @@ def compute(acts: list[Act], deps: list[Dep]) -> tuple[dict[UUID, Result], date 
         return {}, None, None
     by_id = {a.id: a for a in acts}
     deps = [d for d in deps if d.predecessor in by_id and d.successor in by_id]
-    order = _topo(list(by_id), deps)
+    order = topological_order(list(by_id), deps)
     preds: dict[UUID, list[Dep]] = {i: [] for i in by_id}
     succs: dict[UUID, list[Dep]] = {i: [] for i in by_id}
     for d in deps:
