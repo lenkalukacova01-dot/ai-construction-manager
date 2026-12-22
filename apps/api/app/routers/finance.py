@@ -5,9 +5,12 @@ from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.concurrency import run_in_threadpool
 from psycopg import AsyncConnection, sql
 
 from ..deps import user_db
+from ..images import b64, clean_signature
+from ..invoice_pdf import build_invoice_pdf
 from ..schemas_finance import (
     ApproveBody,
     CancelBody,
@@ -17,10 +20,12 @@ from ..schemas_finance import (
     Invoice,
     InvoiceCreate,
     InvoiceDetail,
+    InvoiceMarks,
     InvoiceStatus,
     InvoiceUpdate,
     Line,
     LineIn,
+    MarksIn,
     Payment,
     PaymentIn,
     VatRow,
@@ -31,7 +36,7 @@ router = APIRouter(tags=["Faktúry a cash flow"])
 
 INVOICE_SELECT = """
 SELECT i.id, i.project_id, p.project_number, p.name AS project_name, i.direction, i.number, i.partner_name, i.partner_ico,
-       i.partner_dic, i.partner_ic_dph, i.issue_date, i.tax_point_date, i.due_date, i.currency, i.vat_mode,
+       i.partner_dic, i.partner_ic_dph, i.partner_address, i.issue_date, i.tax_point_date, i.due_date, i.currency, i.vat_mode,
        i.variable_symbol, i.note, i.status, i.approved_at, i.cancel_reason, i.total_net, i.total_vat, i.total_gross,
        i.paid_amount, i.total_gross - i.paid_amount AS remaining,
        CASE WHEN i.status <> 'approved' THEN 'none' WHEN i.paid_amount = 0 THEN 'unpaid'
@@ -43,8 +48,8 @@ SELECT i.id, i.project_id, p.project_number, p.name AS project_name, i.direction
 FROM finance.invoices i LEFT JOIN projects.projects p ON p.id = i.project_id
 LEFT JOIN procurement.purchase_orders po ON po.id = i.purchase_order_id
 """
-INVOICE_UPDATABLE = {"number", "partner_name", "partner_ico", "partner_dic", "partner_ic_dph", "issue_date", "tax_point_date",
-                     "due_date", "vat_mode", "variable_symbol", "note", "purchase_order_id"}
+INVOICE_UPDATABLE = {"number", "partner_name", "partner_ico", "partner_dic", "partner_ic_dph", "partner_address", "issue_date",
+                     "tax_point_date", "due_date", "vat_mode", "variable_symbol", "note", "purchase_order_id"}
 LINE_COLS = "id, position, description, quantity, unit, unit_price, vat_rate, budget_code, cost_type, net_amount"
 
 
@@ -72,8 +77,21 @@ async def _detail(conn: AsyncConnection, invoice_id: UUID) -> InvoiceDetail:
         return (net * rate / 100).quantize(cent, rounding=ROUND_HALF_UP) if standard else Decimal("0.00")
 
     summary = [VatRow(vat_rate=r, net=n, vat=vat_of(n, r)) for r, n in sorted(by_rate.items())]
-    return InvoiceDetail(**inv.model_dump(), lines=[Line(**ln) for ln in lines], payments=[Payment(**p) for p in pays],
-                         vat_summary=summary)
+    detail = InvoiceDetail(**inv.model_dump(), lines=[Line(**ln) for ln in lines], payments=[Payment(**p) for p in pays],
+                           vat_summary=summary)
+    if inv.direction == Direction.issued and inv.status != InvoiceStatus.draft:
+        m = await (await conn.execute(
+            "SELECT signature, stamp, created_at, core.colleague_name(organization_id, created_by) AS created_by_name"
+            " FROM finance.invoice_marks WHERE invoice_id = %s", [invoice_id])).fetchone()
+        if m:
+            detail.marks = InvoiceMarks(signature=b64(m["signature"]), stamp=b64(m["stamp"]), created_at=m["created_at"],
+                                        created_by_name=m["created_by_name"])
+        detail.can_mark = inv.can_approve and inv.status == InvoiceStatus.approved
+        if detail.can_mark:
+            detail.stamp_available = await (await conn.execute(
+                "SELECT 1 FROM core.organization_stamps s JOIN finance.invoices i ON i.organization_id = s.organization_id"
+                " WHERE i.id = %s", [invoice_id])).fetchone() is not None
+    return detail
 
 
 async def _draft_invoice_for_lines(conn: AsyncConnection, invoice_id: UUID) -> dict:
@@ -118,11 +136,12 @@ async def create_invoice(project_id: UUID, body: InvoiceCreate, conn: AsyncConne
     new_id = uuid4()
     await conn.execute(
         "INSERT INTO finance.invoices (id, organization_id, project_id, direction, number, partner_name, partner_ico, partner_dic,"
-        " partner_ic_dph, issue_date, tax_point_date, due_date, currency, vat_mode, variable_symbol, note, purchase_order_id)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        " partner_ic_dph, partner_address, issue_date, tax_point_date, due_date, currency, vat_mode, variable_symbol, note,"
+        " purchase_order_id) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         [new_id, proj["organization_id"], project_id, body.direction.value,
          body.number if body.direction == Direction.received else None, body.partner_name, body.partner_ico, body.partner_dic,
-         body.partner_ic_dph, body.issue_date, body.tax_point_date or body.issue_date, body.due_date, proj["currency"],
+         body.partner_ic_dph, body.partner_address, body.issue_date, body.tax_point_date or body.issue_date, body.due_date,
+         proj["currency"],
          body.vat_mode.value, body.variable_symbol, body.note, body.purchase_order_id])
     return await _detail(conn, new_id)
 
@@ -196,6 +215,37 @@ async def approve_invoice(invoice_id: UUID, body: ApproveBody, conn: AsyncConnec
 async def cancel_invoice(invoice_id: UUID, body: CancelBody, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
     await conn.execute("SELECT finance.cancel_invoice(%s, %s)", [invoice_id, body.reason])
     return await _detail(conn, invoice_id)
+
+
+# ------------------------------------------------------------ pečiatka, podpis a PDF vydanej faktúry
+@router.post("/invoices/{invoice_id}/marks", response_model=InvoiceDetail, status_code=201,
+             summary="Pridať pečiatku firmy a vlastnoručný podpis na vystavenú faktúru")
+async def add_marks(invoice_id: UUID, body: MarksIn, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+    image = await run_in_threadpool(clean_signature, body.signature) if body.signature else None
+    await conn.execute("SELECT finance.mark_invoice(%s, %s::bytea, %s)", [invoice_id, image, body.use_stamp])
+    return await _detail(conn, invoice_id)
+
+
+@router.delete("/invoices/{invoice_id}/marks", response_model=InvoiceDetail, summary="Odstrániť pečiatku a podpis z faktúry")
+async def delete_marks(invoice_id: UUID, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+    await conn.execute("SELECT finance.unmark_invoice(%s)", [invoice_id])
+    return await _detail(conn, invoice_id)
+
+
+@router.get("/invoices/{invoice_id}/pdf", summary="PDF vydanej faktúry s pečiatkou a podpisom", response_class=Response,
+            responses={200: {"content": {"application/pdf": {}}}})
+async def invoice_pdf(invoice_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+    inv = await _detail(conn, invoice_id)
+    if inv.direction != Direction.issued:
+        raise HTTPException(409, "PDF sa vytvára iba pre vydané faktúry. Prijatú faktúru nájdete v dokumentoch.")
+    row = await (await conn.execute(
+        "SELECT coalesce(m.supplier, to_jsonb(o)) AS supplier, l.image AS logo"
+        " FROM finance.invoices i JOIN core.organizations o ON o.id = i.organization_id"
+        " LEFT JOIN finance.invoice_marks m ON m.invoice_id = i.id"
+        " LEFT JOIN core.organization_logos l ON l.organization_id = o.id WHERE i.id = %s", [invoice_id])).fetchone()
+    body = await run_in_threadpool(build_invoice_pdf, inv, row["supplier"], bytes(row["logo"]) if row["logo"] else None)
+    stub = "".join(c if c.isascii() and (c.isalnum() or c in "-_") else "-" for c in inv.number or "navrh")
+    return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="faktura-{stub}.pdf"'})
 
 
 # ------------------------------------------------------------ úhrady

@@ -9,8 +9,10 @@ import { COST_TYPE_LABEL, type Budget, type BudgetDetail } from "@/lib/types-eco
 import { DIRECTION_LABEL, METHOD_LABEL, PAYMENT_STATE_LABEL, STATUS_LABEL, VAT_MODE_LABEL, type InvoiceDetail } from "@/lib/types-finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
-import { approveInvoice, deleteInvoice, deleteInvoiceLine, deletePayment } from "../finance-actions";
+import { InkImage } from "@/components/signature-pad";
+import { approveInvoice, deleteInvoice, deleteInvoiceLine, deletePayment, unmarkInvoice } from "../finance-actions";
 import { CancelForm, LineForm, PaymentForm } from "../invoice-forms";
+import { MarksForm, PartnerAddressForm } from "../marks-form";
 import { statusTone } from "../invoice-table";
 
 export const metadata: Metadata = { title: "Faktúra" };
@@ -51,6 +53,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
               <div><dt className="text-slate-500">{received ? "Dodávateľ" : "Odberateľ"}</dt><dd className="font-medium">{inv.partner_name}</dd></div>
               <div><dt className="text-slate-500">IČO / IČ DPH</dt><dd>{[inv.partner_ico, inv.partner_ic_dph].filter(Boolean).join(" · ") || "—"}</dd></div>
+              {!received && <div><dt className="text-slate-500">Adresa</dt><dd>{inv.partner_address ?? "—"}</dd></div>}
               <div><dt className="text-slate-500">Variabilný symbol</dt><dd>{inv.variable_symbol ?? "—"}</dd></div>
               {inv.purchase_order_id && <div><dt className="text-slate-500">Objednávka</dt><dd><a className="text-accent-700 hover:underline" href={`/orders/${inv.purchase_order_id}`}>{inv.purchase_order_number ?? "zobraziť"}</a></dd></div>}
               <div><dt className="text-slate-500">Vystavená</dt><dd>{formatDate(inv.issue_date)}</dd></div>
@@ -130,6 +133,28 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
         </div>
 
         <div className="flex flex-col gap-6">
+          {!received && (
+            <Card title="PDF faktúry">
+              {/* Bežný odkaz: ide o stiahnutie súboru, nie o prechod v aplikácii. */}
+              <a href={`/invoices/${inv.id}/pdf`} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50">
+                {draft ? "Stiahnuť návrh v PDF" : "Stiahnuť PDF"}
+              </a>
+              {!draft && !inv.partner_address && <p className="mt-2 text-xs text-slate-500">Faktúra nemá zapísanú adresu odberateľa, v PDF bude chýbať.</p>}
+            </Card>
+          )}
+          {!received && draft && inv.can_edit && <Card title="Odberateľ"><PartnerAddressForm key={inv.version} invoiceId={inv.id} version={inv.version} address={inv.partner_address} /></Card>}
+          {inv.marks ? (
+            <Card title="Pečiatka a podpis">
+              <div className="flex flex-wrap items-center gap-4">
+                {inv.marks.stamp && <InkImage data={inv.marks.stamp} alt="Pečiatka firmy" className="max-h-24 max-w-40 object-contain" />}
+                {inv.marks.signature && <InkImage data={inv.marks.signature} alt="Vlastnoručný podpis" className="max-h-20 max-w-40 object-contain" />}
+              </div>
+              <p className="mt-3 text-xs text-slate-500">Pridal(a): {inv.marks.created_by_name ?? "—"} · {formatDateTime(inv.marks.created_at)}</p>
+              {inv.can_mark && <ActionButton action={unmarkInvoice} variant="ghost" confirm="Odstrániť pečiatku a podpis z faktúry?" fields={{ invoice_id: inv.id }}>Odstrániť a podpísať znova</ActionButton>}
+            </Card>
+          ) : inv.can_mark && (
+            <Card title="Pečiatka a podpis"><MarksForm invoiceId={inv.id} stampAvailable={inv.stamp_available} orgId={membership.organization_id} /></Card>
+          )}
           {inv.can_edit && <Card title="Pridať riadok"><LineForm invoiceId={inv.id} currency={cur} vatMode={inv.vat_mode} codes={codes} received={received} /></Card>}
           {draft && inv.can_approve && (
             <Card title={received ? "Schválenie" : "Vystavenie"}>

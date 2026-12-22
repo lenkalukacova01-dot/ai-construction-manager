@@ -97,5 +97,21 @@ async def client(database):
     await close_pool()
 
 
+def signature_png(size=(600, 240), strokes=True, background=(0, 0, 0, 0)) -> str:
+    """Nakreslený podpis ako z kresliacej plochy vo webe (PNG v base64)."""
+    import base64
+    import io
+
+    from PIL import Image, ImageDraw
+
+    im = Image.new("RGBA", size, background)
+    if strokes:
+        d = ImageDraw.Draw(im)
+        d.line([(60, 180), (120, 50), (180, 190), (240, 80), (320, 170), (420, 90), (540, 130)], fill=(15, 35, 95, 255), width=6)
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return base64.b64encode(out.getvalue()).decode()
+
+
 def unique_email(prefix: str) -> str:
     return f"{prefix}-{uuid.uuid4().hex[:6]}@example.sk"

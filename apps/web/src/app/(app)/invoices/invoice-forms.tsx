@@ -38,6 +38,11 @@ export function NewInvoiceForm({ projects, canIssue = true }: { projects: { id: 
       <Field label={direction === "received" ? "Dodávateľ" : "Odberateľ"} name="partner_name" error={e.partner_name}>
         <Input name="partner_name" required minLength={2} maxLength={200} />
       </Field>
+      {direction === "issued" && (
+        <Field label="Adresa odberateľa" name="partner_address" error={e.partner_address}>
+          <Input name="partner_address" required minLength={3} maxLength={300} placeholder="Ulica 1, 010 01 Mesto" />
+        </Field>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="IČO" name="partner_ico" error={e.partner_ico}><Input name="partner_ico" inputMode="numeric" pattern="\d{8}" maxLength={8} /></Field>
         <Field label="IČ DPH" name="partner_ic_dph" error={e.partner_ic_dph}><Input name="partner_ic_dph" maxLength={14} placeholder="SK…" /></Field>

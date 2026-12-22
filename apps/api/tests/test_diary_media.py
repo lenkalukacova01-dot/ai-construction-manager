@@ -5,7 +5,7 @@ import psycopg
 import pytest
 from PIL import Image
 
-from .conftest import TEST_DSN, Actor, unique_email
+from .conftest import TEST_DSN, Actor, signature_png, unique_email
 from .test_core_flows import API, invite_and_join, new_project, register
 from .test_diary_tasks import entry
 from .test_documents import key_from_url
@@ -40,7 +40,8 @@ def pdf_text(data: bytes) -> str:
 
 
 async def sign(client, actor, e):
-    r = await client.post(f"{API}/diary/{e['id']}/sign", headers=actor.headers, json={"version": e["version"]})
+    r = await client.post(f"{API}/diary/{e['id']}/sign", headers=actor.headers,
+                          json={"version": e["version"], "signature": signature_png()})
     assert r.status_code == 200, r.text
     return r.json()
 

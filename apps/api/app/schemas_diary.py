@@ -86,10 +86,12 @@ class DiaryEntry(BaseModel):
 class DiaryEntryDetail(DiaryEntry):
     addenda: list[Addendum]
     photos: list["Photo"] = []
+    signature: str | None = None   # nakreslený podpis (PNG v base64); staršie záznamy ho nemajú
 
 
 class SignBody(StrictModel):
     version: int
+    signature: str = Field(min_length=1, max_length=700_000, description="Vlastnoručný podpis: PNG v base64")
 
 
 class AddendumCreate(StrictModel):

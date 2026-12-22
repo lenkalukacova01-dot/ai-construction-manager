@@ -3,10 +3,11 @@ Overuje podpis a nemennosť denníka, doplnky, oprávnenia rolí a pravidlá úl
 import psycopg
 import pytest
 
-from .conftest import TEST_DSN, Actor, unique_email
+from .conftest import TEST_DSN, Actor, signature_png, unique_email
 from .test_core_flows import API, invite_and_join, new_project, register
 
 pytestmark = pytest.mark.asyncio
+SIG = signature_png()
 
 
 async def entry(client, actor, project_id, day, expect=201, **extra):
@@ -54,13 +55,17 @@ async def test_diary_sign_lock_and_addenda(client):
     assert r.status_code == 409
 
     # Majster nepodpisuje; stavbyvedúci podpíše iba aktuálnu verziu.
-    assert (await client.post(f"{API}/diary/{e['id']}/sign", headers=foreman.headers, json={"version": e2["version"]})).status_code == 403
-    assert (await client.post(f"{API}/diary/{e['id']}/sign", headers=sm.headers, json={"version": e["version"]})).status_code == 409
-    r = await client.post(f"{API}/diary/{e['id']}/sign", headers=sm.headers, json={"version": e2["version"]})
+    assert (await client.post(f"{API}/diary/{e['id']}/sign", headers=foreman.headers,
+                              json={"version": e2["version"], "signature": SIG})).status_code == 403
+    assert (await client.post(f"{API}/diary/{e['id']}/sign", headers=sm.headers,
+                              json={"version": e["version"], "signature": SIG})).status_code == 409
+    r = await client.post(f"{API}/diary/{e['id']}/sign", headers=sm.headers,
+                              json={"version": e2["version"], "signature": SIG})
     assert r.status_code == 200
     signed = r.json()
     assert signed["status"] == "signed" and signed["signed_by_name"] and signed["can_add_addendum"]
-    assert (await client.post(f"{API}/diary/{e['id']}/sign", headers=sm.headers, json={"version": signed["version"]})).status_code == 409
+    assert (await client.post(f"{API}/diary/{e['id']}/sign", headers=sm.headers,
+                              json={"version": signed["version"], "signature": SIG})).status_code == 409
 
     # Podpísaný záznam je nemenný a nezmazateľný – ani pre vlastníka.
     r = await client.patch(f"{API}/diary/{e['id']}", headers=owner.headers, json={"events": "dodatočne", "version": signed["version"]})

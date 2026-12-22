@@ -53,8 +53,9 @@ export async function updateDiaryEntry(_: FormState | undefined, fd: FormData): 
 
 export async function signDiaryEntry(_: FormState | undefined, fd: FormData): Promise<FormState> {
   const projectId = id(fd, "project_id");
+  if (!text(fd, "signature")) return { ok: false, message: "Podpíšte sa do vyznačeného poľa." };
   try {
-    await api(`/diary/${id(fd, "entry_id")}/sign`, { method: "POST", body: { version: Number(fd.get("version")) } });
+    await api(`/diary/${id(fd, "entry_id")}/sign`, { method: "POST", body: { version: Number(fd.get("version")), signature: text(fd, "signature") } });
   } catch (err) {
     return toFormState(err);
   }

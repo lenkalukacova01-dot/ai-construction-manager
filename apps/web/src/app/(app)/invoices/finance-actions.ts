@@ -35,6 +35,7 @@ export async function createInvoice(_: FormState | undefined, fd: FormData): Pro
       body: {
         direction, number: direction === "received" ? text(fd, "number") : undefined, partner_name: text(fd, "partner_name") ?? "",
         partner_ico: text(fd, "partner_ico"), partner_dic: text(fd, "partner_dic"), partner_ic_dph: text(fd, "partner_ic_dph")?.toUpperCase(),
+        partner_address: text(fd, "partner_address"),
         issue_date: text(fd, "issue_date"), tax_point_date: text(fd, "tax_point_date"), due_date: text(fd, "due_date"),
         vat_mode: text(fd, "vat_mode") ?? "standard", variable_symbol: text(fd, "variable_symbol"), note: text(fd, "note"),
         ...(text(fd, "purchase_order_id") ? { purchase_order_id: id(fd, "purchase_order_id") } : {}),
@@ -95,6 +96,39 @@ export async function cancelInvoice(_: FormState | undefined, fd: FormData): Pro
   }
   refresh(invoiceId, id(fd, "project_id"));
   return { ok: true, message: "Faktúra bola stornovaná." };
+}
+
+export async function updateInvoiceAddress(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  const invoiceId = id(fd, "invoice_id");
+  try {
+    await api(`/invoices/${invoiceId}`, { method: "PATCH", body: { version: Number(fd.get("version")), partner_address: text(fd, "partner_address") ?? "" } });
+  } catch (e) {
+    return toFormState(e);
+  }
+  refresh(invoiceId);
+  return { ok: true, message: "Adresa bola uložená." };
+}
+
+export async function markInvoice(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  const invoiceId = id(fd, "invoice_id");
+  try {
+    await api(`/invoices/${invoiceId}/marks`, { method: "POST", body: { signature: text(fd, "signature"), use_stamp: fd.get("use_stamp") === "on" } });
+  } catch (e) {
+    return toFormState(e);
+  }
+  refresh(invoiceId);
+  return { ok: true, message: "Pečiatka a podpis sú na faktúre." };
+}
+
+export async function unmarkInvoice(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  const invoiceId = id(fd, "invoice_id");
+  try {
+    await api(`/invoices/${invoiceId}/marks`, { method: "DELETE" });
+  } catch (e) {
+    return toFormState(e);
+  }
+  refresh(invoiceId);
+  return { ok: true };
 }
 
 export async function deleteInvoice(_: FormState | undefined, fd: FormData): Promise<FormState> {
