@@ -75,6 +75,11 @@ pre lokálny model `ACM_AI_OLLAMA_URL`. Externý poskytovateľ sa dá zapnúť i
 Denný záznam sa dá nadiktovať alebo napísať. Bez AI kľúča prepisuje reč prehliadač (iba slovenčina) a text delia pravidlá; s OpenAI,
 Mistral, Groq alebo Gemini prepisuje a delí AI, aj z ukrajinčiny. Podrobnosti: [docs/etapa-35-dennik-hlasom.md](docs/etapa-35-dennik-hlasom.md).
 
+### QR pas budovy
+
+QR kód na zariadení ukáže po odovzdaní stavby výrobcu, záruku, revízie a fotky zakrytých rozvodov bez prihlásenia.
+Podrobnosti: [docs/etapa-38-qr-pas-budovy.md](docs/etapa-38-qr-pas-budovy.md).
+
 ### AI čítanie PDF
 
 V detaile dokumentu (PDF) tlačidlá „Prečítať technické údaje“ a „Prečítať faktúru“. Text sa číta po stranách (pypdf),
