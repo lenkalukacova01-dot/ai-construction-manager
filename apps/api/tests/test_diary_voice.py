@@ -11,7 +11,7 @@ from app import ai_providers
 from app import diary_voice as dv
 from app.config import get_settings
 
-from .conftest import TEST_DSN, Actor, unique_email
+from .conftest import TEST_DSN, Actor, signature_png, unique_email
 from .test_ai import put_settings
 from .test_core_flows import API, invite_and_join, new_project, register
 from .test_diary_tasks import entry
@@ -149,9 +149,9 @@ async def test_voice_diary_flow(client, monkeypatch):
     await post(foreman, "save", 422, entry_date="2026-12-18", mode="append", version=e["version"])
 
     # Po podpise iba ako doplnok, podpísaný text sa nemení.
-    with psycopg.connect(TEST_DSN) as c:
-        c.execute("SELECT set_config('app.diary_sign', 'on', true)")
-        c.execute("UPDATE diary.entries SET status = 'signed', signed_at = now(), signed_by = %s WHERE id = %s", [owner.id, e["id"]])
+    r = await client.post(f"{API}/diary/{e['id']}/sign", headers=owner.headers,
+                          json={"version": e["version"], "signature": signature_png()})
+    assert r.status_code == 200, r.text
     await post(foreman, "save", 409, **more)
     assert (await target())["mode"] == "addendum"
     await post(foreman, "save", 201, entry_date="2026-12-18", mode="addendum", work_description="Dobetónované.", workers_count=7)

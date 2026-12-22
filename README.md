@@ -73,7 +73,7 @@ pre lokálny model `ACM_AI_OLLAMA_URL`. Externý poskytovateľ sa dá zapnúť i
 ### Denník hlasom
 
 Denný záznam sa dá nadiktovať alebo napísať. Bez AI kľúča prepisuje reč prehliadač (iba slovenčina) a text delia pravidlá; s OpenAI,
-Mistral, Groq alebo Gemini prepisuje a delí AI, aj z ukrajinčiny. Podrobnosti: [docs/etapa-34-dennik-hlasom.md](docs/etapa-34-dennik-hlasom.md).
+Mistral, Groq alebo Gemini prepisuje a delí AI, aj z ukrajinčiny. Podrobnosti: [docs/etapa-35-dennik-hlasom.md](docs/etapa-35-dennik-hlasom.md).
 
 ### AI čítanie PDF
 

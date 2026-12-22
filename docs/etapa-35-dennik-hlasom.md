@@ -1,4 +1,4 @@
-# Etapa 34 – denník hlasom
+# Etapa 35 – denník hlasom
 
 Dátum: 22. 12. 2026
 
