@@ -43,7 +43,7 @@ async def employee(client, owner, org, name):
 
 async def test_locations_transfer_return_and_costs(client):
     owner = Actor(unique_email("so-move"))
-    oid = (await register(client, owner, 8400001))["id"]
+    oid = (await register(client, owner, 8491001))["id"]
     p = await new_project(client, owner, oid, "SO-1")
     a = (await warehouse(client, owner, oid, "HL", gps_lat=48.1, gps_lng=17.1))["id"]
     b = (await warehouse(client, owner, oid, "ST", kind="site"))["id"]
@@ -116,7 +116,7 @@ async def test_locations_transfer_return_and_costs(client):
 
     # Iná firma: QR, pozície, operácie ani doklady nie sú dostupné.
     foreign = Actor(unique_email("so-foreign"))
-    fid = (await register(client, foreign, 8400002))["id"]
+    fid = (await register(client, foreign, 8491002))["id"]
     fw = (await warehouse(client, foreign, fid))["id"]
     fm = (await material(client, foreign, fid))["id"]
     await call(client, foreign, "GET", f"/stock/qr/{card['qr_token']}", 404)
@@ -134,7 +134,7 @@ async def test_locations_transfer_return_and_costs(client):
 
 async def test_idempotency_and_offline(client):
     owner = Actor(unique_email("so-idem"))
-    oid = (await register(client, owner, 8400003))["id"]
+    oid = (await register(client, owner, 8491003))["id"]
     wh = (await warehouse(client, owner, oid))["id"]
     m = (await material(client, owner, oid))["id"]
     oid_op = str(uuid4())
@@ -158,7 +158,7 @@ async def test_idempotency_and_offline(client):
 
 async def test_approval_roles_and_confirmation(client):
     owner = Actor(unique_email("so-appr"))
-    oid = (await register(client, owner, 8400004))["id"]
+    oid = (await register(client, owner, 8491004))["id"]
     p = await new_project(client, owner, oid, "SO-3")
     p2 = await new_project(client, owner, oid, "SO-4")
     keeper = await invite_and_join(client, owner, oid, "warehouse")
@@ -227,7 +227,7 @@ async def test_approval_roles_and_confirmation(client):
 
 async def test_tool_loans(client):
     owner = Actor(unique_email("so-loan"))
-    oid = (await register(client, owner, 8400005))["id"]
+    oid = (await register(client, owner, 8491005))["id"]
     wh = (await warehouse(client, owner, oid))["id"]
     drill = (await material(client, owner, oid, "VRT", "ks", item_type="tool", serial_number="SN1"))["id"]
     cem = (await material(client, owner, oid, "CEM"))["id"]
@@ -256,7 +256,7 @@ async def count(client, actor, inv, mat, qty, expect=200, **extra):
 
 async def test_inventory(client):
     owner = Actor(unique_email("so-inv"))
-    oid = (await register(client, owner, 8400006))["id"]
+    oid = (await register(client, owner, 8491006))["id"]
     keeper = await invite_and_join(client, owner, oid, "warehouse")
     p = await new_project(client, owner, oid, "SO-6")
     wh = (await warehouse(client, owner, oid))["id"]
@@ -326,7 +326,7 @@ async def test_inventory(client):
 
 async def test_parallel_inventories_scope_and_project_cost(client):
     owner = Actor(unique_email("so-inv2"))
-    oid = (await register(client, owner, 8400007))["id"]
+    oid = (await register(client, owner, 8491007))["id"]
     p = await new_project(client, owner, oid, "SO-7")
     wh = (await warehouse(client, owner, oid, "ST", project_id=p["id"], kind="site"))["id"]
     loc = (await location(client, owner, wh, "A-01"))["id"]
@@ -373,7 +373,7 @@ async def test_parallel_inventories_scope_and_project_cost(client):
 
 async def test_alerts_suggestions_and_needs(client):
     owner = Actor(unique_email("so-alert"))
-    oid = (await register(client, owner, 8400008))["id"]
+    oid = (await register(client, owner, 8491008))["id"]
     p = await new_project(client, owner, oid, "SO-8")
     wh = (await warehouse(client, owner, oid))["id"]
     await location(client, owner, wh, "A-01")
@@ -395,6 +395,12 @@ async def test_alerts_suggestions_and_needs(client):
     s = {x["code"]: x for x in await call(client, owner, "GET", f"/organizations/{oid}/stock/suggestions")}
     assert D(s["LOW"]["planned_need"]) == 95 and D(s["LOW"]["suggested"]) == 115
     assert "USE" not in s or D(s["USE"]["suggested"]) >= 0
+    # AI vychádza z tých istých výpočtov, objednávku nevytvorí a neposiela mená osôb.
+    for agent, question, tool, expected in (("material_manager", "Čo treba doobjednať?", "stock", "115"), ("fleet_manager", "Ako sú na tom vozidlá?", "fleet", "Vozidlá a stroje: 0")):
+        conv = await call(client, owner, "POST", f"/organizations/{oid}/ai/conversations", 201, json={"agent": agent})
+        answer = (await call(client, owner, "POST", f"/ai/conversations/{conv['id']}/messages", json={"question": question}))["messages"][-1]
+        assert expected in answer["content"] and "nepodarilo" not in answer["content"] and any(x["tool"] == tool for x in answer["sources"])
+    assert await call(client, owner, "GET", f"/organizations/{oid}/purchase-orders") == []
     needs = await call(client, owner, "GET", f"/projects/{p['id']}/material-needs")
     assert len(needs) == 2 and D(needs[0]["issued"]) == 5
     await call(client, owner, "DELETE", f"/stock/needs/{far['id']}?version=1", 204)
@@ -408,7 +414,7 @@ async def test_alerts_suggestions_and_needs(client):
 
 async def test_labels(client):
     owner = Actor(unique_email("so-label"))
-    oid = (await register(client, owner, 8400009))["id"]
+    oid = (await register(client, owner, 8491009))["id"]
     wh = (await warehouse(client, owner, oid, "HL", address="Dlhá 1, Trnava"))["id"]
     w2 = (await warehouse(client, owner, oid, "BA", address="Krátka 2, Bratislava"))["id"]
     z = (await call(client, owner, "POST", f"/warehouses/{wh}/zones", 201, json={"code": "A", "name": "Hala A"}))["id"]
@@ -441,7 +447,7 @@ async def test_labels(client):
 
 async def test_files(client, s3):
     owner = Actor(unique_email("so-file"))
-    oid = (await register(client, owner, 8400010))["id"]
+    oid = (await register(client, owner, 8491010))["id"]
     wh = (await warehouse(client, owner, oid))["id"]
     m = (await material(client, owner, oid))["id"]
     r = await op(client, owner, oid, "receive", wh, m, 1, unit_price="1")

@@ -72,7 +72,7 @@ async def employee(client, a, org, user=None, first="Ján", last="Vodič"):
 
 
 async def test_gps_to_trip_costs_and_project(client):
-    o, org, p = await setup(client, 8300001, "fleet-main")
+    o, org, p = await setup(client, 8492001, "fleet-main")
     v = await vehicle(client, o, org)
     d, token = await device(client, o, org, v["id"], "350000000000011")
     await ok(await client.post(f"{API}/fleet/vehicles/{v['id']}/assign", json={"project_id": p}, headers=o.headers))
@@ -134,7 +134,7 @@ async def test_gps_to_trip_costs_and_project(client):
 
 
 async def test_gps_validation_auth_and_formats(client):
-    o, org, _ = await setup(client, 8300002, "fleet-gps")
+    o, org, _ = await setup(client, 8492002, "fleet-gps")
     v = await vehicle(client, o, org)
     await ok(await enable(client, o, org))
     d, token = await device(client, o, org, v["id"], "860000000000022")
@@ -171,7 +171,7 @@ async def test_gps_validation_auth_and_formats(client):
     r = await client.post(f"{API}/fleet/devices/{d['id']}/import", files={"file": ("x.csv", b"a;b\n1;2", "text/csv")}, headers=o.headers)
     assert r.status_code == 422
     # Cudzia firma nevidí zariadenia ani polohy.
-    x, xorg, _ = await setup(client, 8300003, "fleet-foreign")
+    x, xorg, _ = await setup(client, 8492003, "fleet-foreign")
     assert (await client.get(f"{API}/organizations/{org}/fleet/live", headers=x.headers)).status_code == 403
     assert (await client.get(f"{API}/fleet/vehicles/{v['id']}", headers=x.headers)).status_code == 404
     assert (await client.post(f"{API}/fleet/devices/{d['id']}/token", headers=x.headers)).status_code == 404
@@ -185,7 +185,7 @@ async def test_gps_validation_auth_and_formats(client):
 
 
 async def test_work_hours_privacy_and_retention(client):
-    o, org, _ = await setup(client, 8300004, "fleet-gdpr")
+    o, org, _ = await setup(client, 8492004, "fleet-gdpr")
     v = await vehicle(client, o, org)
     _, token = await device(client, o, org, v["id"], "860000000000033")
     today = datetime.now(UTC).isoweekday()
@@ -217,7 +217,7 @@ async def test_work_hours_privacy_and_retention(client):
 
 
 async def test_roles_driver_and_site_manager(client):
-    o, org, p = await setup(client, 8300005, "fleet-roles")
+    o, org, p = await setup(client, 8492005, "fleet-roles")
     p2 = (await new_project(client, o, org, "F-DRUHA"))["id"]
     drv = await invite_and_join(client, o, org, "employee", [p])
     sm = await invite_and_join(client, o, org, "site_manager", [p])
@@ -278,7 +278,7 @@ async def test_roles_driver_and_site_manager(client):
 
 
 async def test_fuel_sensor_and_consumption(client):
-    o, org, _ = await setup(client, 8300006, "fleet-fuel")
+    o, org, _ = await setup(client, 8492006, "fleet-fuel")
     v = await vehicle(client, o, org)
     _, token = await device(client, o, org, v["id"], "860000000000044")
     await ok(await enable(client, o, org))
@@ -311,7 +311,7 @@ async def test_fuel_sensor_and_consumption(client):
 
 
 async def test_maintenance_allocation_and_offline(client):
-    o, org, p = await setup(client, 8300007, "fleet-service")
+    o, org, p = await setup(client, 8492007, "fleet-service")
     p2 = (await new_project(client, o, org, "F-DVA"))["id"]
     v = await vehicle(client, o, org, category="excavator", odometer_km="0", engine_hours="480", avg_consumption_hour="12")
     m = await ok(await client.post(f"{API}/fleet/vehicles/{v['id']}/maintenance", headers=o.headers,
@@ -362,7 +362,7 @@ async def test_maintenance_allocation_and_offline(client):
 
 
 async def test_vehicle_files(client, s3):
-    o, org, _ = await setup(client, 8300008, "fleet-files")
+    o, org, _ = await setup(client, 8492008, "fleet-files")
     v = await vehicle(client, o, org)
     t = await ok(await client.post(f"{API}/fleet/vehicles/{v['id']}/files", headers=o.headers,
                                    json={"kind": "photo", "file_name": "auto.jpg", "mime_type": "image/jpeg", "size_bytes": 4}), 201)
