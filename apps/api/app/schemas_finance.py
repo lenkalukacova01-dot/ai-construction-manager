@@ -45,6 +45,7 @@ class Partner(StrictModel):
     partner_ico: str | None = Field(None, pattern=r"^\d{8}$")
     partner_dic: str | None = Field(None, pattern=r"^\d{10}$")
     partner_ic_dph: str | None = Field(None, pattern=r"^[A-Z]{2}[0-9A-Z]{2,12}$")
+    partner_address: str | None = Field(None, min_length=3, max_length=300)
 
     @field_validator("partner_ico")
     @classmethod
@@ -153,6 +154,7 @@ class Invoice(BaseModel):
     partner_ico: str | None
     partner_dic: str | None
     partner_ic_dph: str | None
+    partner_address: str | None = None
     issue_date: date
     tax_point_date: date
     due_date: date
@@ -183,10 +185,25 @@ class VatRow(BaseModel):
     vat: Decimal
 
 
+class InvoiceMarks(BaseModel):
+    signature: str | None   # PNG v base64
+    stamp: str | None       # PNG v base64
+    created_at: datetime
+    created_by_name: str | None
+
+
+class MarksIn(StrictModel):
+    signature: str | None = Field(None, min_length=1, max_length=700_000, description="Vlastnoručný podpis: PNG v base64")
+    use_stamp: bool = False
+
+
 class InvoiceDetail(Invoice):
     lines: list[Line]
     payments: list[Payment]
     vat_summary: list[VatRow]
+    marks: InvoiceMarks | None = None
+    can_mark: bool = False          # vystavená vydaná faktúra a oprávnenie vystavovať
+    stamp_available: bool = False
 
 
 class CancelBody(StrictModel):

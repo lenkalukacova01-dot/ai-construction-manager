@@ -13,6 +13,7 @@ from .. import storage
 from ..config import get_settings
 from ..deps import user_db
 from ..diary_pdf import build_pdf
+from ..images import b64, clean_signature
 from ..schemas_diary import (
     Addendum,
     AddendumCreate,
@@ -117,7 +118,9 @@ async def get_entry(entry_id: UUID, conn: AsyncConnection = Depends(user_db)) ->
     rows = await (await conn.execute(
         "SELECT a.id, a.text, a.created_at, core.colleague_name(a.organization_id, a.created_by) AS author_name"
         " FROM diary.addenda a WHERE a.entry_id = %s ORDER BY a.created_at", [entry_id])).fetchall()
-    return DiaryEntryDetail(**e.model_dump(), addenda=[Addendum(**r) for r in rows], photos=await _photos(conn, entry_id))
+    sig = await (await conn.execute("SELECT image FROM diary.signatures WHERE entry_id = %s", [entry_id])).fetchone()
+    return DiaryEntryDetail(**e.model_dump(), addenda=[Addendum(**r) for r in rows], photos=await _photos(conn, entry_id),
+                            signature=b64(sig["image"]) if sig else None)
 
 
 @router.post("/projects/{project_id}/diary", response_model=DiaryEntry, status_code=201, summary="Nový denný záznam")
@@ -152,9 +155,10 @@ async def delete_entry(entry_id: UUID, conn: AsyncConnection = Depends(user_db))
     return Response(status_code=204)
 
 
-@router.post("/diary/{entry_id}/sign", response_model=DiaryEntry, summary="Podpísať a uzamknúť denný záznam")
+@router.post("/diary/{entry_id}/sign", response_model=DiaryEntry, summary="Podpísať vlastnou rukou a uzamknúť denný záznam")
 async def sign_entry(entry_id: UUID, body: SignBody, conn: AsyncConnection = Depends(user_db)) -> DiaryEntry:
-    await conn.execute("SELECT diary.sign_entry(%s, %s)", [entry_id, body.version])
+    image = await run_in_threadpool(clean_signature, body.signature)
+    await conn.execute("SELECT diary.sign_entry(%s, %s, %s)", [entry_id, body.version, image])
     return await _entry(conn, entry_id)
 
 

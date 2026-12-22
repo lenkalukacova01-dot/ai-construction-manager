@@ -1,4 +1,6 @@
 """Export stavebného denníka do PDF (fpdf2, písmo DejaVu kvôli slovenskej diakritike)."""
+import base64
+import binascii
 import io
 from datetime import date, datetime
 from pathlib import Path
@@ -6,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from fpdf import FPDF
 
+from .images import draw_fit
 from .project_report import draw_logo
 
 FONTS = Path(__file__).parent / "fonts"
@@ -80,9 +83,6 @@ def build_pdf(data: dict, load_photo) -> bytes:
     pdf.alias_nb_pages()
     pdf.add_page()
     if p.get("logo"):
-        import base64
-        import binascii
-
         try:
             draw_logo(pdf, base64.b64decode(p["logo"]), max_w=50, max_h=20)
         except (binascii.Error, ValueError):
@@ -139,6 +139,11 @@ def build_pdf(data: dict, load_photo) -> bytes:
             sig += f"   ·   Podpísal(a): {e.get('signed_by_name') or '—'} dňa {_dt(e.get('signed_at'))}"
         pdf.multi_cell(0, 5, sig, new_x="LMARGIN", new_y="NEXT")
         pdf.set_text_color(0)
+        if e.get("signature"):
+            if pdf.get_y() + 20 > pdf.h - pdf.b_margin:
+                pdf.add_page()
+            y = pdf.get_y() + 1
+            pdf.set_y(y + draw_fit(pdf, base64.b64decode(e["signature"]), pdf.l_margin, y, 55, 18) + 1)
         for a in e.get("addenda") or []:
             pdf.set_font("DejaVu", "B", 9)
             pdf.multi_cell(0, 5, f"Doplnok ({a.get('author_name') or '—'}, {_dt(a.get('created_at'))}):", new_x="LMARGIN", new_y="NEXT")
