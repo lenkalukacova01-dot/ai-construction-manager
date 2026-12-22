@@ -39,7 +39,7 @@ export function UploadButton({ start, complete, label, imagesOnly }: { start: St
   }
   return (
     <span className="inline-flex flex-col">
-      <label className={`relative cursor-pointer text-sm font-semibold text-accent-700 hover:underline ${busy ? "pointer-events-none opacity-60" : ""}`}>
+      <label className={`relative cursor-pointer whitespace-nowrap text-sm font-semibold text-accent-700 hover:underline ${busy ? "pointer-events-none opacity-60" : ""}`}>
         {busy ? "Nahrávam…" : label}
         <input ref={input} type="file" className="sr-only" accept={imagesOnly ? "image/*" : UPLOAD_TYPES.join(",")} disabled={busy} onChange={(e) => pick(e.target.files?.[0])} />
       </label>

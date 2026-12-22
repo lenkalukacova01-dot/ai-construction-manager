@@ -42,6 +42,7 @@ export function ScanApp() {
     }
     if (!res.ok) { setState(snapRef.current ? "offline" : "expired"); return; }
     const s = (await res.json()) as Snapshot;
+    s.skew = new Date(s.catalog.generated_at).getTime() - Date.now();
     await saveSnapshot(s); store(s); setState("ready");
   }, [store]);
 
@@ -50,21 +51,29 @@ export function ScanApp() {
     if (running.current) return running.current;
     const work = async () => {
       setBusy(true);
+      let sent = 0, refused = 0;
       try {
         for (const i of await loadQueue()) {
           if (i.status === "conflict" || (snapRef.current && i.key !== snapRef.current.key)) continue;
           if (i.status === "waiting") {
             const r = await sendItem(i);
             if (r.state === "retry") { if (r.auth) setState("login"); break; }
-            if (r.state === "conflict") { await putItem({ ...i, status: "conflict", error: r.message }); continue; }
+            if (r.state === "conflict") { refused++; await putItem({ ...i, status: "conflict", error: r.message }); continue; }
+            sent++;
             const s = snapRef.current;
             if (s && i.type === "operation" && r.result.status === "done") { const next = { ...s, catalog: applyOperation(s.catalog, i.body) }; await saveSnapshot(next); store(next); }
             if (i.photo) await putItem({ ...i, status: "photo" }); else await dropItem(i.id);
             setQueue(await loadQueue());
           }
-          if (i.photo && (await sendPhoto(i))) await dropItem(i.id);
+          if (i.photo) {
+            const p = await sendPhoto(i);
+            if (p === "done") await dropItem(i.id);
+            else if (p === "conflict") await putItem({ ...i, status: "conflict", error: "Pohyb je zapísaný, ale priloženú fotografiu server neprijal." });
+          }
         }
-        setQueue(await loadQueue());
+        const left = await loadQueue();
+        setQueue(left);
+        if (sent) setToast({ tone: "ok", text: `Odoslané čakajúce zápisy: ${sent}.` }); else if (refused) setToast(null);
         if (navigator.onLine) await refreshCatalog();
       } finally { setBusy(false); }
     };
@@ -138,8 +147,9 @@ export function ScanApp() {
     return { ok: true, tone: "warn", message: `${i.label}: uložené v telefóne, odošle sa po obnovení pripojenia.` };
   }
   const base = (label: string) => ({ key: snapRef.current!.key, label, created_at: new Date().toISOString(), status: "waiting" as const });
+  const serverTime = (v?: string) => (v ? new Date(new Date(v).getTime() + (snapRef.current?.skew ?? 0)).toISOString() : undefined);
   const submit = (op: Operation, photo: File | null, label: string) =>
-    enqueue({ ...base(label), type: "operation", id: op.id, body: { ...op, source: navigator.onLine ? "scan" : "offline" }, ...(photo ? { photo, photo_name: photo.name } : {}) });
+    enqueue({ ...base(label), type: "operation", id: op.id, body: { ...op, occurred_at: serverTime(op.occurred_at), source: navigator.onLine ? "scan" : "offline" }, ...(photo ? { photo, photo_name: photo.name } : {}) });
   const finish = (r: OperationResult) => { setToast({ tone: r.tone ?? "ok", text: r.message }); setItem(null); };
 
   if (state === "loading" && !snap) return <Shell><p role="status" className="py-16 text-center text-slate-500">Načítavam sklad…</p></Shell>;
@@ -175,7 +185,7 @@ export function ScanApp() {
       {search && !item && <Panel title="Vyhľadať položku" close={() => setSearch(false)}><MaterialPicker catalog={catalog} autoFocus onPick={(m) => { setItem(m); setSearch(false); }} /></Panel>}
       {item && <ItemPanel key={item.id} item={catalog.materials.find((m) => m.id === item.id) ?? item} catalog={catalog} online={state === "ready"} mode={mode} setMode={setMode} can={can} close={() => setItem(null)}>
         {mode === "count" ? <CountPanel catalog={catalog} item={item} inventory={inv} locationId={loc?.id} manage={snap.manage} online={state === "ready"} onDone={finish}
-          send={(inventory_id, body) => enqueue({ ...base(`${item.name}: napočítané ${qty(body.quantity)} ${item.unit}`), type: "count", id: body.id, inventory_id, body })}
+          send={(inventory_id, body) => enqueue({ ...base(`${item.name}: napočítané ${qty(body.quantity)} ${item.unit}`), type: "count", id: body.id, inventory_id, body: { ...body, counted_at: serverTime(body.counted_at) } })}
           extraordinary={async (warehouse_id) => {
             const r = await postJson("/api/stock/inventory", { key: snap.key, warehouse_id, material_id: item.id, name: item.name }).catch(() => null);
             const j = (await r?.json().catch(() => null)) as { id?: string; detail?: string } | null;
@@ -243,7 +253,7 @@ function ItemPanel({ item, catalog, online, mode, setMode, can, close, children 
 /** Sčítanie nikdy nemení stav skladu: buď zapíše počet do inventúry, alebo iba porovná. */
 function CountPanel({ catalog, item, inventory, locationId, manage, online, send, extraordinary, onDone }: {
   catalog: Catalog; item: CatalogMaterial; inventory: Catalog["inventories"][number] | null; locationId?: string; manage: boolean; online: boolean;
-  send: (inventoryId: string, body: { id: string; material_id: string; location_id?: string; mode: "set" | "add"; quantity: string; counted_at: string; note?: string }) => Promise<OperationResult>;
+  send: (inventoryId: string, body: { id: string; material_id: string; location_id?: string; mode: "set" | "add"; quantity: string; counted_at?: string; note?: string }) => Promise<OperationResult>;
   extraordinary: (warehouseId: string) => Promise<{ id: string } | { message: string }>; onDone: (r: OperationResult) => void;
 }) {
   const [whState, setWh] = useState<string | null>(null);
@@ -268,12 +278,13 @@ function CountPanel({ catalog, item, inventory, locationId, manage, online, send
   async function save(add: "set" | "add", inventoryId = inventory?.id) {
     if (!check || busy) return;
     setBusy(true); setError(null);
+    const created = !inventoryId;
     if (!inventoryId) {
       const r = await extraordinary(wh);
       if (!("id" in r)) { setBusy(false); return setError(r.message); }
       inventoryId = r.id;
     }
-    const r = await send(inventoryId, { id: check.id, material_id: item.id, mode: add, quantity: check.q, counted_at: check.at, ...(loc ? { location_id: loc } : {}), ...(note.trim() ? { note: note.trim() } : {}) });
+    const r = await send(inventoryId, { id: check.id, material_id: item.id, mode: add, quantity: check.q, ...(created ? {} : { counted_at: check.at }), ...(loc ? { location_id: loc } : {}), ...(note.trim() ? { note: note.trim() } : {}) });
     setBusy(false);
     if (r.ok) onDone(r); else setError(r.message);
   }

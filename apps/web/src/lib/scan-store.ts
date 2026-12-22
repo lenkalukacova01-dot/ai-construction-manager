@@ -2,8 +2,9 @@ import { round4 } from "./stock-client";
 import type { Catalog, Operation } from "./types-stock";
 
 /** Úložisko v telefóne (IndexedDB): katalóg a zápisy čakajúce na odoslanie. */
-export type Snapshot = { key: string; organization: string; manage: boolean; catalog: Catalog };
-export type CountBody = { id: string; material_id: string; location_id?: string; mode: "set" | "add"; quantity: string; counted_at: string; note?: string };
+/** `skew` = o koľko ms sa hodiny servera líšia od telefónu; časy zápisov sa podľa neho opravia. */
+export type Snapshot = { skew: number; key: string; organization: string; manage: boolean; catalog: Catalog };
+export type CountBody = { id: string; material_id: string; location_id?: string; mode: "set" | "add"; quantity: string; counted_at?: string; note?: string };
 export type QueueItem = {
   id: string; key: string; label: string; created_at: string; error?: string; status: "waiting" | "conflict" | "photo"; photo?: Blob; photo_name?: string;
 } & ({ type: "operation"; body: Operation } | { type: "count"; inventory_id: string; body: CountBody });
@@ -70,16 +71,17 @@ export async function sendItem(i: QueueItem): Promise<SendResult> {
   return { state: "conflict", message };
 }
 /** Fotografia sa posiela až po zápise, aby zlyhanie prílohy nikdy nezdržalo skladový pohyb. */
-export async function sendPhoto(i: QueueItem): Promise<boolean> {
-  if (!i.photo) return true;
+export async function sendPhoto(i: QueueItem): Promise<SendResult["state"]> {
+  const verdict = (r: Response): SendResult["state"] => (r.ok ? "done" : r.status >= 500 || [401, 408, 409, 429].includes(r.status) ? "retry" : "conflict");
+  if (!i.photo) return "done";
   try {
     const r = await postJson("/api/stock/upload", { key: i.key, step: "start", material_id: i.body.material_id, request_id: i.id, file_name: i.photo_name ?? "foto.jpg", mime_type: i.photo.type, size_bytes: i.photo.size });
-    if (!r.ok) return false;
+    if (!r.ok) return verdict(r);
     const t = (await r.json()) as { file_id: string; upload_url: string; method: string; headers: Record<string, string> };
-    if (!(await fetch(t.upload_url, { method: t.method, headers: t.headers, body: i.photo })).ok) return false;
-    return (await postJson("/api/stock/upload", { key: i.key, step: "complete", file_id: t.file_id })).ok;
+    if (!(await fetch(t.upload_url, { method: t.method, headers: t.headers, body: i.photo })).ok) return "retry";
+    return verdict(await postJson("/api/stock/upload", { key: i.key, step: "complete", file_id: t.file_id }));
   } catch {
-    return false;
+    return "retry";
   }
 }
 
