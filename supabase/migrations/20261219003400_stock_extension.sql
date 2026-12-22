@@ -1183,4 +1183,6 @@ BEGIN
 END $$;
 CREATE TRIGGER guard_custody BEFORE INSERT OR UPDATE ON stock.warehouses FOR EACH ROW EXECUTE FUNCTION stock.guard_custody();
 
+REVOKE ALL ON FUNCTION fleet.purchase_price(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION fleet.purchase_price(uuid) TO authenticated;
 INSERT INTO core.schema_version (version) VALUES ('20261219003400') ON CONFLICT DO NOTHING;
