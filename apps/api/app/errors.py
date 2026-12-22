@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 from psycopg import errors as pg
 
 # Vlastné SQLSTATE kódy z databázových funkcií (P0xxx) -> HTTP stav.
-_CUSTOM = {"P0401": 401, "P0403": 403, "P0404": 404, "P0409": 409, "P0410": 410, "P0422": 422, "P0429": 429}
+_CUSTOM = {"P0401": 401, "P0403": 403, "P0404": 404, "P0409": 409, "P0410": 410, "P0422": 422, "P0428": 409, "P0429": 429}
 
 _FRIENDLY = {
     "23505": (409, "Záznam s týmito údajmi už existuje."),
