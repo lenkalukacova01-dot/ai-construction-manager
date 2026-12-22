@@ -96,7 +96,7 @@ export function AppShell({ me, membership, unread = 0, inbox = 0, children }: {
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white lg:hidden" aria-label="Hlavné menu">
-        <NavLinks items={items.slice(0, 5)} variant="bottom" />
+        <NavLinks items={items} variant="bottom" />
       </nav>
     </div>
   );

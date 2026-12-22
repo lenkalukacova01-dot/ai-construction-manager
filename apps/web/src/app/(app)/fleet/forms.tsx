@@ -20,7 +20,8 @@ function Pick({ e, f, label, options, empty, hint, ...p }: { e: E; f: string; la
   const list = Array.isArray(options) ? options : Object.entries(options).map(([id, l]) => ({ id, label: l }));
   return (
     <Field label={label} name={f} error={e[f]} hint={hint}>
-      <Select name={f} defaultValue="" {...p}>
+      {/* kľúč: po uložení sa výber obnoví na novú uloženú hodnotu */}
+      <Select key={String(p.defaultValue ?? "")} name={f} defaultValue="" {...p}>
         {empty !== undefined && <option value="" disabled={p.required}>{empty}</option>}
         {list.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
       </Select>
@@ -28,7 +29,7 @@ function Pick({ e, f, label, options, empty, hint, ...p }: { e: E; f: string; la
   );
 }
 function Check({ name, label, ...p }: { name: string; label: string } & React.ComponentProps<"input">) {
-  return <label className="flex items-start gap-2 text-sm"><input type="checkbox" name={name} className="mt-0.5 h-5 w-5 shrink-0" {...p} />{label}</label>;
+  return <label className="flex items-start gap-2 text-sm"><input key={String(p.defaultChecked)} type="checkbox" name={name} className="mt-0.5 h-5 w-5 shrink-0" {...p} />{label}</label>;
 }
 const Two = ({ children }: { children: React.ReactNode }) => <div className="grid grid-cols-2 gap-3">{children}</div>;
 
@@ -41,7 +42,7 @@ function VehiclePick({ e, vehicles, vehicleId }: { e: E; vehicles?: Option[]; ve
 export function VehicleForm({ employees, v }: { employees: Option[]; v?: VehicleDetail }) {
   const d = (x: string | number | null | undefined) => (x === null || x === undefined ? undefined : String(x));
   return (
-    <ResettingForm action={a.saveVehicle} hidden={v ? { vehicle_id: v.id, version: v.version } : undefined} submit={v ? "Uložiť kartu" : "Pridať vozidlo"} keep={!!v} key={v?.version}>
+    <ResettingForm action={a.saveVehicle} hidden={v ? { vehicle_id: v.id, version: v.version } : undefined} submit={v ? "Uložiť kartu" : "Pridať vozidlo"} keep={!!v}>
       {(e) => <>
         <div className="grid gap-3 sm:grid-cols-3">
           <F e={e} f="code" label="Interné číslo" required maxLength={30} defaultValue={v?.code} placeholder="V-01" />
@@ -76,7 +77,7 @@ export function VehicleForm({ employees, v }: { employees: Option[]; v?: Vehicle
 
 export function AssignForm({ vehicleId, projects, employees, projectId, driverId }: { vehicleId: string; projects: Option[]; employees: Option[]; projectId: string | null; driverId: string | null }) {
   return (
-    <ResettingForm action={a.assignVehicle} hidden={{ vehicle_id: vehicleId }} submit="Uložiť pridelenie" keep key={`${projectId}-${driverId}`}>
+    <ResettingForm action={a.assignVehicle} hidden={{ vehicle_id: vehicleId }} submit="Uložiť pridelenie" keep>
       {(e) => <>
         <Pick e={e} f="project_id" label="Stavba" options={projects} empty="— bez stavby —" defaultValue={projectId ?? ""} />
         <Pick e={e} f="driver_employee_id" label="Vodič / obsluha" options={employees} empty="— bez vodiča —" defaultValue={driverId ?? ""} />
@@ -107,7 +108,7 @@ export function TripEditForm({ trip, projects, employees, manager }: { trip: Tri
   const known = projects.some((p) => p.id === trip.project_id);
   const opts = trip.project_id && !known ? [{ id: trip.project_id, label: `${trip.project_number ?? ""} ${trip.project_name ?? ""}` }, ...projects] : projects;
   return (
-    <ResettingForm action={a.updateTrip} hidden={{ trip_id: trip.id, version: trip.version, manager: String(manager) }} submit="Uložiť jazdu" keep key={trip.version}>
+    <ResettingForm action={a.updateTrip} hidden={{ trip_id: trip.id, version: trip.version, manager: String(manager) }} submit="Uložiť jazdu" keep>
       {(e) => <>
         <F e={e} f="purpose" label="Účel jazdy" maxLength={500} defaultValue={trip.purpose ?? ""} />
         <Pick e={e} f="project_id" label="Stavba" options={opts} empty="— bez stavby —" defaultValue={trip.project_id ?? ""} />
@@ -253,7 +254,7 @@ export function FaultForm({ vehicleId, vehicles }: { vehicleId?: string; vehicle
 }
 export function FaultStatusForm({ f }: { f: Fault }) {
   return (
-    <ResettingForm action={a.updateFault} hidden={{ fault_id: f.id, version: f.version }} submit="Uložiť stav" variant="secondary" keep key={f.version}>
+    <ResettingForm action={a.updateFault} hidden={{ fault_id: f.id, version: f.version }} submit="Uložiť stav" variant="secondary" keep>
       {(e) => <Two><Pick e={e} f="status" label="Stav" options={FAULT_STATUS} defaultValue={f.status} /><F e={e} f="resolution" label="Riešenie" defaultValue={f.resolution ?? ""} maxLength={2000} /></Two>}
     </ResettingForm>
   );
@@ -291,7 +292,7 @@ export function ReasonForm({ kind, fields, label, submit }: { kind: "cost" | "tr
 const DAYS = ["Po", "Ut", "St", "Št", "Pi", "So", "Ne"];
 export function SettingsForm({ s }: { s: FleetSettings }) {
   return (
-    <ResettingForm action={a.saveSettings} hidden={{ version: s.version }} submit="Uložiť pravidlá" keep key={s.version}>
+    <ResettingForm action={a.saveSettings} hidden={{ version: s.version }} submit="Uložiť pravidlá" keep>
       {(e) => <>
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-1 font-semibold">Účel a informovanie pracovníkov</legend>
@@ -343,7 +344,7 @@ function Token({ state }: { state: a.TokenState | undefined }) {
 const SOURCES = { gps: "GPS jednotka", can: "CAN zbernica", obd: "OBD", external: "Externý senzor", api: "Telematika (API)" };
 export function DeviceForm({ vehicles, d }: { vehicles: Option[]; d?: Device }) {
   return (
-    <ResettingForm action={a.saveDevice} hidden={d ? { device_id: d.id, version: d.version } : undefined} submit={d ? "Uložiť" : "Pridať zariadenie"} keep={!!d} key={d?.version} variant={d ? "secondary" : "primary"}>
+    <ResettingForm action={a.saveDevice} hidden={d ? { device_id: d.id, version: d.version } : undefined} submit={d ? "Uložiť" : "Pridať zariadenie"} keep={!!d} variant={d ? "secondary" : "primary"}>
       {(e) => <>
         <Two><F e={e} f="external_id" label="IMEI / ID zariadenia" required maxLength={64} defaultValue={d?.external_id} /><F e={e} f="name" label="Názov" maxLength={100} defaultValue={d?.name ?? ""} /></Two>
         <Two><Pick e={e} f="vehicle_id" label="Vozidlo" options={vehicles} empty="— nepriradené —" defaultValue={d?.vehicle_id ?? ""} /><Pick e={e} f="fuel_source" label="Zdroj údaja o palive" options={SOURCES} defaultValue={d?.fuel_source ?? "gps"} /></Two>

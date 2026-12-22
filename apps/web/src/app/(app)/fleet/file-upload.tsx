@@ -34,7 +34,7 @@ export function FleetFileUpload({ vehicleId, kind, refId = null, label }: { vehi
   }
   return (
     <span className="inline-flex flex-col">
-      <label className={`cursor-pointer text-sm font-semibold text-accent-700 hover:underline ${busy ? "pointer-events-none opacity-60" : ""}`}>
+      <label className={`relative cursor-pointer text-sm font-semibold text-accent-700 hover:underline ${busy ? "pointer-events-none opacity-60" : ""}`}>
         {busy ? "Nahrávam…" : label}
         <input ref={input} type="file" className="sr-only" accept={kind === "document" || kind === "receipt" ? TYPES.join(",") : "image/*"} disabled={busy} onChange={(e) => pick(e.target.files?.[0])} />
       </label>

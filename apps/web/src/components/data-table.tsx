@@ -4,7 +4,7 @@ import { cx } from "./ui";
 /** Tabuľka s vodorovným posunom na mobile. Hlavička s „>“ na začiatku je zarovnaná doprava. */
 export function Table({ head, children, min = 640 }: { head: string[]; children: ReactNode; min?: number }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-sm" style={{ minWidth: min }}>
         <thead><tr className="text-left text-xs uppercase text-slate-500">
           {head.map((h, i) => <th key={i} className={cx("py-2 pr-3", h.startsWith(">") && "text-right")}>{h.replace(/^>/, "")}</th>)}
