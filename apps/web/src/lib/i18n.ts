@@ -18,12 +18,15 @@ export function formatMoney(v: string | number | null | undefined, currency = "E
   const n = typeof v === "number" ? v : Number(v);
   return currency === "EUR" ? money.format(n) : new Intl.NumberFormat("sk-SK", { style: "currency", currency }).format(n);
 }
+// Server beží v UTC; časy sa vždy zobrazujú v pásme firmy (Slovensko).
+const TZ = "Europe/Bratislava";
 export function formatDate(v: string | null | undefined): string {
   if (!v) return "—";
-  return new Intl.DateTimeFormat("sk-SK", { dateStyle: "medium" }).format(new Date(v));
+  return new Intl.DateTimeFormat("sk-SK", { dateStyle: "medium", timeZone: TZ }).format(new Date(v));
 }
-export function formatDateTime(v: string): string {
-  return new Intl.DateTimeFormat("sk-SK", { dateStyle: "short", timeStyle: "short" }).format(new Date(v));
+export function formatDateTime(v: string | null | undefined): string {
+  if (!v) return "—";
+  return new Intl.DateTimeFormat("sk-SK", { dateStyle: "short", timeStyle: "short", timeZone: TZ }).format(new Date(v));
 }
 
 export function formatNumber(v: string | number | null | undefined, maxDigits = 4): string {
@@ -40,4 +43,11 @@ export function formatBytes(n: number | null | undefined): string {
   let i = 0; let v = n;
   while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
   return new Intl.NumberFormat("sk-SK", { maximumFractionDigits: i === 0 ? 0 : 1 }).format(v) + " " + units[i];
+}
+
+/** Trvanie v sekundách -> „1 h 25 min“. */
+export function formatDuration(sec: number | null | undefined): string {
+  if (sec === null || sec === undefined) return "—";
+  const m = Math.round(sec / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
 }

@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/reset-password", "/auth/callback", "/invite", "/share", "/api/cron"];
+const PUBLIC_PATHS = ["/login", "/signup", "/reset-password", "/auth/callback", "/invite", "/share", "/api/cron", "/api/gps"];
 
 // Obnoví reláciu Supabase pri každej navigácii a neprihláseného používateľa presmeruje na prihlásenie.
 export async function proxy(request: NextRequest) {

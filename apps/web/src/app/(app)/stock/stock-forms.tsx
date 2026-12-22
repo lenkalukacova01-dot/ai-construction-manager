@@ -1,31 +1,14 @@
 "use client";
-import { useActionState, useEffect, useRef, type ReactNode } from "react";
-import type { FormState } from "@/lib/api";
+import { useActionState } from "react";
 import { adjustStock, createMaterial, createWarehouse, issueStock, receiveStock, reverseMovement } from "./stock-actions";
 import { COST_TYPES, COST_TYPE_LABEL } from "@/lib/types-economy";
 import type { Material } from "@/lib/types-stock";
 import { Field, Input, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { ResettingForm } from "@/components/resetting-form";
 import { FormMessage } from "@/components/form-message";
 
-type Action = (s: FormState | undefined, fd: FormData) => Promise<FormState>;
 const today = () => new Date().toISOString().slice(0, 10);
-
-function ResettingForm({ action, hidden, submit, children, variant }: {
-  action: Action; hidden?: Record<string, string>; submit: string; children: (e: Record<string, string>) => ReactNode; variant?: "primary" | "secondary";
-}) {
-  const [state, formAction] = useActionState(action, undefined);
-  const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (state?.ok) ref.current?.reset(); }, [state]);
-  return (
-    <form ref={ref} action={formAction} className="flex flex-col gap-3">
-      {Object.entries(hidden ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <FormMessage state={state} />
-      {children(state?.errors ?? {})}
-      <SubmitButton variant={variant}>{submit}</SubmitButton>
-    </form>
-  );
-}
 
 function MaterialSelect({ materials, error }: { materials: Material[]; error?: string }) {
   return (
