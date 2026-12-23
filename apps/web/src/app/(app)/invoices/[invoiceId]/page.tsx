@@ -11,6 +11,7 @@ import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
 import { SendHistory, SendPanel } from "@/components/send-panel";
 import type { SendOptions } from "@/lib/types-outbound";
+import { orderCheck, type OrderDetail } from "@/lib/types-procurement";
 import { InkImage } from "@/components/signature-pad";
 import { approveInvoice, deleteInvoice, deleteInvoiceLine, deletePayment, unmarkInvoice } from "../finance-actions";
 import { CancelForm, LineForm, PaymentForm } from "../invoice-forms";
@@ -43,6 +44,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
     } catch { /* bez prístupu k rozpočtu sa kód zadá ručne */ }
   }
   const send = !received && inv.status === "approved" ? await api<SendOptions>(`/send/invoice/${inv.id}`).catch(() => null) : null;
+  const order = inv.purchase_order_id && inv.status !== "cancelled" && inv.payment_state !== "paid" ? await api<OrderDetail>(`/purchase-orders/${inv.purchase_order_id}`).catch(() => null) : null;
+  const check = order && orderCheck(order);
   const title = `${DIRECTION_LABEL[inv.direction]} faktúra ${inv.number ?? "(návrh)"}`;
   return (
     <>
@@ -50,6 +53,14 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
         actions={<Badge tone={statusTone(inv)}>{inv.status === "approved" ? (inv.overdue ? "Po splatnosti" : PAYMENT_STATE_LABEL[inv.payment_state]) : STATUS_LABEL[inv.status]}</Badge>} />
       <p className="-mt-3 mb-5 text-sm"><Link className="text-accent-700 hover:underline" href={`/projects/${inv.project_id}/invoices`}>← Faktúry stavby</Link></p>
       {inv.status === "cancelled" && <div className="mb-4"><Alert tone="warn">Faktúra je stornovaná: {inv.cancel_reason}</Alert></div>}
+      {order && check && (check.overOrder > 0 || check.overReceived > 0) && (
+        <div className="mb-4"><Alert tone="warn">
+          Kontrola s objednávkou {order.number ?? ""}: faktúry k nej sú spolu {formatMoney(check.invoiced, cur)} bez DPH
+          {check.overOrder > 0 && <>, objednané bolo {formatMoney(order.total_net, cur)}</>}
+          {check.overReceived > 0 && <>, prijaté dodávky majú hodnotu {formatMoney(order.received_value, cur)}</>}.
+          {draft ? " Overte to pred schválením." : " Overte to pred úhradou."}
+        </Alert></div>
+      )}
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
           <Card title="Údaje faktúry">

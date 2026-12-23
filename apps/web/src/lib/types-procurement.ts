@@ -47,3 +47,10 @@ export type OrderDetail = OrderSummary & {
 export type ProjectProcurement = {
   currency: string; ordered_net: string; invoiced_net: string; committed_net: string; waiting_approval: number; orders: OrderSummary[];
 };
+
+/** Faktúry k objednávke vrátane návrhov (bez stornovaných), aby kontrola upozornila ešte pred schválením. */
+export function orderCheck(o: OrderDetail) {
+  const cents = (v: string) => Math.round(Number(v) * 100);
+  const invoiced = o.invoices.filter((i) => i.status !== "cancelled").reduce((sum, i) => sum + cents(i.total_net), 0);
+  return { invoiced: invoiced / 100, overOrder: (invoiced - cents(o.total_net)) / 100, overReceived: (invoiced - cents(o.received_value)) / 100 };
+}

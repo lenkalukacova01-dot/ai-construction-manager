@@ -2,7 +2,7 @@
 
 import io
 import zipfile
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -267,20 +267,21 @@ async def accountant_package(
         leave = await (
             await conn.execute(
                 "SELECT e.personal_number, e.last_name, e.first_name, workforce.leave_label(r.leave_type) AS kind, r.date_from,"
-                " r.date_to, r.days"
+                " r.date_to, r.days, CASE WHEN r.date_from >= %s AND r.date_to < %s THEN r.days ELSE"
+                " workforce.working_days(r.organization_id, greatest(r.date_from, %s), least(r.date_to, %s)) END AS month_days"
                 " FROM workforce.leave_requests r JOIN workforce.employees e ON e.id = r.employee_id WHERE r.organization_id = %s"
                 " AND r.status = 'approved'"
                 " AND r.date_from < %s AND r.date_to >= %s ORDER BY e.last_name, e.first_name, r.date_from",
-                [org_id, end, start],
+                [start, end, start, end - timedelta(days=1), org_id, end, start],
             )
         ).fetchall()
         people.append(
             (
                 "Neprítomnosti",
                 f"{org}: schválené neprítomnosti {label}",
-                ["Os. číslo", "Priezvisko", "Meno", "Druh", "Od", "Do", "Prac. dni (celá žiadosť)"],
+                ["Os. číslo", "Priezvisko", "Meno", "Druh", "Od", "Do", "Prac. dni v mesiaci", "Prac. dni (celá žiadosť)"],
                 [
-                    [x["personal_number"], x["last_name"], x["first_name"], x["kind"], x["date_from"], x["date_to"], x["days"]]
+                    [x[k] for k in ("personal_number", "last_name", "first_name", "kind", "date_from", "date_to", "month_days", "days")]
                     for x in leave
                 ],
             )

@@ -9,6 +9,8 @@ import { GanttChart } from "@/components/gantt-chart";
 import { ActivityEditor, ActivityForm, DependencyForm, PhaseForm } from "@/components/schedule-forms";
 import { deleteActivity, deleteDependency, deletePhase, reschedule, setBaseline } from "@/app/(app)/schedule-actions";
 import { loadProject } from "../context";
+import { CalendarSubscription } from "@/components/link-forms";
+import type { Absence, CalendarLink } from "@/lib/types-links";
 import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Harmonogram stavby" };
@@ -31,6 +33,12 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
   const people = manage && may("tasks.manage")
     ? await api<{ user_id: string; full_name: string }[]>(`/projects/${id}/tasks/assignable`)
     : [];
+  const [away, calendar] = await Promise.all([
+    manage ? api<Absence[]>(`/projects/${id}/schedule/absences`) : Promise.resolve([] as Absence[]),
+    api<CalendarLink>(`/projects/${id}/schedule/calendar-link`),
+  ]);
+  const absent = (activityId: string) => away.filter((x) => x.activity_id === activityId);
+  const awayCount = new Set(away.map((x) => x.activity_id)).size;
   const today = new Date().toISOString().slice(0, 10);
   const name = new Map(s.activities.map((a) => [a.id, `${a.code ? a.code + " " : ""}${a.name}`]));
   const hasBaseline = s.activities.some((a) => a.baseline_start);
@@ -64,11 +72,15 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
         </Alert>
       )}
 
+      {awayCount > 0 && (
+        <Alert tone="warn">Zodpovedná osoba má počas činnosti schválenú neprítomnosť. Týka sa to {awayCount === 1 ? "jednej činnosti" : `${awayCount} činností`}, dátumy sú v tabuľke. Určte zástup alebo posuňte termín.</Alert>
+      )}
+
       {s.activities.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <ExportLink href={`/exports/file/schedule/${id}`}>Harmonogram v PDF</ExportLink>
           <ExportLink href={`/exports/file/calendar/${id}`}>Súbor do kalendára (iCal)</ExportLink>
-          <span className="text-slate-500">Kalendár sa po zmene termínov sám neaktualizuje, súbor stiahnite znova.</span>
+          <span className="text-slate-500">Súbor sa po zmene termínov sám neaktualizuje. Na to slúži odber v kalendári nižšie.</span>
         </p>
       )}
       <Card title="Ganttov diagram" actions={manage && s.activities.length > 0 && (
@@ -124,7 +136,8 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
                     <td className="py-2 pr-3 text-right tabular-nums">{a.total_float ?? "—"}</td>
                     <td className="py-2 pr-3 text-right tabular-nums">{formatNumber(a.progress_pct, 2)} %</td>
                     <td className="py-2 pr-3"><Badge tone={ACTIVITY_STATUS_TONE[a.status]}>{ACTIVITY_STATUS_LABEL[a.status]}</Badge></td>
-                    <td className="py-2 pr-3">{a.responsible_name ?? a.team ?? "—"}</td>
+                    <td className="py-2 pr-3">{a.responsible_name ?? a.team ?? "—"}
+                      {absent(a.id).map((x) => <p key={x.date_from} className="text-xs text-warn-600">Chýba {formatDate(x.date_from)} – {formatDate(x.date_to)}</p>)}</td>
                     <td className="py-2 tabular-nums">{a.open_tasks || "—"}</td>
                   </tr>
                 ))}
@@ -133,6 +146,8 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
           </div>
         </Card>
       )}
+
+      {s.activities.length > 0 && <Card title="Odber v kalendári"><CalendarSubscription projectId={id} link={calendar} /></Card>}
 
       <div className="grid gap-6 xl:grid-cols-3">
         {manage && <Card title="Nová činnosť"><ActivityForm projectId={id} phases={s.phases} people={people} /></Card>}

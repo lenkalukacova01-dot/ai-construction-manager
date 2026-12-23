@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { getActiveMembership } from "@/lib/session";
@@ -62,6 +63,12 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <div className="flex flex-col gap-6">
           {canWrite && projectOptions.length > 0 && (
             <Card title="Nová faktúra"><NewInvoiceForm projects={projectOptions} /></Card>
+          )}
+          {can(membership, "invoice.pay") && can(membership, "invoice.read.all") && (
+            <Card title="Úhrady z banky">
+              <p className="mb-4 text-sm text-slate-600">Nahrajte výpis z internet bankingu. Aplikácia k pohybom nájde faktúry a po potvrdení zapíše úhrady.</p>
+              <Link className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50" href="/invoices/bank">Načítať výpis</Link>
+            </Card>
           )}
           {can(membership, "invoice.read.all") && (
             <Card title="Balík pre účtovníčku">

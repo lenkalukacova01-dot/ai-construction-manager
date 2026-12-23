@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
-import { formatDateTime, formatMoney, formatNumber } from "@/lib/i18n";
+import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/i18n";
 import { CO_REASON_LABEL, CO_STATUS_LABEL, CO_STATUS_TONE, STEP_STATUS_LABEL, type ChangeDetail } from "@/lib/types-changes";
 import { Alert, Badge, Card } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
@@ -12,6 +12,8 @@ import { loadProject } from "../../context";
 import { ExportLink } from "@/components/export-link";
 import { SendHistory, SendPanel } from "@/components/send-panel";
 import type { SendOptions } from "@/lib/types-outbound";
+import type { ChangeLinks } from "@/lib/types-links";
+import { ChangeInvoiceForm, ChangeScheduleForm } from "@/components/link-forms";
 
 export const metadata: Metadata = { title: "Zmenový list" };
 
@@ -31,6 +33,8 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
   }
   if (c.project_id !== id) notFound();
   const send = c.status === "approved" ? await api<SendOptions>(`/send/change_order/${c.id}`).catch(() => null) : null;
+  const links = c.status === "approved" ? await api<ChangeLinks>(`/change-orders/${c.id}/links`).catch(() => null) : null;
+  const day = (n: number) => new Date(new Date().getTime() + n * 86400000).toISOString().slice(0, 10);
   const cur = c.currency;
   const edit = c.can_write && c.status === "draft";
   const v = { co_id: c.id, version: c.version };
@@ -110,6 +114,18 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
               <p className="mb-3 text-sm text-slate-600">Objednávateľ dostane odkaz, zmenový list si pozrie a podpíše ho prstom alebo myšou. Podpis sa doplní do PDF.</p>
               <SendPanel kind="change_order" subjectId={c.id} options={send} openLabel="Poslať na podpis" />
               <SendHistory items={send.history} />
+            </Card>
+          )}
+          {links && (links.activity || links.invoice || links.can_schedule || links.can_invoice) && (
+            <Card title="Harmonogram a fakturácia">
+              <div className="flex flex-col gap-5 text-sm">
+                {links.activity
+                  ? <p>V harmonograme: <Link className="text-accent-700 hover:underline" href={`/projects/${id}/schedule`}>{links.activity.name}</Link>, {formatDate(links.activity.start_date)} – {formatDate(links.activity.end_date)}</p>
+                  : links.can_schedule && <ChangeScheduleForm coId={c.id} start={day(1)} end={day(Math.max(c.days_extension, 1))} />}
+                {links.invoice
+                  ? <p>Vo faktúre: <Link className="text-accent-700 hover:underline" href={`/invoices/${links.invoice.id}`}>{links.invoice.number ?? "návrh faktúry"}</Link></p>
+                  : links.can_invoice && <ChangeInvoiceForm coId={c.id} />}
+              </div>
             </Card>
           )}
           <Card title="Údaje">
