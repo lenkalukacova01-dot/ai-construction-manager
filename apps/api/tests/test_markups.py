@@ -290,6 +290,8 @@ async def test_sharing_links_emails_and_limits(client, s3, monkeypatch):
     monkeypatch.setattr(st, "smtp_from", "Stavby <noreply@example.test>")
     sent = []
     monkeypatch.setattr(mailer, "_send_batch", lambda messages: sent.extend(messages) or [None] * len(messages))
+    with psycopg.connect(TEST_DSN) as conn:          # fronta je spoločná: správy iných testov by zaplnili dávku 100 e-mailov
+        conn.execute("UPDATE core.email_outbox SET status = 'skipped' WHERE status = 'pending' AND organization_id <> %s", [oid])
     await run_notifications()
     ext_msg = next(m for m in sent if m["To"] == "statik@example.sk")
     txt = ext_msg.get_content()
