@@ -33,6 +33,7 @@ from .routers import (
     doc_search,
     documents,
     exports,
+    exports_lists,
     finance,
     fleet,
     hr,
@@ -147,7 +148,7 @@ def create_app() -> FastAPI:
               bim.router, inbox.router, reports.router, security.router, changes.router, doc_search.router, audit.router,
               push_subscriptions.router, project_setup.router, fleet.router, stock_ops.router, passport.router,
               what_if.router, panel.router, attendance_panel.router,
-              outbound.router, waiting.router, exports.router):
+              outbound.router, waiting.router, exports.router, exports_lists.router):
         app.include_router(r, prefix="/api/v1")
     return app
 

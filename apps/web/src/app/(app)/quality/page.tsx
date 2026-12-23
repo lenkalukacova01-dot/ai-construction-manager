@@ -7,6 +7,7 @@ import { can, canAny } from "@/lib/permissions";
 import { QUALITY_NAV_PERMISSIONS, type QualityOverview } from "@/lib/types-quality";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { IncidentList, IssueList, Tile } from "@/components/quality-lists";
+import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Kvalita a BOZP" };
 
@@ -18,7 +19,7 @@ export default async function QualityPage() {
   return (
     <>
       <PageHeader title="Kvalita a BOZP" subtitle="Nedostatky, kontroly a hlásenia zo stavieb, ku ktorým máte prístup"
-        actions={can(m, "quality.templates.manage") ? <Link className="text-sm font-semibold text-accent-700 hover:underline" href="/quality/templates">Šablóny kontrol</Link> : undefined} />
+        actions={<><ExportLink href="/exports/lists/issues">Nedostatky v Exceli</ExportLink>{can(m, "quality.templates.manage") && <Link className="text-sm font-semibold text-accent-700 hover:underline" href="/quality/templates">Šablóny kontrol</Link>}</>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
         <Tile label="Otvorené nedostatky" value={o.open_issues} tone="warn" />
         <Tile label="Po termíne" value={o.overdue_issues} tone="crit" />

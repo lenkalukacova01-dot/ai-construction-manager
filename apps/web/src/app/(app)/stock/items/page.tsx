@@ -9,6 +9,7 @@ import { Badge, Card, EmptyState } from "@/components/ui";
 import { Filters, FInput, FSelect } from "../../fleet/filters";
 import { locations, projOptions, stockAccess, stockOptions, warehouses, whOptions } from "../data";
 import { MaterialForm, WebOperation } from "../forms";
+import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Položky skladu" };
 
@@ -26,7 +27,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
         <FSelect name="category" label="Kategória" value={sp.category} options={opts.categories.map((c) => ({ id: c, label: c }))} all="všetky" /><FSelect name="wh" label="Sklad" value={sp.wh} options={whOptions(whs)} all="všetky" />
         <FSelect name="low" label="Stav" value={sp.low} options={{ "1": "iba pod minimom" }} all="všetky" /></Filters>
       <div className="grid gap-6 xl:grid-cols-3">
-        <Card className="min-w-0 xl:col-span-2" title={`Položky (${items.length})`}>
+        <Card className="min-w-0 xl:col-span-2" title={`Položky (${items.length})`} actions={<ExportLink href="/exports/lists/stock">Celý sklad v Exceli</ExportLink>}>
           {items.length === 0 ? <EmptyState title="Žiadne položky" text={manage ? "Pridajte prvú položku alebo zmeňte filter." : "Zmeňte filter."} /> : (
             <Table head={["Kód", "Názov", "Druh", "Kategória", ">Stav", ">Minimum", ">Hodnota"]}>
               {items.map((m) => (

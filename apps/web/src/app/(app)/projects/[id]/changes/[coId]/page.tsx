@@ -9,6 +9,7 @@ import { ActionButton } from "@/components/action-button";
 import { ChangeLineForm, ChangeStepWithText, EditChangeForm } from "@/components/change-forms";
 import { changeStep, deleteChange, deleteChangeLine } from "../../../../changes-actions";
 import { loadProject } from "../../context";
+import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Zmenový list" };
 
@@ -40,13 +41,14 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
         <Link className="text-sm text-accent-700 hover:underline" href={`/projects/${id}/changes`}>← Zmenové listy</Link>
         <h2 className="text-lg font-semibold">{c.code} · {c.title}</h2>
         <Badge tone={CO_STATUS_TONE[c.status]}>{CO_STATUS_LABEL[c.status]}</Badge>
+        <ExportLink href={`/exports/file/change/${c.id}`}>PDF pre investora</ExportLink>
       </div>
       {c.status === "draft" && c.rejection_reason && <div className="mb-4"><Alert tone="warn">Vrátené na prepracovanie: {c.rejection_reason}</Alert></div>}
       {c.status === "cancelled" && c.cancel_reason && <div className="mb-4"><Alert tone="crit">Stornované: {c.cancel_reason}</Alert></div>}
       {c.status === "approved" && <div className="mb-4"><Alert tone="ok">Schválený zmenový list je uzamknutý. Prípadnú opravu urobte novým zmenovým listom.</Alert></div>}
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="flex flex-col gap-6 xl:col-span-2">
+        <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
           <Card title="Položky" actions={<span className="text-sm text-slate-600">Zmena spolu bez DPH <strong>{formatMoney(c.total_net, cur)}</strong></span>}>
             {c.lines.length === 0 ? <p className="text-sm text-slate-500">Bez položiek{c.days_extension ? " – iba zmena termínu" : ""}.</p> : (
               <div className="overflow-x-auto">
@@ -99,7 +101,7 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
           )}
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <Card title="Údaje">
             <dl className="mb-4 grid gap-2 text-sm">
               <div><dt className="text-slate-500">Dôvod</dt><dd>{CO_REASON_LABEL[c.reason]}</dd></div>

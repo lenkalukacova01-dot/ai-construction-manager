@@ -9,6 +9,7 @@ import { Card, EmptyState } from "@/components/ui";
 import { InspectionList, IssueList, Tile } from "@/components/quality-lists";
 import { NewInspectionForm, NewIssueForm } from "@/components/quality-forms";
 import { loadProject } from "../context";
+import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Kvalita stavby" };
 
@@ -37,8 +38,8 @@ export default async function ProjectQualityPage({ params, searchParams }: {
           <Tile label="Kritické" value={data.critical_issues} tone="crit" />
         </div>
         <Card title="Nedostatky" actions={
-          <Link className="text-sm text-accent-700 hover:underline" href={all ? `/projects/${id}/quality` : `/projects/${id}/quality?vsetky=1`}>
-            {all ? "Iba neuzavreté" : "Zobraziť aj uzavreté"}</Link>}>
+          <span className="flex gap-4"><ExportLink href={`/exports/lists/issues?project_id=${id}`} /><Link className="text-sm text-accent-700 hover:underline" href={all ? `/projects/${id}/quality` : `/projects/${id}/quality?vsetky=1`}>
+            {all ? "Iba neuzavreté" : "Zobraziť aj uzavreté"}</Link></span>}>
           {issues.length === 0 ? <EmptyState title="Žiadne nedostatky" text="Nedostatky vznikajú z nevyhovujúcich bodov kontroly alebo ich zapíšete priamo." />
             : <IssueList issues={issues} />}
         </Card>

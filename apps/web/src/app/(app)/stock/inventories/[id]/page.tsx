@@ -14,6 +14,7 @@ import { startInventory, submitInventory } from "../../actions";
 import { locations, peopleOptions, stockAccess, stockOptions, warehouses, whOptions } from "../../data";
 import { ApproveInventoryForm, CancelInventoryForm, CountForm, ExtraCountForm, InventoryForm, ReopenForm } from "../../forms";
 import { MovesTable } from "../../moves-table";
+import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Inventúra" };
 const FILTERS: Record<string, string> = { "": "Všetky", unchecked: "Neskontrolované", diff: "S rozdielom", match: "Sedí" };
@@ -45,6 +46,7 @@ export default async function InventoryPage({ params, searchParams }: { params: 
           {inv.status === "planned" && inv.can_count && <ActionButton action={startInventory} fields={{ inventory_id: id }} variant="primary" confirm="Spustiť počítanie? Uloží sa evidovaný stav na porovnanie.">Začať počítanie</ActionButton>}
           {inv.status === "planned" && !inv.can_count && can(membership, "stock.manage") && <ActionButton action={startInventory} fields={{ inventory_id: id }} variant="primary">Začať počítanie</ActionButton>}
           {counting && <ActionButton action={submitInventory} fields={{ inventory_id: id }} confirm={s.unchecked ? `Neskontrolovaných ostáva ${s.unchecked} položiek. Odoslať na schválenie?` : "Odoslať na schválenie?"}>Odoslať na schválenie</ActionButton>}
+          {inv.lines.length > 0 && <span className="self-center"><ExportLink href={`/exports/file/inventory/${id}`}>Inventúrny súpis v Exceli</ExportLink></span>}
         </div>
       </Card>
       {inv.status !== "planned" && <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">

@@ -13,6 +13,7 @@ import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
 import { setEmployeeActive } from "../attendance-actions";
 import { EmployeeForm, RateForm } from "./employee-forms";
+import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Zamestnanci" };
 
@@ -34,7 +35,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title="Zamestnanci" subtitle="Pracovníci, ktorým sa zapisujú hodiny na stavbách" />
+      <PageHeader title="Zamestnanci" subtitle="Pracovníci, ktorým sa zapisujú hodiny na stavbách" actions={<ExportLink href="/exports/lists/employees" />} />
       {expiring.length > 0 && (
         <div className="mb-6">
           <Card title={`Doklady s končiacou platnosťou (${expiring.length})`}>

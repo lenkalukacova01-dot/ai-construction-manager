@@ -33,6 +33,13 @@ export default async function OrganizationSettingsPage() {
         <Card><OrgEditForm org={org} /></Card>
         <ContactsCard orgId={org.id} contacts={contacts} />
         <Card title="Zabezpečenie a uchovávanie údajov"><OrgSecurityForm s={sec} /></Card>
+        {membership.roles.includes("owner") && (
+          <Card title="Záloha údajov firmy">
+            <p className="mb-4 text-sm text-slate-600">ZIP so všetkými tabuľkami firmy (stavby, faktúry, objednávky, sklad, dochádzka, denníky a ďalšie), ktoré otvoríte v Exceli.
+              Nahrané súbory a fotky v zálohe nie sú. Obsahuje osobné údaje, uložte ju na bezpečné miesto.</p>
+            <a href="/exports/backup" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium hover:bg-slate-50">Stiahnuť zálohu</a>
+          </Card>
+        )}
       </div>
     </>
   );

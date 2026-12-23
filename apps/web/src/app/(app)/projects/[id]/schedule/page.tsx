@@ -9,6 +9,7 @@ import { GanttChart } from "@/components/gantt-chart";
 import { ActivityEditor, ActivityForm, DependencyForm, PhaseForm } from "@/components/schedule-forms";
 import { deleteActivity, deleteDependency, deletePhase, reschedule, setBaseline } from "@/app/(app)/schedule-actions";
 import { loadProject } from "../context";
+import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Harmonogram stavby" };
 
@@ -63,6 +64,13 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
         </Alert>
       )}
 
+      {s.activities.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <ExportLink href={`/exports/file/schedule/${id}`}>Harmonogram v PDF</ExportLink>
+          <ExportLink href={`/exports/file/calendar/${id}`}>Súbor do kalendára (iCal)</ExportLink>
+          <span className="text-slate-500">Kalendár sa po zmene termínov sám neaktualizuje, súbor stiahnite znova.</span>
+        </p>
+      )}
       <Card title="Ganttov diagram" actions={manage && s.activities.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {s.conflicts > 0 && <ActionButton action={reschedule} fields={{ project_id: id }} pendingText="Posúvam…">Posunúť termíny podľa nadväzností</ActionButton>}

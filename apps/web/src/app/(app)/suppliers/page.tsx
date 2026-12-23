@@ -8,6 +8,7 @@ import { SUPPLIER_KIND_LABEL, type ProcurementSettings, type Supplier } from "@/
 import { Badge, Card, EmptyState, Input, PageHeader, Select } from "@/components/ui";
 import { Stars } from "@/components/order-table";
 import { NewSupplierForm, SettingsForm } from "@/components/procurement-forms";
+import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Dodávatelia" };
 
@@ -26,7 +27,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader title="Dodávatelia" subtitle="Register dodávateľov a subdodávateľov s hodnotením spoľahlivosti"
-        actions={<Link className="text-sm text-accent-700 hover:underline" href="/orders">Objednávky →</Link>} />
+        actions={<><ExportLink href="/exports/lists/suppliers" /><Link className="text-sm text-accent-700 hover:underline" href="/orders">Objednávky →</Link></>} />
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2" title={`Register (${suppliers.length})`}>
           <form className="mb-4 flex flex-wrap gap-2" role="search">

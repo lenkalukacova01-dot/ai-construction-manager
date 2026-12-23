@@ -90,6 +90,11 @@ Podrobnosti a návod na zamknutie tabletu: [docs/etapa-39-dochadzkovy-panel.md](
 Posielanie faktúr, objednávok, pozvánok a denníka (e-mail, SMS, WhatsApp, odkaz), kontakty, „Čaká na mňa“, upozornenia a balík pre účtovníčku.
 Podrobnosti a zapnutie firemnej pošty: [docs/etapa-43-spojenie-von.md](docs/etapa-43-spojenie-von.md).
 
+### Exporty
+
+Zoznamy v Exceli, protokoly, zmenový list a harmonogram v PDF, súbor do kalendára, XML pre MRP a záloha údajov firmy.
+Podrobnosti: [docs/etapa-44-exporty.md](docs/etapa-44-exporty.md).
+
 ### AI čítanie PDF
 
 V detaile dokumentu (PDF) tlačidlá „Prečítať technické údaje“ a „Prečítať faktúru“. Text sa číta po stranách (pypdf),

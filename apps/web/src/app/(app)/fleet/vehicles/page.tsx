@@ -9,6 +9,7 @@ import { Badge, Card, EmptyState } from "@/components/ui";
 import { employeeOptions, fleetAccess, projectOptions } from "../data";
 import { FInput, FSelect, Filters } from "../filters";
 import { VehicleForm } from "../forms";
+import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Vozidlá a stroje" };
 
@@ -23,7 +24,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
     <>
       <Filters><FInput name="q" label="Hľadať" defaultValue={sp.q} placeholder="číslo, názov, EČV" /><FSelect name="category" label="Kategória" value={sp.category} options={CATEGORY} all="všetky" />
         <FSelect name="project" label="Stavba" value={sp.project} options={projects} all="všetky" /><FSelect name="inactive" label="Vyradené" value={sp.inactive} options={{ "1": "zobraziť aj vyradené" }} all="skryť" /></Filters>
-      <Card title={`Vozidlá a stroje (${vehicles.length})`}>
+      <Card title={`Vozidlá a stroje (${vehicles.length})`} actions={<ExportLink href="/exports/lists/fleet">Vozidlá, tankovania, náklady a servis v Exceli</ExportLink>}>
         {vehicles.length === 0 ? <EmptyState title="Nič sa nenašlo" text={manage ? "Pridajte vozidlo formulárom nižšie." : undefined} /> : (
           <Table head={["Číslo", "Názov", "Kategória", "Vodič", "Stavba", ">Stav km", ">Mth", "Stav"]} min={820}>
             {vehicles.map((v) => (
