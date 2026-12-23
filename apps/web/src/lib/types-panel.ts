@@ -56,6 +56,10 @@ export type PanelSettings = {
   photo_confirmed_by_name: string | null; photo_confirmed_at: string | null; privacy_notice: string | null; rounding_minutes: number; auto_break_minutes: number;
   auto_break_after_hours: string; overtime_after_hours: string | null; max_shift_hours: number; roster_scope: "all" | "assigned"; can_manage: boolean;
 };
+export type PhotoRow = {
+  event_id: string; employee_id: string; employee_name: string; kind: EventKind; occurred_at: string; project_name: string; size_bytes: number; delete_after: string;
+};
+export type PhotoList = { items: PhotoRow[]; total: number; total_bytes: number; retention_days: number; can_delete: boolean };
 export type Device = {
   id: string; name: string; project_id: string; project_name: string; is_active: boolean; paired_at: string | null; last_seen_at: string | null;
   pending_events: number; can_manage: boolean;

@@ -22,6 +22,7 @@ záznam čaká v časti **Na kontrolu**. Žiadosti a osobné údaje sú dostupn�
 | Smeny z tabletov | smeny, chýbajúce odchody, opravy, mesačná evidencia v PDF a Exceli |
 | Na kontrolu | nepotvrdený PIN, záznamy staršie ako 7 dní, nezaradené záznamy |
 | Preloženia | pridelenie na stavby a žiadosti; schvaľuje vedúci cieľovej stavby |
+| Fotky | uložené fotky, ich veľkosť a mazanie po jednej aj hromadne |
 | Tablety a PIN | párovanie a odpojenie tabletov, vydanie PIN kódov, pravidlá smien, fotografovanie |
 
 Oprava vždy žiada dôvod. Pôvodný záznam sa neprepíše ani nezmaže, iba prestane platiť a ostane v histórii.
@@ -46,7 +47,8 @@ Stratený tablet odpojte v časti Tablety a PIN. Prestane fungovať hneď, ako s
 
 - Fotenie je **vypnuté**. Zapne ho iba oprávnená osoba po vyplnení účelu, právneho základu a potvrdení, že bolo právne posúdené.
 - Fotí sa iba naživo prednou kamerou, výber súboru nie je možný. Keď kamera nefunguje, záznam sa uloží s označením „Bez fotky“.
-- Tvár sa nerozpoznáva a neporovnáva. Fotka sa po nastavenej lehote zmaže a každé zobrazenie sa zapíše.
+- Tvár sa nerozpoznáva a neporovnáva. Fotka sa po nastavenej lehote (predvolene 90 dní) sama zmaže a každé zobrazenie sa zapíše.
+- Vlastník a HR môžu fotky v časti **Fotky** zmazať aj skôr. Zmazanie sa nedá vrátiť, zapíše sa do auditu a záznam dochádzky ostáva.
 
 ## Oprávnenia
 

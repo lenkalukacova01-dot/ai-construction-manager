@@ -23,6 +23,10 @@ from ..schemas_panel import (
     PairingCode,
     PanelSettings,
     PanelSettingsIn,
+    PhotoDeleteIn,
+    PhotoDeleteOut,
+    PhotoList,
+    PhotoRow,
     PhotoView,
     PinOut,
     PinRow,
@@ -36,7 +40,7 @@ from ..schemas_panel import (
     TransferDecision,
     TransferIn,
 )
-from .panel import CODE_ALPHABET, code_hash
+from .panel import CODE_ALPHABET, code_hash, delete_files
 from .workforce import _has, _org_member
 
 router = APIRouter(tags=["Dochádzkový panel – kancelária"])
@@ -289,6 +293,47 @@ async def photo_views(event_id: UUID, conn: AsyncConnection = Depends(user_db)) 
             [event_id],
         )
     ]
+
+
+@router.get("/organizations/{org_id}/attendance/panel/photos", response_model=PhotoList, summary="Uložené fotografie z tabletov")
+async def list_photos(
+    org_id: UUID,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    project_id: UUID | None = None,
+    employee_id: UUID | None = None,
+    limit: int = Query(100, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    conn: AsyncConnection = Depends(user_db),
+) -> PhotoList:
+    await _org_member(conn, org_id)
+    rows = await _all(
+        conn,
+        "SELECT * FROM attendance.list_photos(%s, %s, %s, %s, %s, %s, %s)",
+        [org_id, date_from, date_to, project_id, employee_id, limit, offset],
+    )
+    days = await _one(conn, "SELECT photo_retention_days AS n FROM attendance.get_settings(%s)", [org_id])
+    return PhotoList(
+        items=[PhotoRow(**r) for r in rows],
+        total=rows[0]["total"] if rows else 0,
+        total_bytes=rows[0]["total_bytes"] if rows else 0,
+        retention_days=days["n"],
+        can_delete=await _has(conn, org_id, "attendance.settings.manage"),
+    )
+
+
+@router.post(
+    "/organizations/{org_id}/attendance/panel/photos/delete",
+    response_model=PhotoDeleteOut,
+    summary="Zmazať označené fotografie (záznamy dochádzky ostávajú)",
+)
+async def delete_photos(org_id: UUID, body: PhotoDeleteIn, conn: AsyncConnection = Depends(user_db)) -> PhotoDeleteOut:
+    await _org_member(conn, org_id)
+    rows = await _all(conn, "SELECT * FROM attendance.photos_to_delete(%s, %s)", [org_id, body.event_ids])
+    done = await delete_files(rows)
+    if done:
+        await conn.execute("SELECT attendance.delete_photos(%s, %s)", [org_id, done])
+    return PhotoDeleteOut(deleted=len(done), failed=len(rows) - len(done))
 
 
 # ------------------------------------------------------------ preloženia

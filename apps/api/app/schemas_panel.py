@@ -127,7 +127,7 @@ class PanelSettings(BaseModel):
 class PanelSettingsIn(StrictModel):
     photo_enabled: bool
     photo_on_transfer: bool = False
-    photo_retention_days: int = Field(60, ge=1, le=365)
+    photo_retention_days: int = Field(90, ge=1, le=365)
     photo_purpose: str | None = Field(None, max_length=1000)
     photo_legal_basis: str | None = Field(None, max_length=1000)
     photo_confirm: bool = False
@@ -357,3 +357,31 @@ class Assignment(BaseModel):
 class PhotoView(BaseModel):
     viewed_at: datetime
     viewer_name: str | None
+
+
+class PhotoRow(BaseModel):
+    event_id: UUID
+    employee_id: UUID
+    employee_name: str
+    kind: str
+    occurred_at: datetime
+    project_name: str
+    size_bytes: int
+    delete_after: datetime
+
+
+class PhotoList(BaseModel):
+    items: list[PhotoRow]
+    total: int
+    total_bytes: int
+    retention_days: int
+    can_delete: bool
+
+
+class PhotoDeleteIn(StrictModel):
+    event_ids: list[UUID] = Field(min_length=1, max_length=200)
+
+
+class PhotoDeleteOut(BaseModel):
+    deleted: int
+    failed: int  # úložisko neodpovedalo; fotky ostali v zozname

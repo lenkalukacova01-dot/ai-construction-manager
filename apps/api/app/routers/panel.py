@@ -112,11 +112,23 @@ async def action(body: PanelActionIn, authorization: str | None = Header(None)) 
     )
 
 
+async def delete_files(rows: list[dict]) -> list[UUID]:
+    """Zmaže súbory fotografií z úložiska, najviac 10 naraz. Vráti udalosti, ktorých súbor už v úložisku nie je."""
+    limit = asyncio.Semaphore(10)
+
+    async def one(row: dict) -> bool:
+        async with limit:
+            return await asyncio.to_thread(storage.delete_object, row["storage_key"])
+
+    ok = await asyncio.gather(*(one(r) for r in rows))
+    return [r["event_id"] for r, gone in zip(rows, ok, strict=True) if gone]
+
+
 async def delete_expired_photos(limit: int = 500) -> int:
     """Zmaže fotografie po lehote uchovávania. Zlyhané zmazanie sa zopakuje pri ďalšom spustení."""
     async with service_transaction() as conn:
         rows = await (await conn.execute("SELECT * FROM attendance.expired_photos(%s)", [limit])).fetchall()
-    done = [r["event_id"] for r in rows if await asyncio.to_thread(storage.delete_object, r["storage_key"])]
+    done = await delete_files(rows)
     if done:
         async with service_transaction() as conn:
             await conn.execute("SELECT attendance.photos_deleted(%s)", [done])

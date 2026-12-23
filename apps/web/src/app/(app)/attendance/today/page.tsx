@@ -10,7 +10,7 @@ import { navCounts, panelPage, uuid } from "../data";
 export const metadata: Metadata = { title: "Dnes na stavbách" };
 
 export default async function TodayPage({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
-  const { projects, overview } = await panelPage();
+  const { m, projects, overview } = await panelPage();
   const project = uuid((await searchParams).project);
   const [o, all, list] = await Promise.all([overview(project), project ? overview() : null, projects()]);
   const sites = [...new Map(o.present.map((p) => [p.project_id, p.project_name]))];
@@ -20,7 +20,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         actions={<form className="flex min-w-0 flex-wrap gap-2"><Select name="project" defaultValue={project ?? ""} aria-label="Stavba" className="w-56"><option value="">Všetky stavby</option>
           {list.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</Select>
           <button className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm font-semibold hover:bg-slate-50">Zobraziť</button></form>} />
-      <PanelNav active="today" counts={navCounts(all ?? o)} />
+      <PanelNav m={m} active="today" counts={navCounts(all ?? o)} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Práve v práci" value={o.present.filter((p) => !p.on_break_since).length} tone="ok" />
         <Stat label="Na prestávke" value={o.present.filter((p) => p.on_break_since).length} />

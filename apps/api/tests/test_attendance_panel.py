@@ -533,3 +533,75 @@ async def test_only_owner_reveals_pin(client):
     assert (await tab.post("my", {"employee_id": w, "pin": new}))["status"] == "ok"
     sql("UPDATE attendance.pins SET pin_enc = NULL WHERE employee_id = %s", w, fetch=False)
     await call(client, owner, "POST", url, 409)
+
+
+# ------------------------------------------------------------ zoznam a mazanie fotografií
+async def test_photo_list_and_manual_delete(client, s3, monkeypatch):
+    from app import storage
+
+    owner, oid, a, b, w = await setup(client, 9100012)
+    hr = await invite_and_join(client, owner, oid, "hr")
+    site = await invite_and_join(client, owner, oid, "site_manager", [a])
+    foreman = await invite_and_join(client, owner, oid, "foreman", [a])
+    stranger, other, *_ = await setup(client, 9100013)
+    conf = f"/organizations/{oid}/attendance/panel/settings"
+    assert (await call(client, owner, "GET", conf))["photo_retention_days"] == 90
+    on = {
+        "photo_enabled": True,
+        "photo_purpose": "Overenie sporných príchodov",
+        "photo_legal_basis": "Oprávnený záujem firmy",
+        "photo_confirm": True,
+    }
+    assert (await call(client, owner, "PUT", conf, json=on))["photo_retention_days"] == 90
+    pin = await pin_for(client, owner, w)
+    _, ta, _ = await pair(client, owner, oid, a)
+    _, tb, _ = await pair(client, owner, oid, b, "Tablet B")
+    ids = []
+    for tab in (ta, tb):
+        for kind in ("in", "out"):
+            ev = await tab.event(w, kind, pin, photo="expected", force=True)
+            await tab.post("photos", {"event_id": ev["event_id"], "image": jpeg()}, 204)
+            ids.append(ev["event_id"])
+
+    url = f"/organizations/{oid}/attendance/panel/photos"
+    full = await call(client, owner, "GET", url)
+    assert full["total"] == 4 and {r["event_id"] for r in full["items"]} == set(ids) and full["can_delete"] and full["retention_days"] == 90
+    assert full["total_bytes"] == sum(r["size_bytes"] for r in full["items"])
+    age = "round(extract(epoch FROM delete_after - stored_at) / 86400)"
+    kept = sql(f"SELECT DISTINCT {age} FROM attendance.photos WHERE organization_id = %s", oid)
+    assert [int(r[0]) for r in kept] == [90]
+    part = await call(client, site, "GET", url)  # iba svoja stavba a bez mazania
+    assert {r["event_id"] for r in part["items"]} == set(ids[:2]) and part["can_delete"] is False
+    assert (await call(client, foreman, "GET", url))["total"] == 0
+    await call(client, stranger, "GET", url, 404)
+    page = await call(client, owner, "GET", url, params={"limit": 1, "offset": 1, "project_id": b})
+    assert page["total"] == 2 and len(page["items"]) == 1
+    assert (await call(client, owner, "GET", url, params={"date_to": "2020-01-01"}))["total"] == 0
+
+    rm = f"{url}/delete"
+    await call(client, site, "POST", rm, 403, json={"event_ids": ids[:1]})
+    await call(client, stranger, "POST", rm, 404, json={"event_ids": ids[:1]})
+    gone = await call(client, stranger, "POST", f"/organizations/{other}/attendance/panel/photos/delete", json={"event_ids": ids})
+    assert gone == {"deleted": 0, "failed": 0}  # fotky inej firmy sa nedotkne
+    await call(client, owner, "POST", rm, 422, json={"event_ids": []})
+
+    # úložisko pri jednej fotke zlyhá: tá ostane v zozname, ostatné sa zmažú
+    real = storage.delete_object
+    monkeypatch.setattr(storage, "delete_object", lambda k: False if k.endswith(ids[1]) else real(k))
+    assert await call(client, hr, "POST", rm, json={"event_ids": ids[:3]}) == {"deleted": 2, "failed": 1}
+    monkeypatch.undo()
+    assert {r["event_id"] for r in (await call(client, owner, "GET", url))["items"]} == {ids[1], ids[3]}
+    files = {o["Key"].rsplit("/", 1)[1] for o in s3.list_objects_v2(Bucket="acm-test", Prefix=f"org/{oid}/attendance/")["Contents"]}
+    assert files == {ids[1], ids[3]}
+    await call(client, owner, "GET", f"/attendance/panel/photos/{ids[0]}", 410)
+    assert await call(client, owner, "POST", rm, json={"event_ids": ids}) == {"deleted": 2, "failed": 0}
+
+    # dochádzka ostáva, zmazanie je v audite aj s tým, kto ho urobil
+    left = sql("SELECT count(*), min(status), min(photo_status) FROM attendance.events WHERE employee_id = %s", w)
+    assert left == [(4, "valid", "deleted")]
+    log = sql(
+        "SELECT actor_user_id, count(*) FROM core.audit_logs WHERE table_name = 'photos' AND table_schema = 'attendance'"
+        " AND action = 'DELETE' AND organization_id = %s GROUP BY 1",
+        oid,
+    )
+    assert dict(log) == {hr.id: 2, owner.id: 2}
