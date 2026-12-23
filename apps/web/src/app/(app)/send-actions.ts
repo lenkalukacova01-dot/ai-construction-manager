@@ -3,7 +3,7 @@ import { api, type FormState } from "@/lib/api";
 import { bool, id, run, text, UUID } from "@/lib/form-data";
 import type { SendKind, SendOptions, SendResult } from "@/lib/types-outbound";
 
-const KINDS: SendKind[] = ["invoice", "purchase_order", "invitation", "diary_share", "change_order", "quality_issue", "project_report", "timesheet", "transfer"];
+const KINDS: SendKind[] = ["invoice", "purchase_order", "invitation", "diary_share", "change_order", "quality_issue", "project_report", "timesheet", "transfer", "portal_link"];
 export type SendState = FormState & { result?: SendResult; channel?: string };
 
 export async function loadSend(kind: SendKind, subjectId: string, period?: string): Promise<SendOptions | null> {

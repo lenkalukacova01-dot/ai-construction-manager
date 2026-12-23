@@ -3,7 +3,9 @@ import { apiPublicRaw } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/i18n";
 import type { PublicDocument } from "@/lib/types-outbound";
 import { Alert, Card } from "@/components/ui";
-import { ConsentForm, IssueForm, RespondForm } from "./respond-form";
+import { ConsentForm } from "@/components/consent-form";
+import { answer } from "./actions";
+import { IssueForm, RespondForm } from "./respond-form";
 
 export const metadata: Metadata = { title: "Dokument", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
@@ -35,7 +37,7 @@ export default async function SharedDocumentPage({ params }: { params: Promise<{
       {d.can_respond && !d.cancelled && (
         <Card title={TITLE[d.type] ?? "Potvrdenie termínu"}>
           {d.type === "purchase_order" && d.delivery_date && <p className="mb-4 text-sm text-slate-600">Požadovaný termín dodania: <b className="text-slate-900">{formatDate(d.delivery_date)}</b></p>}
-          {d.type === "change_order" ? <ConsentForm token={token} /> : d.type === "quality_issue" ? <IssueForm token={token} due={d.delivery_date} />
+          {d.type === "change_order" ? <ConsentForm action={answer} hidden={{ token }} /> : d.type === "quality_issue" ? <IssueForm token={token} due={d.delivery_date} />
             : <RespondForm token={token} deliveryDate={d.delivery_date} />}
         </Card>
       )}
