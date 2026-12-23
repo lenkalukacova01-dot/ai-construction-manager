@@ -83,3 +83,24 @@ def read_bytes(key: str, max_bytes: int, first: int | None = None) -> bytes:
     if first is None and obj["ContentLength"] > max_bytes:
         raise HTTPException(422, "Súbor v úložisku je príliš veľký.")
     return obj["Body"].read(max_bytes)
+
+
+def put_bytes(key: str, data: bytes, mime: str) -> None:
+    """Uloží súbor, ktorý vytvoril server (napr. prekódovanú fotografiu z dochádzkového panela)."""
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    try:
+        _client().put_object(Bucket=_bucket(), Key=key, Body=data, ContentType=mime)
+    except (ClientError, BotoCoreError):
+        raise HTTPException(502, "Úložisko neodpovedá. Skúste to znova.") from None
+
+
+def delete_object(key: str) -> bool:
+    """Zmaže objekt; True, ak v úložisku už nie je."""
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    try:
+        _client().delete_object(Bucket=_bucket(), Key=key)
+    except (ClientError, BotoCoreError):
+        return False
+    return True

@@ -16,7 +16,7 @@ async def test_readiness(client, monkeypatch):
     assert r.status_code == 200, r.text
     body = r.json()
     checks = {c["name"]: c for c in body["checks"]}
-    assert checks["databáza"]["ok"] and checks["verzia schémy"]["ok"] and "20261219003800" in checks["verzia schémy"]["message"]
+    assert checks["databáza"]["ok"] and checks["verzia schémy"]["ok"] and "20261219003900" in checks["verzia schémy"]["message"]
     assert checks["úložisko dokumentov (S3)"]["ok"]
     assert checks["OCR na serveri (Tesseract)"]["ok"] is ocr.tesseract_available()
     assert checks["prevod DWG"]["required"] is False and checks["e-mail (SMTP)"]["required"] is False

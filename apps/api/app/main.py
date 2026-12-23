@@ -19,6 +19,7 @@ from .routers import (
     ai_forecast,
     ai_insights,
     ai_photos,
+    attendance_panel,
     audit,
     bim,
     budgets,
@@ -40,6 +41,7 @@ from .routers import (
     me,
     notifications,
     organizations,
+    panel,
     passport,
     procurement,
     project_setup,
@@ -136,7 +138,7 @@ def create_app() -> FastAPI:
               ai_documents.router, ai_insights.router, ai_forecast.router, markups.router, chat.router, ai_photos.router,
               bim.router, inbox.router, reports.router, security.router, changes.router, doc_search.router, audit.router,
               push_subscriptions.router, project_setup.router, fleet.router, stock_ops.router, passport.router,
-              what_if.router):
+              what_if.router, panel.router, attendance_panel.router):
         app.include_router(r, prefix="/api/v1")
     return app
 

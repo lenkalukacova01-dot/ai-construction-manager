@@ -89,3 +89,25 @@ def draw_fit(pdf, image: bytes | None, x: float, y: float, max_w: float, max_h: 
         return h * scale
     except Exception:  # noqa: BLE001
         return 0
+
+
+def clean_panel_photo(data: str) -> bytes:
+    """Snímka z kamery tabletu: nové JPEG z pixelov (bez metadát), najviac 1280 px a 2 MB."""
+    from PIL import Image, UnidentifiedImageError
+
+    bad = "Fotografiu sa nepodarilo načítať."
+    try:
+        raw = base64.b64decode(data.removeprefix("data:image/jpeg;base64,"), validate=True)
+        with Image.open(io.BytesIO(raw)) as src:
+            if src.format != "JPEG" or src.width * src.height > MAX_PIXELS or min(src.size) < 100:
+                raise HTTPException(422, bad)
+            im = src.convert("RGB")
+    except (binascii.Error, UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError) as e:
+        raise HTTPException(422, bad) from e
+    im.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+    for quality in (82, 65, 45):
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=quality, optimize=True)
+        if out.tell() <= 2_097_152:
+            return out.getvalue()
+    raise HTTPException(422, bad)
