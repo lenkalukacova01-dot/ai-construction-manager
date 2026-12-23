@@ -100,6 +100,11 @@ Podrobnosti: [docs/etapa-44-exporty.md](docs/etapa-44-exporty.md).
 Meškajúce dodávky, nedostatky a harmonogram, nová verzia výkresu, čerpanie rozpočtu, dlho čakajúce schválenia a ranný súhrn e-mailom.
 Podrobnosti: [docs/etapa-45-upozornenia.md](docs/etapa-45-upozornenia.md).
 
+### Posielanie ďalších dokladov
+
+Zmenový list na podpis objednávateľovi, nedostatok subdodávateľovi, report stavby investorovi bez cien, výkaz hodín a oznámenie
+o preložení pracovníkovi. Podrobnosti: [docs/etapa-46-posielanie.md](docs/etapa-46-posielanie.md).
+
 ### AI čítanie PDF
 
 V detaile dokumentu (PDF) tlačidlá „Prečítať technické údaje“ a „Prečítať faktúru“. Text sa číta po stranách (pypdf),

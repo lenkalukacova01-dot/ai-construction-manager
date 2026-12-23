@@ -12,6 +12,8 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
 import { AttachmentList } from "@/components/quality-lists";
 import { EditIssueForm, IssueTextStep, QualityUpload } from "@/components/quality-forms";
+import { SendHistory, SendPanel } from "@/components/send-panel";
+import type { SendOptions } from "@/lib/types-outbound";
 import { issueStep } from "../../../quality-actions";
 
 export const metadata: Metadata = { title: "Nedostatok" };
@@ -31,6 +33,7 @@ export default async function IssuePage({ params }: { params: Promise<{ issueId:
     i.can_edit ? api<ProjectMember[]>(`/projects/${i.project_id}/members`).catch(() => []) : Promise.resolve([] as ProjectMember[]),
     i.can_edit && can(m, "supplier.read") ? api<Supplier[]>(`/organizations/${m.organization_id}/suppliers`) : Promise.resolve([] as Supplier[]),
   ]);
+  const send = i.status === "open" ? await api<SendOptions>(`/send/quality_issue/${i.id}`).catch(() => null) : null;
   const members = team.map((t) => ({ id: t.user_id, label: t.full_name ?? t.email ?? "člen tímu" }));
   const v = { issue_id: i.id, version: i.version };
   const row = (label: string, value: React.ReactNode) => value ? <div><dt className="text-slate-500">{label}</dt><dd className="whitespace-pre-line">{value}</dd></div> : null;
@@ -43,7 +46,7 @@ export default async function IssuePage({ params }: { params: Promise<{ issueId:
       {i.overdue && <div className="mb-4"><Alert tone="crit">Termín odstránenia {formatDate(i.due_date)} uplynul.</Alert></div>}
       {i.status === "cancelled" && <div className="mb-4"><Alert tone="info">Zrušený: {i.cancel_reason}</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="flex flex-col gap-6 xl:col-span-2">
+        <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
           <Card title="Popis">
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               {row("Popis", i.description)}
@@ -61,6 +64,7 @@ export default async function IssuePage({ params }: { params: Promise<{ issueId:
           </Card>
           {i.can_edit && <Card title="Upraviť nedostatok"><EditIssueForm issue={i} members={members} suppliers={suppliers.filter((s) => s.is_active && s.kind !== "supplier").map((s) => ({ id: s.id, label: s.name }))} /></Card>}
         </div>
+        <div className="flex min-w-0 flex-col gap-6">
         <Card title="Postup">
           <dl className="mb-4 grid gap-3 text-sm">
             {row("Odstránenie nahlásil", i.resolved_at && `${i.resolved_by_name} · ${formatDateTime(i.resolved_at)}`)}
@@ -76,6 +80,14 @@ export default async function IssuePage({ params }: { params: Promise<{ issueId:
           </div>
           {i.status === "resolved" && !i.can_verify && <p className="mt-3 text-xs text-slate-500">Odstránenie overuje stavbyvedenie; kto ho nahlásil, nemôže ho sám potvrdiť.</p>}
         </Card>
+        {send && (
+          <Card title="Poslať subdodávateľovi">
+            <p className="mb-3 text-sm text-slate-600">Dostane popis s fotkami a cez odkaz nahlási odstránenie alebo termín.</p>
+            <SendPanel kind="quality_issue" subjectId={i.id} options={send} openLabel="Poslať nedostatok" />
+            <SendHistory items={send.history} />
+          </Card>
+        )}
+        </div>
       </div>
     </>
   );

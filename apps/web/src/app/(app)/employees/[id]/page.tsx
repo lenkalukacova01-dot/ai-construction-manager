@@ -12,6 +12,7 @@ import { ActionButton } from "@/components/action-button";
 import { BalanceForm, CardForm, DocumentForm } from "@/components/hr-forms";
 import { LeaveList } from "@/components/leave-list";
 import { archiveDocument, archiveHrFile } from "../../hr-actions";
+import { TimesheetSend } from "@/components/timesheet-send";
 import { HrFileUpload } from "@/components/hr-file-upload";
 
 export const metadata: Metadata = { title: "Personálna karta" };
@@ -132,6 +133,7 @@ export default async function EmployeeDetail({ params, searchParams }: { params:
               )}
             </Card>
           )}
+          {can(m, "attendance.read.all") && <Card title="Výkaz hodín"><TimesheetSend employeeId={id} /></Card>}
           {balance && (
             <Card title={`Dovolenka ${year}`}>
               <dl className="mb-3 grid grid-cols-2 gap-y-1 text-sm">

@@ -1,12 +1,16 @@
 """PDF protokol kontroly, zmenový list a harmonogram; harmonogram aj ako kalendár (iCal)."""
 
+import io
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
-from .diary_pdf import TZ, _Pdf
+from .diary_pdf import MAX_PHOTOS_PER_ENTRY, TZ, _Pdf, _thumbnail
+from .images import draw_fit
 from .invoice_pdf import _n
-from .project_report import draw_logo
+from .project_report import SEVERITY, draw_logo
 from .routers.changes import ChangeDetail
-from .schemas_quality import InspectionDetail
+from .schemas_quality import InspectionDetail, IssueDetail
 from .schemas_schedule import Schedule
 
 INSPECTION = {
@@ -72,9 +76,7 @@ def _text(pdf: _Pdf, title: str, text: str | None) -> None:
 def _table(pdf: _Pdf, widths: tuple, align: tuple, rows: list[tuple]) -> None:
     pdf.set_font("DejaVu", "", 8.5)
     pdf.set_draw_color(200)
-    with pdf.table(
-        col_widths=widths, text_align=align, borders_layout="HORIZONTAL_LINES", line_height=5.5, padding=(0.6, 1)
-    ) as table:
+    with pdf.table(col_widths=widths, text_align=align, borders_layout="HORIZONTAL_LINES", line_height=5.5, padding=(0.6, 1)) as table:
         for cells in rows:
             row = table.row()
             for c in cells:
@@ -126,8 +128,8 @@ def build_inspection_pdf(i: InspectionDetail, org: str, project: str, logo: byte
     return bytes(pdf.output())
 
 
-def build_change_pdf(c: ChangeDetail, org: str, project: str, client: str | None, logo: bytes | None) -> bytes:
-    """Zmenový list pre investora. Interné náklady sa doň nikdy nezapíšu."""
+def build_change_pdf(c: ChangeDetail, org: str, project: str, client: str | None, logo: bytes | None, consent: dict | None = None) -> bytes:
+    """Zmenový list pre investora. Interné náklady sa doň nikdy nezapíšu. `consent` = podpísaný súhlas objednávateľa cez odkaz."""
     warning = CHANGE_STATUS.get(c.status)
     if c.status == "cancelled" and c.cancel_reason:
         warning = f"{warning}: {c.cancel_reason}"
@@ -147,9 +149,7 @@ def build_change_pdf(c: ChangeDetail, org: str, project: str, client: str | None
     )
     _text(pdf, "Popis zmeny", c.description)
     if c.lines:
-        rows = [
-            (ln.description, f"{_n(ln.quantity, 4, 0)} {ln.unit}", _n(ln.unit_price, 4), _n(ln.net_amount)) for ln in c.lines
-        ]
+        rows = [(ln.description, f"{_n(ln.quantity, 4, 0)} {ln.unit}", _n(ln.unit_price, 4), _n(ln.net_amount)) for ln in c.lines]
         _table(
             pdf,
             (92, 30, 28, 30),
@@ -159,7 +159,98 @@ def build_change_pdf(c: ChangeDetail, org: str, project: str, client: str | None
     pdf.set_font("DejaVu", "B", 12)
     pdf.cell(0, 8, f"Zmena ceny spolu bez DPH: {_n(c.total_net)} {c.currency}", align="R", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(8)
-    _signatures(pdf, ["Za zhotoviteľa (meno, dátum, podpis)", "Za objednávateľa (meno, dátum, podpis)"])
+    if consent:
+        _consent(pdf, consent)
+        _signatures(pdf, ["Za zhotoviteľa (meno, dátum, podpis)"])
+    else:
+        _signatures(pdf, ["Za zhotoviteľa (meno, dátum, podpis)", "Za objednávateľa (meno, dátum, podpis)"])
+    return bytes(pdf.output())
+
+
+def _consent(pdf: _Pdf, consent: dict) -> None:
+    if pdf.get_y() + 50 > pdf.h - pdf.b_margin:
+        pdf.add_page()
+    when = consent["responded_at"].astimezone(TZ).strftime("%d.%m.%Y %H:%M")
+    _text(
+        pdf,
+        "Súhlas objednávateľa",
+        f"{consent['response_name']} zmenový list schválil(a) {when} podpisom cez zaslaný odkaz."
+        + (f"\nPoznámka: {consent['response_note']}" if consent["response_note"] else ""),
+    )
+    y = pdf.get_y()
+    pdf.set_y(y + draw_fit(pdf, bytes(consent["signature"]), pdf.l_margin, y, 60, 22) + 8)
+
+
+def build_issue_pdf(
+    i: IssueDetail, photos: list[str], load_photo: Callable[[str], bytes | None], org: str, project: str, logo: bytes | None
+) -> bytes:
+    """Nedostatok pre subdodávateľa: čo treba opraviť, kde a dokedy, s fotkami."""
+    pdf = _start(f"Nedostatok: {i.title}", org, logo)
+    _facts(
+        pdf,
+        [
+            ("Stavba", project),
+            ("Druh", "BOZP" if i.category == "safety" else "Kvalita"),
+            ("Závažnosť", SEVERITY.get(i.severity, i.severity)),
+            ("Miesto", i.location),
+            ("Zodpovedá", i.responsible_supplier_name or i.responsible_name),
+            ("Odstrániť do", _day(i.due_date)),
+            ("Zapísané", _day(i.created_at)),
+        ],
+    )
+    _text(pdf, "Popis", i.description)
+    _text(pdf, "Čo treba urobiť", i.corrective_action)
+    if i.reopen_reason:
+        _text(pdf, "Prečo oprava nebola prijatá", i.reopen_reason)
+    n = 0
+    for key in photos[:MAX_PHOTOS_PER_ENTRY]:
+        raw = load_photo(key)
+        img = _thumbnail(raw) if raw else None
+        if img is None:
+            continue
+        if n % 2 == 0:
+            if pdf.get_y() + 72 > pdf.h - pdf.b_margin:
+                pdf.add_page()
+            top = pdf.get_y()
+        width = pdf.epw / 2 - 3
+        pdf.image(io.BytesIO(img), x=pdf.l_margin + (n % 2) * (width + 6), y=top, w=width, h=68, keep_aspect_ratio=True)
+        n += 1
+        pdf.set_y(top + (72 if n % 2 == 0 else 0))
+    return bytes(pdf.output())
+
+
+WORK = {
+    "regular": "bežná práca",
+    "overtime": "nadčas",
+    "night": "nočná práca",
+    "weekend": "víkend",
+    "holiday": "sviatok",
+    "travel": "cesta",
+}
+
+
+def build_timesheet_pdf(name: str, month: str, rows: list[dict], org: str, logo: bytes | None) -> bytes:
+    """Mesačný výkaz hodín pre pracovníka. Sadzby ani náklady v ňom nie sú."""
+    pdf = _start(f"Výkaz hodín {month}: {name}", org, logo)
+    done = [r for r in rows if r["status"] == "approved"]
+    open_hours = sum((r["hours"] for r in rows if r["status"] != "approved"), Decimal(0))
+    kinds = [(label, sum((r["hours"] for r in done if r["work_type"] == k), Decimal(0))) for k, label in WORK.items()]
+    _facts(
+        pdf,
+        [
+            ("Pracovník", name),
+            ("Schválené hodiny spolu", f"{_n(sum((r['hours'] for r in done), Decimal(0)))} h"),
+            *((label.capitalize(), f"{_n(h)} h") for label, h in kinds if h),
+            ("Čaká na schválenie", f"{_n(open_hours)} h" if open_hours else None),
+        ],
+    )
+    if rows:
+        body = [
+            (_day(r["work_date"]), r["project"], WORK[r["work_type"]], _n(r["hours"]), "áno" if r["status"] == "approved" else "čaká")
+            for r in rows
+        ]
+        head = ("Dátum", "Stavba", "Druh", "Hodiny", "Schválené")
+        _table(pdf, (24, 86, 30, 20, 20), ("LEFT", "LEFT", "LEFT", "RIGHT", "LEFT"), [head, *body])
     return bytes(pdf.output())
 
 

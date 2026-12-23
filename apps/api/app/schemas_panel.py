@@ -351,6 +351,7 @@ class Transfer(BaseModel):
     created_at: datetime
     from_tablet: bool
     can_decide: bool
+    can_notify: bool
 
 
 class TransferIn(StrictModel):

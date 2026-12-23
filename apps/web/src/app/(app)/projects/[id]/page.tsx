@@ -5,7 +5,8 @@ import { formatMoney, t } from "@/lib/i18n";
 import { PROJECT_STATUSES, type Member } from "@/lib/types";
 import { ButtonLink, Card } from "@/components/ui";
 import { ContactsCard } from "@/components/contacts-card";
-import type { Contacts } from "@/lib/types-outbound";
+import { SendHistory, SendPanel } from "@/components/send-panel";
+import type { Contacts, SendOptions } from "@/lib/types-outbound";
 import { loadProject } from "./context";
 import { ProjectForm } from "../project-form";
 import { updateProject } from "../actions";
@@ -23,6 +24,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const { project, team, membership, assigned } = await loadProject(id);
   const members = can(membership, "users.read") ? await api<Member[]>(`/organizations/${project.organization_id}/members`) : null;
   const contacts = await api<Contacts>(`/organizations/${project.organization_id}/contacts`, { query: { project_id: project.id } });
+  const send = await api<SendOptions>(`/send/project_report/${project.id}`).catch(() => null);
   const canUpdate = can(membership, "project.update.all") || (can(membership, "project.update.assigned") && assigned);
   const canManageTeam = can(membership, "project.members.manage.all") || (can(membership, "project.members.manage.assigned") && assigned);
   const canPrice = canAny(membership, "budget.approve.all") || can(membership, "budget.approve.assigned");
@@ -47,6 +49,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               <ButtonLink variant="secondary" prefetch={false} href={`/projects/${project.id}/report?format=pdf`}>Stiahnuť PDF</ButtonLink>
               <ButtonLink variant="secondary" prefetch={false} href={`/projects/${project.id}/report?format=xlsx`}>Stiahnuť Excel (XLSX)</ButtonLink>
             </div>
+            {send && <div className="mt-4 border-t border-slate-100 pt-4">
+              <p className="mb-3 text-sm text-slate-600">Investor dostane postup prác, nedostatky a denník. Ceny, náklady a faktúry sa neposielajú.</p>
+              <SendPanel kind="project_report" subjectId={project.id} options={send} openLabel="Poslať investorovi" />
+              <SendHistory items={send.history} />
+            </div>}
           </Card>
           {(contacts.can_manage || contacts.items.length > 0) && <ContactsCard orgId={project.organization_id} projectId={project.id} contacts={contacts} />}
           <Card title={`Tím stavby (${team.length})`}>
