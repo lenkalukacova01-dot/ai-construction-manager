@@ -82,7 +82,7 @@ Podrobnosti: [docs/etapa-38-qr-pas-budovy.md](docs/etapa-38-qr-pas-budovy.md).
 
 ### Dochádzkový panel
 
-Spoločný Android tablet na stavbe: príchod, odchod, prestávka a presun cez PIN, aj bez signálu. Adresa `/panel`, správa v Dochádzka → Tablety a PIN.
+Spoločný Android tablet na stavbe: príchod, odchod, prestávka a presun cez PIN, aj bez signálu. Adresa `/panel`, správa v Dochádzka → Tablety.
 Podrobnosti a návod na zamknutie tabletu: [docs/etapa-39-dochadzkovy-panel.md](docs/etapa-39-dochadzkovy-panel.md).
 
 ### AI čítanie PDF

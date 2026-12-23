@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import { api } from "@/lib/api";
 import { canAny } from "@/lib/permissions";
-import { formatDate, formatDateTime } from "@/lib/i18n";
-import type { Device, PanelSettings, PinRow } from "@/lib/types-panel";
+import { formatDateTime } from "@/lib/i18n";
+import type { Device, PanelSettings } from "@/lib/types-panel";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { Table, Td } from "@/components/data-table";
 import { ActionButton } from "@/components/action-button";
 import { PanelNav } from "@/components/panel-nav";
-import { AddTabletForm, PanelSettingsForm, PinButton, RevealPin, TabletRow } from "@/components/panel-forms";
+import { AddTabletForm, PanelSettingsForm, TabletRow } from "@/components/panel-forms";
 import { updateTablet } from "../../panel-actions";
 import { navCounts, panelPage } from "../data";
 
-export const metadata: Metadata = { title: "Tablety a PIN" };
+export const metadata: Metadata = { title: "Tablety" };
 
 /** Zelená, kým sa tablet ozval za posledných 15 minút (hlási sa každú minútu). */
 function Seen({ d, now }: { d: Device; now: number }) {
@@ -24,13 +24,13 @@ function Seen({ d, now }: { d: Device; now: number }) {
 export default async function TabletsPage() {
   const { m, org, base, projects, overview } = await panelPage();
   const manages = canAny(m, "attendance.devices.assigned", "attendance.devices.all");
-  const [devices, pins, settings, o, sites] = await Promise.all([
-    api<Device[]>(`${base}/devices`), manages ? api<PinRow[]>(`${base}/pins`) : [], api<PanelSettings>(`${base}/settings`), overview(), projects(),
+  const [devices, settings, o, sites] = await Promise.all([
+    api<Device[]>(`${base}/devices`), api<PanelSettings>(`${base}/settings`), overview(), projects(),
   ]);
   const now = Date.parse(o.generated_at);
   return (
     <>
-      <PageHeader title="Tablety a PIN" subtitle="Zariadenia na stavbách, kódy pracovníkov a pravidlá smien" />
+      <PageHeader title="Tablety" subtitle="Zariadenia na stavbách, pravidlá smien a fotografovanie" />
       <PanelNav m={m} active="tablets" counts={navCounts(o)} />
       <div className="grid gap-6">
         <div className="grid gap-6 xl:grid-cols-3">
@@ -48,21 +48,6 @@ export default async function TabletsPage() {
           {manages && <Card title="Pridať tablet"><AddTabletForm orgId={org} projects={sites} />
             <p className="mt-4 text-sm text-slate-600">Na tablete otvorte v Chrome adresu tejto aplikácie s koncovkou <b>/panel</b> a zadajte kód. Na tablete sa neprihlasujte svojím účtom.</p></Card>}
         </div>
-        {manages && (
-          <Card title="PIN kódy pracovníkov">
-            <p className="mb-3 text-sm text-slate-600">Nový PIN môžete vydať kedykoľvek, aj keď je doterajší zablokovaný. {pins.some((p) => p.can_reveal) ? "Zobraziť platný PIN môže iba vlastník firmy a každé zobrazenie sa zapíše do auditu." : "Platný PIN si môže zobraziť iba vlastník firmy."}</p>
-            {pins.length === 0 ? <EmptyState title="Žiadni pracovníci" text="PIN môžete vydať ľuďom prideleným na vaše stavby. Pridelíte ich v časti Preloženia." /> : (
-              <Table head={["Pracovník", "Stavby", "PIN", ""]} min={620}>
-                {pins.map((p) => <tr key={p.employee_id}>
-                  <Td><span className="font-medium">{p.employee_name}</span>{p.position && <span className="block text-xs text-slate-500">{p.position}</span>}</Td><Td>{p.projects ?? "—"}</Td>
-                  <Td>{p.locked_until && Date.parse(p.locked_until) > now ? <Badge tone="crit">Zablokovaný do {formatDateTime(p.locked_until)}</Badge>
-                    : p.set_at ? <span className="text-slate-600">{p.changed_by_employee ? "vlastný" : "vydaný"} {formatDate(p.set_at)}</span> : <Badge tone="warn">Nemá PIN</Badge>}</Td>
-                  <Td><div className="flex flex-wrap items-start gap-2"><PinButton employeeId={p.employee_id} has={!!p.set_at} />{p.can_reveal && p.set_at && <RevealPin key={p.set_at} employeeId={p.employee_id} />}</div></Td>
-                </tr>)}
-              </Table>
-            )}
-          </Card>
-        )}
         {settings.can_manage && <Card title="Pravidlá a fotografovanie"><PanelSettingsForm orgId={org} s={settings} /></Card>}
       </div>
     </>

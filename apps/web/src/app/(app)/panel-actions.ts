@@ -1,8 +1,10 @@
 "use server";
 import { api, toFormState, type FormState } from "@/lib/api";
+import type { PinShare } from "@/lib/types-panel";
 import { bool, UUID, id, localDateTime, num, run, text } from "@/lib/form-data";
 
 const P = "/attendance/panel";
+type PinValue = { employee_id: string; pin: string };
 export async function correctEvent(_: FormState | undefined, fd: FormData): Promise<FormState> {
   const action = text(fd, "action"), kind = text(fd, "kind");
   const body: Record<string, unknown> = { action, reason: text(fd, "reason") ?? "" };
@@ -59,13 +61,34 @@ export async function issuePin(_: SecretState | undefined, fd: FormData): Promis
   return secret(async () => (await api<{ pin: string }>(`/employees/${id(fd, "employee_id")}/attendance-pin`, { method: "POST" })).pin,
     "Povedzte ho pracovníkovi osobne.");
 }
-export async function revealPin(employeeId: string): Promise<{ pin?: string; message?: string }> {
-  if (!UUID.test(employeeId)) return { message: "Neplatný pracovník." };
+/** Hodnota alebo správa o chybe; na akcie volané priamo z tlačidla. */
+async function attempt<T>(call: () => Promise<T>): Promise<{ data?: T; message?: string }> {
   try {
-    return { pin: (await api<{ pin: string }>(`/employees/${employeeId}/attendance-pin/reveal`, { method: "POST" })).pin };
+    return { data: await call() };
   } catch (e) {
     return { message: toFormState(e).message };
   }
+}
+export async function revealPin(employeeId: string) {
+  if (!UUID.test(employeeId)) return { message: "Neplatný pracovník." };
+  return attempt(async () => [await api<PinValue>(`/employees/${employeeId}/attendance-pin/reveal`, { method: "POST" })]);
+}
+export async function revealAllPins(orgId: string) {
+  if (!UUID.test(orgId)) return { message: "Neplatná firma." };
+  return attempt(() => api<PinValue[]>(`/organizations/${orgId}${P}/pins/reveal`, { method: "POST" }));
+}
+export async function issueMissingPins(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  let n = 0;
+  return run(async () => { n = (await api<{ issued: number }>(`/organizations/${id(fd, "org_id")}${P}/pins/issue-missing`, { method: "POST" })).issued; }, () => `Vydané PIN kódy: ${n}.`);
+}
+export type ShareState = FormState & { share?: PinShare; channel?: string };
+export async function sharePin(_: ShareState | undefined, fd: FormData): Promise<ShareState> {
+  let share: PinShare | undefined;
+  const channel = text(fd, "channel") ?? "";
+  const state = await run(async () => {
+    share = await api<PinShare>(`/employees/${id(fd, "employee_id")}/attendance-pin/share`, { method: "POST", body: { channel, to: text(fd, "to") ?? "" } });
+  }, "");
+  return { ...state, share, channel };
 }
 export async function deletePhotos(_: FormState | undefined, fd: FormData): Promise<FormState> {
   const ids = fd.getAll("ids").map(String).filter((v) => UUID.test(v));
