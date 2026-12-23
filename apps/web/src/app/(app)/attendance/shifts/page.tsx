@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Smeny z tabletov" };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export default async function ShiftsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; project?: string; employee?: string; attention?: string }> }) {
-  const { base, projects, employees, overview } = await panelPage();
+  const { m, base, projects, employees, overview } = await panelPage();
   const q = await searchParams;
   const attention = q.attention === "1", project = uuid(q.project), employee = uuid(q.employee);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Bratislava" });
@@ -29,7 +29,7 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title="Smeny z tabletov" subtitle="Hodiny zo smien sa samy zapisujú do dochádzky na schválenie" />
-      <PanelNav active="shifts" counts={navCounts(o)} />
+      <PanelNav m={m} active="shifts" counts={navCounts(o)} />
       <form className="mb-4 flex flex-wrap items-end gap-3">
         <label className="text-xs text-slate-500">Od<Input type="date" name="from" defaultValue={from} className="mt-0.5" /></label>
         <label className="text-xs text-slate-500">Do<Input type="date" name="to" defaultValue={to} className="mt-0.5" /></label>

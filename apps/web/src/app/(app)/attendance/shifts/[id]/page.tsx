@@ -14,12 +14,12 @@ import { panelPage, uuid } from "../../data";
 
 export const metadata: Metadata = { title: "Smena" };
 const PHOTO: Record<ShiftEvent["photo_status"], string | null> = {
-  none: null, stored: null, expected: "Fotka sa ešte neodoslala", missing: "Bez fotky", deleted: "Fotka zmazaná po lehote",
+  none: null, stored: null, expected: "Fotka sa ešte neodoslala", missing: "Bez fotky", deleted: "Fotka zmazaná",
 };
 const FIX = { add: "Doplnené", void: "Zneplatnené", move: "Zmenený čas", confirm: "Potvrdené" } as const;
 
 export default async function ShiftPage({ params }: { params: Promise<{ id: string }> }) {
-  const { projects } = await panelPage();
+  const { m, projects } = await panelPage();
   const id = uuid((await params).id);
   if (!id) notFound();
   const s = await api<ShiftDetail>(`/attendance/panel/shifts/${id}`).catch((e) => { if (e instanceof ApiError && e.status === 404) notFound(); throw e; });
@@ -27,7 +27,7 @@ export default async function ShiftPage({ params }: { params: Promise<{ id: stri
   return (
     <>
       <PageHeader title={`${s.employee_name}, ${formatDate(s.work_date)}`} subtitle={s.projects} />
-      <PanelNav active="shifts" />
+      <PanelNav m={m} active="shifts" />
       {s.issue && <div className="mb-6"><Alert tone="warn"><b>{ISSUE_LABEL[s.issue] ?? "Smena potrebuje kontrolu"}.</b> {ISSUE_HELP[s.issue]}</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">

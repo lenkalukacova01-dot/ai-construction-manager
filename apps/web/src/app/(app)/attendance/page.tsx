@@ -51,7 +51,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       <PageHeader title="Dochádzka" subtitle="Hodiny na stavbách, schvaľovanie a mesačná uzávierka"
         actions={<form className="flex gap-2"><Input type="month" name="month" defaultValue={month} aria-label="Mesiac" className="w-40" />
           <button className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm font-semibold hover:bg-slate-50">Zobraziť</button></form>} />
-      {seesPanel(m) && <PanelNav active="hours" />}
+      {seesPanel(m) && <PanelNav m={m} active="hours" />}
       {isClosed && <div className="mb-4"><Alert tone="info">Mesiac {month} je uzavretý. Hodiny v ňom už nie je možné meniť.</Alert></div>}
       <div className="grid gap-6">
         {approver && (

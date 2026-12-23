@@ -13,13 +13,13 @@ export const metadata: Metadata = { title: "Preloženia" };
 const STATUS = { pending: "Čaká", approved: "Schválené", rejected: "Zamietnuté", cancelled: "Stiahnuté" } as const;
 
 export default async function TransfersPage() {
-  const { org, base, projects, employees, overview } = await panelPage();
+  const { m, org, base, projects, employees, overview } = await panelPage();
   const [items, assigned, o, sites, people] = await Promise.all([api<Transfer[]>(`${base}/transfers`), api<Assignment[]>(`${base}/assignments`), overview(), projects(), employees()]);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Bratislava" });
   return (
     <>
       <PageHeader title="Preloženia" subtitle="Kto patrí na ktorú stavbu a žiadosti o zmenu" />
-      <PanelNav active="transfers" counts={navCounts(o)} />
+      <PanelNav m={m} active="transfers" counts={navCounts(o)} />
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
           <Card title="Žiadosti">

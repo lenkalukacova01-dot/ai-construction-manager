@@ -31,7 +31,7 @@ export default async function TabletsPage() {
   return (
     <>
       <PageHeader title="Tablety a PIN" subtitle="Zariadenia na stavbách, kódy pracovníkov a pravidlá smien" />
-      <PanelNav active="tablets" counts={navCounts(o)} />
+      <PanelNav m={m} active="tablets" counts={navCounts(o)} />
       <div className="grid gap-6">
         <div className="grid gap-6 xl:grid-cols-3">
           <Card title="Tablety" className={manages ? "xl:col-span-2" : "xl:col-span-3"}>

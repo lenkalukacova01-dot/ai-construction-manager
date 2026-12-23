@@ -12,12 +12,12 @@ import { navCounts, panelPage } from "../data";
 export const metadata: Metadata = { title: "Záznamy na kontrolu" };
 
 export default async function ReviewPage() {
-  const { base, overview } = await panelPage();
+  const { m, base, overview } = await panelPage();
   const [events, issues, o] = await Promise.all([api<ReviewEvent[]>(`${base}/review`), api<SyncIssue[]>(`${base}/sync-issues`), overview()]);
   return (
     <>
       <PageHeader title="Záznamy na kontrolu" subtitle="Kým ich nepotvrdíte, do hodín sa nepočítajú" />
-      <PanelNav active="review" counts={navCounts(o)} />
+      <PanelNav m={m} active="review" counts={navCounts(o)} />
       <div className="grid gap-6">
         <Card title={`Sporné záznamy (${events.length})`}>
           {events.length === 0 ? <EmptyState title="Nič nečaká na kontrolu" /> : (
