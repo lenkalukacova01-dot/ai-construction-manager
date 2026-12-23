@@ -413,7 +413,7 @@ async def pins(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[P
     rows = await _all(
         conn,
         """SELECT e.id AS employee_id, e.last_name || ' ' || e.first_name AS employee_name, e.position, s.set_at, s.locked_until,
-        coalesce(s.changed_by_employee, false) AS changed_by_employee,
+        coalesce(s.changed_by_employee, false) AS changed_by_employee, attendance.is_owner(%(o)s) AS can_reveal,
         (SELECT string_agg(p.name, ', ') FROM attendance.assignments a JOIN projects.projects p ON p.id = a.project_id
           WHERE a.employee_id = e.id AND a.valid_from <= current_date AND (a.valid_to IS NULL OR a.valid_to >= current_date)) AS projects
         FROM workforce.employees e LEFT JOIN attendance.pin_status(%(o)s) s ON s.employee_id = e.id
@@ -423,7 +423,7 @@ async def pins(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[P
     return [PinRow(**r) for r in rows]
 
 
-@router.post("/employees/{employee_id}/attendance-pin", response_model=PinOut, summary="Vydať nový PIN (zobrazí sa iba raz)")
+@router.post("/employees/{employee_id}/attendance-pin", response_model=PinOut, summary="Vydať nový PIN")
 async def issue_pin(employee_id: UUID, conn: AsyncConnection = Depends(user_db)) -> PinOut:
     while True:
         pin = f"{secrets.randbelow(10000):04d}"
@@ -431,6 +431,13 @@ async def issue_pin(employee_id: UUID, conn: AsyncConnection = Depends(user_db))
             break
     await conn.execute("SELECT attendance.set_pin(%s, %s)", [employee_id, pin])
     return PinOut(employee_id=employee_id, pin=pin)
+
+
+@router.post("/employees/{employee_id}/attendance-pin/reveal", response_model=PinOut, summary="Zobraziť PIN (iba vlastník, s auditom)")
+async def reveal_pin(employee_id: UUID, response: Response, conn: AsyncConnection = Depends(user_db)) -> PinOut:
+    row = await _one(conn, "SELECT attendance.reveal_pin(%s) AS pin", [employee_id])
+    response.headers["Cache-Control"] = "no-store"
+    return PinOut(employee_id=employee_id, pin=row["pin"])
 
 
 # ------------------------------------------------------------ nastavenie

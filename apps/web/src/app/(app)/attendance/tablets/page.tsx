@@ -7,7 +7,7 @@ import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { Table, Td } from "@/components/data-table";
 import { ActionButton } from "@/components/action-button";
 import { PanelNav } from "@/components/panel-nav";
-import { AddTabletForm, PanelSettingsForm, PinButton, TabletRow } from "@/components/panel-forms";
+import { AddTabletForm, PanelSettingsForm, PinButton, RevealPin, TabletRow } from "@/components/panel-forms";
 import { updateTablet } from "../../panel-actions";
 import { navCounts, panelPage } from "../data";
 
@@ -50,13 +50,14 @@ export default async function TabletsPage() {
         </div>
         {manages && (
           <Card title="PIN kódy pracovníkov">
+            <p className="mb-3 text-sm text-slate-600">Nový PIN môžete vydať kedykoľvek, aj keď je doterajší zablokovaný. {pins.some((p) => p.can_reveal) ? "Zobraziť platný PIN môže iba vlastník firmy a každé zobrazenie sa zapíše do auditu." : "Platný PIN si môže zobraziť iba vlastník firmy."}</p>
             {pins.length === 0 ? <EmptyState title="Žiadni pracovníci" text="PIN môžete vydať ľuďom prideleným na vaše stavby. Pridelíte ich v časti Preloženia." /> : (
               <Table head={["Pracovník", "Stavby", "PIN", ""]} min={620}>
                 {pins.map((p) => <tr key={p.employee_id}>
                   <Td><span className="font-medium">{p.employee_name}</span>{p.position && <span className="block text-xs text-slate-500">{p.position}</span>}</Td><Td>{p.projects ?? "—"}</Td>
                   <Td>{p.locked_until && Date.parse(p.locked_until) > now ? <Badge tone="crit">Zablokovaný do {formatDateTime(p.locked_until)}</Badge>
                     : p.set_at ? <span className="text-slate-600">{p.changed_by_employee ? "vlastný" : "vydaný"} {formatDate(p.set_at)}</span> : <Badge tone="warn">Nemá PIN</Badge>}</Td>
-                  <Td><PinButton employeeId={p.employee_id} has={!!p.set_at} /></Td>
+                  <Td><div className="flex flex-wrap items-start gap-2"><PinButton employeeId={p.employee_id} has={!!p.set_at} />{p.can_reveal && p.set_at && <RevealPin key={p.set_at} employeeId={p.employee_id} />}</div></Td>
                 </tr>)}
               </Table>
             )}

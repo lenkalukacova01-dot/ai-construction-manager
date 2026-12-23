@@ -494,3 +494,42 @@ async def test_daily_job_flags_forgotten_departure(client):
             await conn.execute("SELECT attendance.run_daily()")
     assert (await shifts(client, owner, oid, attention=True))[0]["issue"] == "missing_out"
     assert sql("SELECT count(*) FROM core.inbox WHERE dedup_key LIKE %s", f"attendance_issue:{sid}%")[0][0] == 1
+
+
+# ------------------------------------------------------------ zobrazenie PIN kódu
+async def test_only_owner_reveals_pin(client):
+    owner, oid, a, _, w = await setup(client, 9100010)
+    hr = await invite_and_join(client, owner, oid, "hr")
+    site = await invite_and_join(client, owner, oid, "site_manager", [a])
+    stranger, *_ = await setup(client, 9100011)
+    url = f"/employees/{w}/attendance-pin/reveal"
+    await call(client, owner, "POST", url, 404)  # ešte nemá PIN
+    pin = await pin_for(client, hr, w)
+    assert (await call(client, owner, "POST", url))["pin"] == pin
+    for who in (hr, site, stranger):
+        await call(client, who, "POST", url, 403)
+    rows = f"/organizations/{oid}/attendance/panel/pins"
+    assert {r["can_reveal"] for r in await call(client, owner, "GET", rows)} == {True}
+    assert {r["can_reveal"] for r in await call(client, hr, "GET", rows)} == {False}
+
+    # vlastník vidí aj PIN, ktorý si pracovník zmenil na tablete; tablet ním overuje ďalej
+    _, tab, _ = await pair(client, owner, oid, a)
+    await tab.post("actions", {"action": "pin", "employee_id": w, "pin": pin, "new_pin": "739104"})
+    assert (await call(client, owner, "POST", url))["pin"] == "739104"
+    await tab.event(w, "in", "739104")
+
+    # v databáze nie je čitateľný a audit PIN neobsahuje
+    enc = sql("SELECT pin_enc FROM attendance.pins WHERE employee_id = %s", w)[0][0]
+    assert b"739104" not in bytes(enc)
+    log = sql(
+        "SELECT actor_user_id, new_values::text FROM core.audit_logs WHERE table_name = 'pins' AND record_id = %s AND action = 'VIEW'", w
+    )
+    assert [r[0] for r in log] == [owner.id] * 2 and not any(pin in r[1] or "739104" in r[1] for r in log)
+
+    # zablokovaný PIN odblokuje vydanie nového; PIN spred tejto zmeny sa zobraziť nedá
+    for _ in range(5):
+        await tab.post("my", {"employee_id": w, "pin": "5820"})
+    new = await pin_for(client, owner, w)
+    assert (await tab.post("my", {"employee_id": w, "pin": new}))["status"] == "ok"
+    sql("UPDATE attendance.pins SET pin_enc = NULL WHERE employee_id = %s", w, fetch=False)
+    await call(client, owner, "POST", url, 409)

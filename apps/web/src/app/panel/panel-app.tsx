@@ -280,7 +280,7 @@ export function PinPad({ employee, title, busy, message, onBack, onEnter }: {
       <div className="flex max-w-sm flex-col items-center gap-4 text-center">
         {employee && <Avatar e={employee} big />}
         <h1 className="text-3xl font-bold">{title ?? `${employee?.first_name} ${employee?.last_name}`}</h1>
-        <p className="text-xl text-slate-600">{title ? "4 až 6 číslic" : "Zadajte svoj PIN"}</p>
+        <p className="text-xl text-slate-600">{title ? "4 až 6 číslic. PIN si môže zobraziť vlastník firmy." : "Zadajte svoj PIN"}</p>
         <p className="flex h-8 gap-4" role="status" aria-label={`Zadaných číslic: ${pin.length}`}>
           {Array.from({ length: Math.max(4, pin.length) }, (_, i) => <span key={i} className={cx("h-6 w-6 rounded-full border-2 border-navy-900", i < pin.length && "bg-navy-900")} />)}
         </p>

@@ -55,13 +55,15 @@ Stratený tablet odpojte v časti Tablety a PIN. Prestane fungovať hneď, ako s
 | Vlastník, HR | všetky stavby | áno | áno |
 | Projektový manažér, stavbyvedúci | pridelené stavby | na pridelených | nie |
 
-Vlastné záznamy si nikto neopraví sám.
+Vlastné záznamy si nikto neopraví sám. Nový PIN môže vydať každý, kto spravuje PIN kódy, kedykoľvek. **Zobraziť platný PIN môže iba vlastník**, aj ten,
+ktorý si pracovník zvolil sám; zobrazenie sa zapíše do auditu a pracovník je o tom na tablete informovaný. PIN vydaný pred etapou 40 sa zobraziť nedá.
 
 ## Technicky
 
 - Migrácia `20261219003900_attendance_panel.sql`: schéma `attendance` s RLS. **Treba ju spustiť v Supabase pred nasadením kódu.**
 - Tablet volá iba `POST /api/panel/{pair,state,events,photos,my,actions}`; token je v httpOnly cookie, v databáze je iba jeho odtlačok.
-- PIN je v databáze zahašovaný. Po 5 chybách sa zamkne na 5 minút, po 15 na deň. Bez signálu ho tablet zašifruje kľúčom, ktorý otvorí iba server.
+- PIN je v databáze ako odtlačok na overenie a zašifrovaný na zobrazenie vlastníkovi (migrácia `20261219004000_attendance_pin_reveal.sql`). Kľúč je
+  v tej istej databáze, takže kto má správcovský prístup do Supabase, vie PIN zistiť. Po 5 chybách sa zamkne na 5 minút, po 15 na deň. Bez signálu ho tablet zašifruje kľúčom, ktorý otvorí iba server.
 - Fotky používajú rovnaké úložisko `ACM_S3_*` ako dokumenty. Mazanie a upozornenia na chýbajúci odchod robí existujúca denná úloha.
 
 ## Čo nie je súčasťou
