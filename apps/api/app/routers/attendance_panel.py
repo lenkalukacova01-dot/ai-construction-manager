@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
-from .. import attendance_report, storage
+from .. import attendance_report, pin_share, storage
 from ..deps import user_db
 from ..schemas_panel import (
     Absent,
@@ -30,6 +30,9 @@ from ..schemas_panel import (
     PhotoView,
     PinOut,
     PinRow,
+    PinShareIn,
+    PinShareOut,
+    PinsIssued,
     Present,
     ReviewEvent,
     Shift,
@@ -458,24 +461,76 @@ async def pins(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[P
     rows = await _all(
         conn,
         """SELECT e.id AS employee_id, e.last_name || ' ' || e.first_name AS employee_name, e.position, s.set_at, s.locked_until,
-        coalesce(s.changed_by_employee, false) AS changed_by_employee, attendance.is_owner(%(o)s) AS can_reveal,
+        coalesce(s.changed_by_employee, false) AS changed_by_employee, own.er AS can_reveal, s.shared_at, s.shared_via,
+        CASE WHEN own.er THEN c.phone END AS phone, CASE WHEN own.er THEN c.email END AS email,
         (SELECT string_agg(p.name, ', ') FROM attendance.assignments a JOIN projects.projects p ON p.id = a.project_id
           WHERE a.employee_id = e.id AND a.valid_from <= current_date AND (a.valid_to IS NULL OR a.valid_to >= current_date)) AS projects
-        FROM workforce.employees e LEFT JOIN attendance.pin_status(%(o)s) s ON s.employee_id = e.id
+        FROM workforce.employees e CROSS JOIN (SELECT attendance.is_owner(%(o)s) AS er) own
+        LEFT JOIN attendance.pin_status(%(o)s) s ON s.employee_id = e.id LEFT JOIN workforce.employee_cards c ON c.employee_id = e.id
         WHERE e.organization_id = %(o)s AND e.is_active AND attendance.can_manage_employee(e.id) ORDER BY e.last_name, e.first_name""",
         {"o": org_id},
     )
     return [PinRow(**r) for r in rows]
 
 
-@router.post("/employees/{employee_id}/attendance-pin", response_model=PinOut, summary="Vydať nový PIN")
-async def issue_pin(employee_id: UUID, conn: AsyncConnection = Depends(user_db)) -> PinOut:
+def _new_pin() -> str:
     while True:
         pin = f"{secrets.randbelow(10000):04d}"
         if len(set(pin)) > 2 and pin not in "01234567890" and pin not in "09876543210":
-            break
+            return pin
+
+
+@router.post("/employees/{employee_id}/attendance-pin", response_model=PinOut, summary="Vydať nový PIN")
+async def issue_pin(employee_id: UUID, conn: AsyncConnection = Depends(user_db)) -> PinOut:
+    pin = _new_pin()
     await conn.execute("SELECT attendance.set_pin(%s, %s)", [employee_id, pin])
     return PinOut(employee_id=employee_id, pin=pin)
+
+
+@router.post("/organizations/{org_id}/attendance/panel/pins/issue-missing", response_model=PinsIssued, summary="Vydať chýbajúce PIN kódy")
+async def issue_missing(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> PinsIssued:
+    missing = [r.employee_id for r in await pins(org_id, conn) if r.set_at is None]
+    for employee_id in missing:
+        await conn.execute("SELECT attendance.set_pin(%s, %s)", [employee_id, _new_pin()])
+    return PinsIssued(issued=len(missing))
+
+
+@router.post("/organizations/{org_id}/attendance/panel/pins/reveal", response_model=list[PinOut], summary="Zobraziť PIN kódy (vlastník)")
+async def reveal_pins(org_id: UUID, response: Response, conn: AsyncConnection = Depends(user_db)) -> list[PinOut]:
+    await _org_member(conn, org_id)
+    response.headers["Cache-Control"] = "no-store"
+    return [PinOut(**r) for r in await _all(conn, "SELECT * FROM attendance.reveal_pins(%s, false)", [org_id]) if r["pin"]]
+
+
+@router.post("/organizations/{org_id}/attendance/panel/pins/export", summary="Zoznam PIN kódov v PDF alebo Exceli (iba vlastník)")
+async def export_pins(
+    org_id: UUID, format: str = Query("pdf", pattern="^(pdf|xlsx)$"), conn: AsyncConnection = Depends(user_db)
+) -> Response:
+    await _org_member(conn, org_id)
+    rows = await _all(conn, "SELECT * FROM attendance.reveal_pins(%s, true)", [org_id])
+    name = (await _one(conn, "SELECT name FROM core.organizations WHERE id = %s", [org_id]))["name"]
+    body = await asyncio.to_thread(pin_share.to_pdf if format == "pdf" else pin_share.to_xlsx, name, rows)
+    mime = "application/pdf" if format == "pdf" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    return Response(
+        body, media_type=mime, headers={"Content-Disposition": f'attachment; filename="pin-kody.{format}"', "Cache-Control": "no-store"}
+    )
+
+
+@router.post("/employees/{employee_id}/attendance-pin/share", response_model=PinShareOut, summary="Pripraviť SMS alebo e-mail s PIN kódom")
+async def share_pin(employee_id: UUID, body: PinShareIn, response: Response, conn: AsyncConnection = Depends(user_db)) -> PinShareOut:
+    to = pin_share.phone_e164(body.to) if body.channel == "sms" else body.to
+    card = await _one(conn, "SELECT phone, email FROM workforce.employee_cards WHERE employee_id = %s", [employee_id])
+    changed = card is None or card["phone" if body.channel == "sms" else "email"] != body.to  # nový kontakt sa uloží do karty zamestnanca
+    pin = (await _one(conn, "SELECT attendance.share_pin(%s, %s, %s, %s) AS pin", [employee_id, body.channel, to, changed]))["pin"]
+    who = await _one(
+        conn,
+        "SELECT o.name AS org, e.first_name || ' ' || e.last_name AS name FROM workforce.employees e"
+        " JOIN core.organizations o ON o.id = e.organization_id WHERE e.id = %s",
+        [employee_id],
+    )
+    response.headers["Cache-Control"] = "no-store"
+    message = pin_share.sms(who["org"], to, pin) if body.channel == "sms" else pin_share.email(who["org"], to, who["name"], pin)
+    return PinShareOut(**message)
 
 
 @router.post("/employees/{employee_id}/attendance-pin/reveal", response_model=PinOut, summary="Zobraziť PIN (iba vlastník, s auditom)")

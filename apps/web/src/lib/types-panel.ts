@@ -66,7 +66,9 @@ export type Device = {
 };
 export type PinRow = {
   employee_id: string; employee_name: string; position: string | null; set_at: string | null; locked_until: string | null; changed_by_employee: boolean; projects: string | null; can_reveal: boolean;
+  phone: string | null; email: string | null; shared_at: string | null; shared_via: "sms" | "email" | null;
 };
+export type PinShare = { to: string; text: string; link: string; qr: string | null };
 export type Overview = {
   generated_at: string; finished: number; attention: number; review: number; sync_issues: number; transfers: number; can_correct: boolean;
   present: { shift_id: string; employee_id: string; employee_name: string; position: string | null; project_id: string; project_name: string; started_at: string; on_break_since: string | null }[];

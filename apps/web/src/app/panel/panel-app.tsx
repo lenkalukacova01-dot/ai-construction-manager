@@ -374,7 +374,7 @@ function Pair({ pending, onPaired }: { pending: number; onPaired: () => Promise<
   return (
     <form onSubmit={submit} className="m-auto flex w-full max-w-lg flex-col gap-5 rounded-3xl bg-white p-8 shadow-sm">
       <h1 className="text-3xl font-bold">Dochádzkový panel</h1>
-      <p className="text-lg text-slate-600">Tablet ešte nie je spárovaný. V aplikácii otvorte <b>Dochádzka → Tablety a PIN</b>, pridajte tablet a prepíšte sem kód.</p>
+      <p className="text-lg text-slate-600">Tablet ešte nie je spárovaný. V aplikácii otvorte <b>Dochádzka → Tablety</b>, pridajte tablet a prepíšte sem kód.</p>
       <label className="flex flex-col gap-2 text-lg font-semibold">Párovací kód
         <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} required minLength={8} maxLength={9} autoCapitalize="characters" autoComplete="off" spellCheck={false}
           placeholder="ABCD-2345" className={cx(panelInput, "text-center text-3xl font-bold tracking-widest")} /></label>

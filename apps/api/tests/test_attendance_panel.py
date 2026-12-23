@@ -605,3 +605,65 @@ async def test_photo_list_and_manual_delete(client, s3, monkeypatch):
         oid,
     )
     assert dict(log) == {hr.id: 2, owner.id: 2}
+
+
+# ------------------------------------------------------------ zoznam, export a posielanie PIN kódov
+async def test_pin_list_export_and_sharing(client):
+    from urllib.parse import unquote
+
+    from openpyxl import load_workbook
+
+    owner, oid, a, _, w = await setup(client, 9100014)
+    hr = await invite_and_join(client, owner, oid, "hr")
+    site = await invite_and_join(client, owner, oid, "site_manager", [a])
+    stranger, *_ = await setup(client, 9100015)
+    second = (await add_employee(client, owner, oid, "Žofia", "Ťažká"))["id"]
+    base = f"/organizations/{oid}/attendance/panel/pins"
+    first = await pin_for(client, owner, w)
+    assert await call(client, hr, "POST", f"{base}/issue-missing") == {"issued": 1}  # doterajší PIN ostáva
+    assert await call(client, owner, "POST", f"{base}/issue-missing") == {"issued": 0}
+    codes = {r["employee_id"]: r["pin"] for r in await call(client, owner, "POST", f"{base}/reveal")}
+    assert codes[w] == first and len(codes[second]) == 4
+
+    share = f"/employees/{second}/attendance-pin/share"
+    sms = {"channel": "sms", "to": "0905 123 456"}
+    for who, code in ((hr, 403), (site, 403), (stranger, 404)):
+        await call(client, who, "POST", f"{base}/reveal", code)
+        await call(client, who, "POST", f"{base}/export", code)
+        await call(client, who, "POST", share, 403, json=sms)
+    await call(client, owner, "POST", share, 422, json={**sms, "to": "12 34 5"})
+    await call(client, owner, "POST", share, 422, json={"channel": "email", "to": "bez-zavinaca"})
+
+    out = await call(client, owner, "POST", share, json=sms)
+    assert out["to"] == "+421905123456" and codes[second] in out["text"] and out["qr"].startswith("data:image/svg+xml")
+    assert out["text"].isascii() and len(out["text"]) <= 160 and unquote(out["link"]) == f"sms:+421905123456?&body={out['text']}"
+    row = {r["employee_id"]: r for r in await call(client, owner, "GET", base)}[second]
+    assert (row["phone"], row["shared_via"]) == ("+421905123456", "sms")  # nový kontakt je v karte zamestnanca
+    assert {r["phone"] for r in await call(client, hr, "GET", base)} == {None}
+    mail = await call(client, owner, "POST", share, json={"channel": "email", "to": "zofia@example.test"})
+    assert mail["link"].startswith("mailto:zofia@example.test?subject=") and codes[second] in unquote(mail["link"]) and mail["qr"] is None
+    row = {r["employee_id"]: r for r in await call(client, owner, "GET", base)}[second]
+    assert (row["phone"], row["email"], row["shared_via"]) == ("+421905123456", "zofia@example.test", "email")
+    await pin_for(client, hr, second)  # nový PIN zruší značku o poslaní
+    assert {r["employee_id"]: r for r in await call(client, owner, "GET", base)}[second]["shared_at"] is None
+
+    r = await call(client, owner, "POST", f"{base}/export", params={"format": "xlsx"})
+    cells = [[c.value for c in line] for line in load_workbook(io.BytesIO(r.content)).active.iter_rows(min_row=4)]
+    assert [first] == [c[2] for c in cells if c[2] == first] and len(cells) == 2
+    r = await call(client, owner, "POST", f"{base}/export")
+    assert r.content.startswith(b"%PDF") and "no-store" in r.headers["cache-control"]
+    log = sql("SELECT action, new_values::text FROM core.audit_logs WHERE table_name = 'pins' AND organization_id = %s", oid)
+    assert sum(x[0] == "EXPORT" for x in log) == 4 and not any(p in x[1] for x in log for p in codes.values())
+
+
+async def test_phone_formats():
+    from fastapi import HTTPException
+
+    from app.pin_share import phone_e164
+
+    for v in ("0905 123 456", "+421 905 123 456", "00421905123456", "905123456", "0905/123-456"):
+        assert phone_e164(v) == "+421905123456"
+    assert phone_e164("+420 601 123 456") == "+420601123456"
+    for v in ("123", "+0905123456", "+42190512345678901"):
+        with pytest.raises(HTTPException):
+            phone_e164(v)

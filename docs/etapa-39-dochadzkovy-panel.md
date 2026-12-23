@@ -23,13 +23,25 @@ záznam čaká v časti **Na kontrolu**. Žiadosti a osobné údaje sú dostupn�
 | Na kontrolu | nepotvrdený PIN, záznamy staršie ako 7 dní, nezaradené záznamy |
 | Preloženia | pridelenie na stavby a žiadosti; schvaľuje vedúci cieľovej stavby |
 | Fotky | uložené fotky, ich veľkosť a mazanie po jednej aj hromadne |
-| Tablety a PIN | párovanie a odpojenie tabletov, vydanie PIN kódov, pravidlá smien, fotografovanie |
+| PIN kódy | zoznam zamestnancov, vydanie a zobrazenie PIN kódov, poslanie cez SMS alebo e-mail, export |
+| Tablety | párovanie a odpojenie tabletov, pravidlá smien, fotografovanie |
 
 Oprava vždy žiada dôvod. Pôvodný záznam sa neprepíše ani nezmaže, iba prestane platiť a ostane v histórii.
 
+## Poslanie PIN kódu zamestnancovi
+
+Robí iba vlastník v časti **Dochádzka → PIN kódy**. Aplikácia správu predvyplní, odosiela sa z vášho zariadenia, takže nie je potrebná platená SMS brána.
+
+- **SMS z mobilu:** otvorte aplikáciu na firemnom mobile, pri zamestnancovi ťuknite na SMS a potom na „Otvoriť SMS“. Správu odošlite.
+- **SMS z počítača:** na obrazovke sa ukáže QR kód. Naskenujte ho fotoaparátom firemného mobilu, otvorí sa pripravená SMS.
+- **E-mail:** otvorí sa nová správa vo vašom poštovom programe.
+- Aplikácia nevie, či ste správu naozaj odoslali, preto ukazuje „pripravené“. Nový PIN túto značku zruší.
+- Telefón alebo e-mail, ktorý pri posielaní zadáte, sa uloží do karty zamestnanca.
+- Export v PDF a Exceli obsahuje čitateľné PIN kódy. Po odovzdaní ho zmažte alebo skartujte. Každé zobrazenie, poslanie aj export je v audite.
+
 ## Nastavenie Android tabletu
 
-1. V aplikácii otvorte na **svojom počítači** Dochádzka → Tablety a PIN, pridajte tablet a nechajte si zobraziť kód (platí 15 minút).
+1. V aplikácii otvorte na **svojom počítači** Dochádzka → Tablety, pridajte tablet a nechajte si zobraziť kód (platí 15 minút).
 2. Na tablete otvorte v **Chrome** adresu aplikácie s koncovkou `/panel` a prepíšte kód. **Na tablete sa neprihlasujte svojím účtom.**
 3. V ponuke Chrome vyberte **Pridať na plochu** a panel otvárajte cez túto ikonu.
 4. Ak budete fotiť, povoľte pri prvom príchode kameru natrvalo.
@@ -40,7 +52,7 @@ Oprava vždy žiada dôvod. Pôvodný záznam sa neprepíše ani nezmaže, iba p
 6. PIN zariadenia dajte iba vedúcemu. Tablet nechajte v nabíjačke a s automatickými aktualizáciami Chrome.
 7. V paneli dole v časti **Ochrana údajov a tablet** skontrolujte, že práca bez signálu je „pripravená“.
 
-Stratený tablet odpojte v časti Tablety a PIN. Prestane fungovať hneď, ako sa pripojí na internet. Neodoslané záznamy treba potom doplniť ručne.
+Stratený tablet odpojte v časti Tablety. Prestane fungovať hneď, ako sa pripojí na internet. Neodoslané záznamy treba potom doplniť ručne.
 Údaje prehliadača na tablete nemažte, kým panel ukazuje neodoslané záznamy.
 
 ## Fotografie a ochrana údajov

@@ -291,7 +291,7 @@ export function Info({ state, queue, onBack }: { state: PanelState; queue: Queue
         <p>Práca bez signálu: {canCache === null ? "zisťujem…" : canCache ? "pripravená" : "zatiaľ nepripravená, nechajte panel otvorený s pripojením"}</p>
         <p>Neodoslané záznamy: {queue.length}</p>
         <ul>{queue.map((q) => <li key={q.id} className={cx("py-1", q.error && "text-red-700")}>{name(q.body.employee_id)} · {KIND_LABEL[q.body.kind]} · {dmy(q.body.occurred_at)} {hhmm(q.body.occurred_at, state.timezone)}{q.error && ` · ${q.error}`}</li>)}</ul>
-        <p className="text-base text-slate-500">Tablet sa odpája alebo presúva na inú stavbu v aplikácii: Dochádzka → Tablety a PIN.</p>
+        <p className="text-base text-slate-500">Tablet sa odpája alebo presúva na inú stavbu v aplikácii: Dochádzka → Tablety.</p>
       </section>
     </Screen>
   );

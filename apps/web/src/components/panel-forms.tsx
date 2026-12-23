@@ -1,7 +1,7 @@
 "use client";
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useState } from "react";
 import {
-  addTablet, correctEvent, createTransfer, decideTransfer, issuePin, newTabletCode, revealPin, savePanelSettings, updateTablet, type SecretState,
+  addTablet, correctEvent, createTransfer, decideTransfer, issuePin, newTabletCode, savePanelSettings, updateTablet, type SecretState,
 } from "@/app/(app)/panel-actions";
 import { KIND_LABEL, type Device, type EventKind, type PanelSettings } from "@/lib/types-panel";
 import { FormMessage } from "./form-message";
@@ -119,20 +119,6 @@ export const PinButton = ({ employeeId, has }: { employeeId: string; has: boolea
   <SecretButton action={issuePin} fields={{ employee_id: employeeId }} label={has ? "Vydať nový PIN" : "Vydať PIN"} secretLabel="PIN pracovníka"
     confirm={has ? "Doterajší PIN prestane platiť. Vydať nový?" : undefined} />
 );
-/** Odkrytie PIN kódu pre vlastníka. Po 30 sekundách sa sám skryje. */
-export function RevealPin({ employeeId }: { employeeId: string }) {
-  const [shown, setShown] = useState<{ pin?: string; message?: string }>({});
-  const [pending, start] = useTransition();
-  useEffect(() => { if (!shown.pin) return; const t = window.setTimeout(() => setShown({}), 30_000); return () => clearTimeout(t); }, [shown]);
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {shown.pin && <span role="status" aria-label="PIN pracovníka" className="rounded-lg bg-navy-950 px-3 py-1.5 text-lg font-bold tracking-widest text-white">{shown.pin}</span>}
-      <Button type="button" variant="ghost" disabled={pending} onClick={() => (shown.pin ? setShown({}) : start(async () => setShown(await revealPin(employeeId))))}>
-        {pending ? "Pracujem…" : shown.pin ? "Skryť" : "Zobraziť PIN"}</Button>
-      {shown.message && <p role="alert" className="basis-full text-sm text-crit-600">{shown.message}</p>}
-    </div>
-  );
-}
 export function TabletRow({ d, projects }: { d: Device; projects: Opt[] }) {
   const [edit, setEdit] = useState(false);
   if (!edit) return <Button variant="ghost" onClick={() => setEdit(true)}>Upraviť…</Button>;

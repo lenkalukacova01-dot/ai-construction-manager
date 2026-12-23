@@ -1,5 +1,6 @@
 """Schémy dochádzkového panela (tablet na stavbe) a jeho správy v kancelárii."""
 
+import re
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -178,11 +179,37 @@ class PinRow(BaseModel):
     changed_by_employee: bool
     projects: str | None
     can_reveal: bool  # PIN si môže zobraziť iba vlastník firmy
+    phone: str | None  # kontakt vidí iba vlastník, ostatní ho tu dostanú prázdny
+    email: str | None
+    shared_at: datetime | None
+    shared_via: Literal["sms", "email"] | None
 
 
 class PinOut(BaseModel):
     employee_id: UUID
     pin: str
+
+
+class PinShareIn(StrictModel):
+    channel: Literal["sms", "email"]
+    to: str = Field(min_length=5, max_length=254)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.channel == "email" and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", self.to):
+            raise ValueError("E-mailová adresa nie je správna.")
+        return self
+
+
+class PinShareOut(BaseModel):
+    to: str
+    text: str
+    link: str  # sms: alebo mailto: s predvyplnenou správou
+    qr: str | None  # SMS na naskenovanie firemným mobilom
+
+
+class PinsIssued(BaseModel):
+    issued: int
 
 
 class Present(BaseModel):
