@@ -154,6 +154,13 @@ async def test_idempotency_and_offline(client):
     await op(client, owner, oid, "issue", wh, m, 1, project_id=p["id"], occurred_at=old, expect=422)
     cat = await call(client, owner, "GET", f"/organizations/{oid}/stock/catalog")
     assert D(cat["places"][0]["quantity"]) == 6 and len(cat["materials"][0]["token"]) == 24 and cat["projects"][0]["id"] == p["id"]
+    # Súbežné opakovania sa nesmú navzájom zablokovať (deadlock vznikal približne v 1 z 30 kôl).
+    m2 = (await material(client, owner, oid, code="SO-RACE"))["id"]
+    for _ in range(60):
+        same = str(uuid4())
+        results = await asyncio.gather(*(op(client, owner, oid, "receive", wh, m2, 1, op_id=same, unit_price="2") for _ in range(5)))
+        assert sum(not r["repeated"] for r in results) == 1
+    assert (await level(client, owner, oid, wh, m2))[0] == 60
 
 
 async def test_approval_roles_and_confirmation(client):
