@@ -6,9 +6,11 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.concurrency import run_in_threadpool
 from psycopg import AsyncConnection
 
 from ..deps import user_db
+from ..order_pdf import build_order_pdf
 from ..schemas_procurement import (
     CancelIn,
     DecisionIn,
@@ -35,6 +37,7 @@ from ..schemas_procurement import (
     VersionIn,
 )
 from ..sqlutil import versioned_update
+from .finance import file_stub
 from .workforce import _has, _org_member
 
 router = APIRouter(tags=["Dodávatelia a objednávky"])
@@ -308,6 +311,23 @@ async def create_order(project_id: UUID, body: OrderIn, conn: AsyncConnection = 
 @router.get("/purchase-orders/{order_id}", response_model=OrderDetail, summary="Detail objednávky")
 async def get_order(order_id: UUID, conn: AsyncConnection = Depends(user_db)) -> OrderDetail:
     return await _order(conn, order_id)
+
+
+async def render_order(conn: AsyncConnection, o: OrderDetail) -> tuple[str, bytes]:
+    row = await (await conn.execute(
+        "SELECT to_jsonb(g) AS org, to_jsonb(s) AS supplier, l.image AS logo FROM procurement.purchase_orders o"
+        " JOIN core.organizations g ON g.id = o.organization_id LEFT JOIN procurement.suppliers s ON s.id = o.supplier_id"
+        " LEFT JOIN core.organization_logos l ON l.organization_id = g.id WHERE o.id = %s", [o.id])).fetchone()
+    body = await run_in_threadpool(build_order_pdf, o, row["org"], row["supplier"] or {"name": o.supplier_name},
+                                   bytes(row["logo"]) if row["logo"] else None)
+    return f"objednavka-{file_stub(o.number or 'navrh')}.pdf", body
+
+
+@router.get("/purchase-orders/{order_id}/pdf", summary="Objednávka v PDF pre dodávateľa", response_class=Response,
+            responses={200: {"content": {"application/pdf": {}}}})
+async def order_pdf(order_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+    name, body = await render_order(conn, await _order(conn, order_id))
+    return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.patch("/purchase-orders/{order_id}", response_model=OrderDetail, summary="Upraviť návrh objednávky")

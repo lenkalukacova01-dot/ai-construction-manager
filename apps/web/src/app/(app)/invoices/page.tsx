@@ -5,7 +5,7 @@ import { getActiveMembership } from "@/lib/session";
 import { can, canAny } from "@/lib/permissions";
 import type { Page, Project } from "@/lib/types";
 import type { Invoice } from "@/lib/types-finance";
-import { Card, EmptyState, PageHeader, cx } from "@/components/ui";
+import { Button, Card, EmptyState, Field, Input, PageHeader, Select, cx } from "@/components/ui";
 import { InvoiceTable } from "./invoice-table";
 import { NewInvoiceForm } from "./invoice-forms";
 
@@ -33,11 +33,15 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   ]);
   const projectOptions = (projects?.items ?? []).filter((p) => p.status !== "archived")
     .map((p) => ({ id: p.id, label: `${p.project_number} · ${p.name}` }));
+  const exportQuery = new URLSearchParams(Object.entries(query).filter((x): x is [string, string] => !!x[1] && x[0] !== "limit"));
+  const now = new Date();
+  const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
   return (
     <>
       <PageHeader title="Faktúry" subtitle="Prijaté a vydané faktúry, úhrady a splatnosti" />
       <div className="grid gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2" title={`Faktúry (${invoices.length})`}>
+        <Card className="xl:col-span-2" title={`Faktúry (${invoices.length})`}
+          actions={invoices.length > 0 && <a className="text-sm font-semibold text-accent-700 hover:underline" href={`/invoices/export?${exportQuery}`}>Stiahnuť Excel</a>}>
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {FILTERS.map((x) => (
               <a key={x.key} href={x.key ? `?f=${x.key}` : "?"} aria-current={f === x.key ? "page" : undefined}
@@ -55,9 +59,21 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
             ? <EmptyState title="Žiadne faktúry" text="Vytvorte návrh faktúry. Po schválení sa prijatá faktúra zapíše ako náklad stavby." />
             : <InvoiceTable invoices={invoices} showProject />}
         </Card>
-        {canWrite && projectOptions.length > 0 && (
-          <Card title="Nová faktúra"><NewInvoiceForm projects={projectOptions} /></Card>
-        )}
+        <div className="flex flex-col gap-6">
+          {canWrite && projectOptions.length > 0 && (
+            <Card title="Nová faktúra"><NewInvoiceForm projects={projectOptions} /></Card>
+          )}
+          {can(membership, "invoice.read.all") && (
+            <Card title="Balík pre účtovníčku">
+              <p className="mb-4 text-sm text-slate-600">Jeden ZIP za mesiac: faktúry, rekapitulácia DPH a úhrady v Exceli, vydané faktúry v PDF a dochádzka.</p>
+              <form action="/invoices/accountant-package" method="get" className="flex flex-col gap-3">
+                <Field label="Mesiac" name="month" hint="Faktúry sa zaradia podľa dátumu dodania."><Input name="month" type="month" required defaultValue={lastMonth} /></Field>
+                <Field label="Obsah" name="pdf"><Select name="pdf" defaultValue="true"><option value="true">Tabuľky aj PDF faktúry</option><option value="false">Iba tabuľky</option></Select></Field>
+                <Button type="submit" variant="secondary" className="self-start">Stiahnuť balík</Button>
+              </form>
+            </Card>
+          )}
+        </div>
       </div>
       {can(membership, "invoice.read.all") && <p className="mt-4 text-sm text-slate-500"><a className="text-accent-700 hover:underline" href="/cash-flow">Cash flow firmy →</a></p>}
     </>

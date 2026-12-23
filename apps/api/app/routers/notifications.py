@@ -3,7 +3,6 @@
 Frontu plnia triggre v databáze (žiadosti o neprítomnosť, objednávky) a funkcia pre končiace doklady.
 Príjemcovia sa určujú rovnakými funkciami oprávnení ako v aplikácii."""
 import hmac
-import smtplib
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -26,6 +25,9 @@ class NotificationPrefs(StrictModel):
     email_purchase: bool = True
     email_quality: bool = True
     email_chat: bool = True
+    email_tasks: bool = True
+    email_finance: bool = True
+    email_sites: bool = True
     push_enabled: bool = True
 
 
@@ -41,7 +43,8 @@ class RunResult(StrictModel):
 async def get_prefs(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> NotificationPrefs:
     await _org_member(conn, org_id)
     row = await (await conn.execute(
-        "SELECT email_leave, email_hr_expiry, email_purchase, email_quality, email_chat, push_enabled FROM core.notification_prefs"
+        "SELECT email_leave, email_hr_expiry, email_purchase, email_quality, email_chat,"
+        " email_tasks, email_finance, email_sites, push_enabled FROM core.notification_prefs"
         " WHERE organization_id = %s AND user_id = auth.uid()", [org_id])).fetchone()
     return NotificationPrefs(**row) if row else NotificationPrefs()
 
@@ -51,12 +54,15 @@ async def put_prefs(org_id: UUID, body: NotificationPrefs, conn: AsyncConnection
     await _org_member(conn, org_id)
     await conn.execute(
         "INSERT INTO core.notification_prefs (organization_id, user_id, email_leave, email_hr_expiry, email_purchase,"
-        " email_quality, email_chat, push_enabled) VALUES (%s, auth.uid(), %s, %s, %s, %s, %s, %s)"
+        " email_quality, email_chat, email_tasks, email_finance, email_sites, push_enabled)"
+        " VALUES (%s, auth.uid(), %s, %s, %s, %s, %s, %s, %s, %s, %s)"
         " ON CONFLICT (organization_id, user_id) DO UPDATE SET"
         " email_leave = EXCLUDED.email_leave, email_hr_expiry = EXCLUDED.email_hr_expiry,"
         " email_purchase = EXCLUDED.email_purchase, email_quality = EXCLUDED.email_quality, email_chat = EXCLUDED.email_chat,"
+        " email_tasks = EXCLUDED.email_tasks, email_finance = EXCLUDED.email_finance, email_sites = EXCLUDED.email_sites,"
         " push_enabled = EXCLUDED.push_enabled, updated_at = now()",
-        [org_id, body.email_leave, body.email_hr_expiry, body.email_purchase, body.email_quality, body.email_chat, body.push_enabled])
+        [org_id, body.email_leave, body.email_hr_expiry, body.email_purchase, body.email_quality, body.email_chat,
+         body.email_tasks, body.email_finance, body.email_sites, body.push_enabled])
     return await get_prefs(org_id, conn)
 
 
@@ -77,26 +83,15 @@ async def run_notifications(batch: int = 100) -> RunResult:
         await conn.execute("SELECT stock.run_daily()")       # minimálne zásoby, zmeškané inventúry, nepotvrdené výdaje
         await conn.execute("SELECT passport.run_daily()")    # pas budovy: revízie a končiace záruky
         await conn.execute("SELECT attendance.run_daily()")  # dochádzkový panel: smeny bez odchodu
+        await conn.execute("SELECT outbound.run_daily()")   # termíny úloh, faktúry, denník, hodiny
         await conn.execute("SELECT core.run_retention()")   # lehoty uchovávania (GDPR) vrátane starých upozornení
     await delete_expired_photos()        # fotografie z tabletov po lehote uchovávania
     push_sent, push_failed = await push.deliver_pending(500)   # push nezávisí od e-mailu
     if not mailer.configured():
-        raise HTTPException(503, "Odosielanie e-mailov nie je nastavené (ACM_SMTP_HOST, ACM_SMTP_FROM). E-maily čakajú vo fronte.")
-    async with service_transaction() as conn:
-        rows = await (await conn.execute("SELECT * FROM core.claim_emails(%s)", [batch])).fetchall()
-    base = get_settings().public_app_url.rstrip("/")
-    messages = [mailer.build_message(r["to_email"], r["to_name"], r["subject"], r["body"],
-                                     base + r["link_path"] if r["link_path"] else None, external=r["external"]) for r in rows]
-    try:
-        results = await mailer.send_batch(messages) if messages else []
-    except (OSError, smtplib.SMTPException) as e:
-        # Spojenie zlyhalo: celá dávka sa vráti do fronty s odkladom (po 5 pokusoch ostane ako neúspešná).
-        results = [f"{type(e).__name__}: {e}"[:500]] * len(rows)
-    async with service_transaction() as conn:
-        for r, err in zip(rows, results, strict=True):
-            await conn.execute("SELECT core.finish_email(%s, %s, %s)", [r["id"], err is None, err])
-    return RunResult(queued_expiry=queued, sent=sum(e is None for e in results), failed=sum(e is not None for e in results),
-                     push_sent=push_sent, push_failed=push_failed)
+        raise HTTPException(503, "Odosielanie e-mailov nie je nastavené (ACM_SMTP_HOST, ACM_SMTP_FROM, ACM_SMTP_PASSWORD)."
+            " E-maily čakajú vo fronte.")
+    sent, failed = await mailer.deliver_pending(batch)
+    return RunResult(queued_expiry=queued, sent=sent, failed=failed, push_sent=push_sent, push_failed=push_failed)
 
 
 @router.get("/internal/notifications/run", response_model=RunResult, summary="Plánovaná úloha: odoslať upozornenia (cron)")

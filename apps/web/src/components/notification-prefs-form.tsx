@@ -4,11 +4,14 @@ import { saveNotificationPrefs } from "@/app/(app)/hr-actions";
 import { SubmitButton } from "./submit-button";
 import { FormMessage } from "./form-message";
 
-export type Prefs = { email_leave: boolean; email_hr_expiry: boolean; email_purchase: boolean; email_quality: boolean; email_chat: boolean; push_enabled: boolean };
+export type Prefs = { email_leave: boolean; email_hr_expiry: boolean; email_purchase: boolean; email_quality: boolean; email_chat: boolean; email_tasks: boolean; email_finance: boolean; email_sites: boolean; push_enabled: boolean };
 const ROWS: [keyof Prefs, string, string][] = [
   ["email_leave", "Neprítomnosti", "Nová žiadosť, ktorú môžete schváliť, a rozhodnutie o vašej žiadosti."],
   ["email_hr_expiry", "Končiace doklady", "Školenia, preukazy a prehliadky, ktorým končí platnosť (vaše alebo tie, ktoré spravujete)."],
   ["email_purchase", "Objednávky", "Objednávka čakajúca na vaše schválenie a rozhodnutie o vašej objednávke."],
+  ["email_tasks", "Úlohy", "Nová, zmenená alebo dokončená úloha a blížiaci sa či zmeškaný termín."],
+  ["email_finance", "Faktúry", "Faktúra na schválenie, blížiaca sa splatnosť a neuhradené faktúry po splatnosti."],
+  ["email_sites", "Denník a dochádzka", "Chýbajúci alebo nepodpísaný denník, hodiny čakajúce na schválenie a vrátené hodiny."],
   ["email_chat", "Chat", "Nová správa v konverzácii (najviac jeden e-mail za hodinu na konverzáciu; stlmené konverzácie nie)."],
   ["email_quality", "Kvalita a BOZP", "Nedostatok, ktorý vám pridelili alebo vrátili, a nové hlásenie BOZP na stavbe, ktorú vediete."],
 ];

@@ -53,6 +53,10 @@ INVOICE_UPDATABLE = {"number", "partner_name", "partner_ico", "partner_dic", "pa
 LINE_COLS = "id, position, description, quantity, unit, unit_price, vat_rate, budget_code, cost_type, net_amount"
 
 
+def file_stub(value: str) -> str:
+    return "".join(c if c.isascii() and (c.isalnum() or c in "-_") else "-" for c in value)[:80]
+
+
 async def _invoice(conn: AsyncConnection, invoice_id: UUID) -> Invoice:
     row = await (await conn.execute(INVOICE_SELECT + " WHERE i.id = %s", [invoice_id])).fetchone()
     if row is None:
@@ -232,20 +236,24 @@ async def delete_marks(invoice_id: UUID, conn: AsyncConnection = Depends(user_db
     return await _detail(conn, invoice_id)
 
 
-@router.get("/invoices/{invoice_id}/pdf", summary="PDF vydanej faktúry s pečiatkou a podpisom", response_class=Response,
-            responses={200: {"content": {"application/pdf": {}}}})
-async def invoice_pdf(invoice_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
-    inv = await _detail(conn, invoice_id)
+async def render_invoice(conn: AsyncConnection, inv: InvoiceDetail) -> tuple[str, bytes]:
+    """PDF vydanej faktúry a názov súboru (stiahnutie, odoslanie odberateľovi, balík pre účtovníčku)."""
     if inv.direction != Direction.issued:
         raise HTTPException(409, "PDF sa vytvára iba pre vydané faktúry. Prijatú faktúru nájdete v dokumentoch.")
     row = await (await conn.execute(
         "SELECT coalesce(m.supplier, to_jsonb(o)) AS supplier, l.image AS logo"
         " FROM finance.invoices i JOIN core.organizations o ON o.id = i.organization_id"
         " LEFT JOIN finance.invoice_marks m ON m.invoice_id = i.id"
-        " LEFT JOIN core.organization_logos l ON l.organization_id = o.id WHERE i.id = %s", [invoice_id])).fetchone()
+        " LEFT JOIN core.organization_logos l ON l.organization_id = o.id WHERE i.id = %s", [inv.id])).fetchone()
     body = await run_in_threadpool(build_invoice_pdf, inv, row["supplier"], bytes(row["logo"]) if row["logo"] else None)
-    stub = "".join(c if c.isascii() and (c.isalnum() or c in "-_") else "-" for c in inv.number or "navrh")
-    return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="faktura-{stub}.pdf"'})
+    return f"faktura-{file_stub(inv.number or 'navrh')}.pdf", body
+
+
+@router.get("/invoices/{invoice_id}/pdf", summary="PDF vydanej faktúry s pečiatkou a podpisom", response_class=Response,
+            responses={200: {"content": {"application/pdf": {}}}})
+async def invoice_pdf(invoice_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+    name, body = await render_invoice(conn, await _detail(conn, invoice_id))
+    return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 # ------------------------------------------------------------ úhrady

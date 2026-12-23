@@ -144,7 +144,7 @@ async def test_invoice_marks_and_pdf(client):
     await mark(outsider, 404, signature=SIG)
     assert (await put_stamp(client, owner, oid)).status_code == 204
     text, images = await get_pdf()
-    assert images == 0 and "Pečiatka" not in text
+    assert images == 1 and "Pečiatka" not in text            # jediný obrázok je platobný QR kód
 
     inv = await mark(owner, 201, signature=SIG, use_stamp=True)
     assert inv["marks"]["signature"] and inv["marks"]["stamp"] and inv["marks"]["created_by_name"] == "Ján Vlastník"
@@ -156,7 +156,7 @@ async def test_invoice_marks_and_pdf(client):
     for part in (inv["number"], "Žilinský odberateľ", "Hlavná 1, 010 01 Žilina", "15 438,17", "2 933,25", "K úhrade: 18 371,49 EUR",
                  "Pečiatka a podpis: Ján Vlastník"):
         assert part in flat, (part, flat)
-    assert images >= 2
+    assert images >= 3                                       # QR kód, podpis a pečiatka
 
     # Zmena pečiatky ani údajov firmy podpísanú faktúru nezmení.
     org = (await client.get(f"{API}/organizations/{oid}", headers=owner.headers)).json()
@@ -164,7 +164,7 @@ async def test_invoice_marks_and_pdf(client):
     r = await client.patch(f"{API}/organizations/{oid}", headers=owner.headers, json={"version": org["version"], "city": "Nové Mesto"})
     assert r.status_code == 200, r.text
     text, images = await get_pdf()
-    assert images >= 2 and "Nové Mesto" not in text
+    assert images >= 3 and "Nové Mesto" not in text
 
     # Odstránenie a nový podpis bez pečiatky; audit zachytí obe zmeny bez obrázkov.
     assert (await client.delete(url + "/marks", headers=sm.headers)).status_code == 403
