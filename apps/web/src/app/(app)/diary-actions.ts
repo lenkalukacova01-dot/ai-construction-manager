@@ -178,12 +178,12 @@ export async function deletePhoto(_: FormState | undefined, fd: FormData): Promi
 }
 
 // ------------------------------------------------------------------ zdieľanie
-export type ShareResult = FormState & { token?: string };
+export type ShareResult = FormState & { token?: string; shareId?: string };
 
 export async function createShare(_: ShareResult | undefined, fd: FormData): Promise<ShareResult> {
   const projectId = id(fd, "project_id");
   try {
-    const r = await api<{ token: string }>(`/projects/${projectId}/diary/shares`, {
+    const r = await api<{ id: string; token: string }>(`/projects/${projectId}/diary/shares`, {
       method: "POST",
       body: {
         label: text(fd, "label") ?? "", date_from: text(fd, "date_from"), date_to: text(fd, "date_to"),
@@ -191,7 +191,7 @@ export async function createShare(_: ShareResult | undefined, fd: FormData): Pro
       },
     });
     revalidatePath(`/projects/${projectId}/diary`);
-    return { ok: true, message: "Odkaz bol vytvorený. Skopírujte si ho teraz, neskôr sa už nezobrazí.", token: r.token };
+    return { ok: true, message: "Odkaz bol vytvorený. Pošlite alebo skopírujte ho teraz, neskôr sa už nezobrazí.", token: r.token, shareId: r.id };
   } catch (err) {
     return toFormState(err);
   }

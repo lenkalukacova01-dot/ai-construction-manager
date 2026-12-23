@@ -4,7 +4,7 @@ import { api, toFormState, type FormState } from "@/lib/api";
 import { getActiveMembership } from "@/lib/session";
 import type { InvitationCreatedResponse } from "./types";
 
-export async function inviteUser(_: FormState | undefined, fd: FormData): Promise<FormState & { acceptUrl?: string }> {
+export async function inviteUser(_: FormState | undefined, fd: FormData): Promise<FormState & { acceptUrl?: string; inviteId?: string }> {
   const { membership } = await getActiveMembership();
   try {
     const res = await api<InvitationCreatedResponse>(`/organizations/${membership.organization_id}/invitations`, {
@@ -12,7 +12,7 @@ export async function inviteUser(_: FormState | undefined, fd: FormData): Promis
       body: { email: String(fd.get("email") ?? "").trim(), role_id: String(fd.get("role_id") ?? "") },
     });
     revalidatePath("/settings/users");
-    return { ok: true, message: `Pozvánka pre ${res.email} bola vytvorená. Kým nie je zapnuté odosielanie e-mailov, pošlite pozvanému tento odkaz:`, acceptUrl: res.accept_url };
+    return { ok: true, message: `Pozvánka pre ${res.email} bola vytvorená. Pošlite ju hneď, odkaz sa neskôr už nezobrazí.`, acceptUrl: res.accept_url, inviteId: res.id };
   } catch (e) {
     return toFormState(e);
   }

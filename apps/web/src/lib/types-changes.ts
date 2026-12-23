@@ -30,10 +30,5 @@ export type ProjectChanges = {
   items: ChangeSummary[];
   can_write: boolean;
 };
-export type PendingApproval = {
-  step_id: string; entity_type: string; entity_id: string; project_id: string; project_number: string; project_name: string; number: number;
-  code: string; title: string; total_net: string; currency: string; days_extension: number; step_label: string; step_position: number;
-  steps_total: number; submitted_at: string | null; submitted_by_name: string | null; version: number;
-};
 export type Workflow = { id: string; entity_type: string; name: string; min_amount: string; is_active: boolean; version: number; steps: { position: number; role_code: string; label: string }[] };
 export type Workflows = { workflows: Workflow[]; roles: { code: string; name: string }[]; can_manage: boolean };

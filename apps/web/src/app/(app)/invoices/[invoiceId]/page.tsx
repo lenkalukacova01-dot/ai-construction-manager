@@ -9,6 +9,8 @@ import { COST_TYPE_LABEL, type Budget, type BudgetDetail } from "@/lib/types-eco
 import { DIRECTION_LABEL, METHOD_LABEL, PAYMENT_STATE_LABEL, STATUS_LABEL, VAT_MODE_LABEL, type InvoiceDetail } from "@/lib/types-finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
+import { SendHistory, SendPanel } from "@/components/send-panel";
+import type { SendOptions } from "@/lib/types-outbound";
 import { InkImage } from "@/components/signature-pad";
 import { approveInvoice, deleteInvoice, deleteInvoiceLine, deletePayment, unmarkInvoice } from "../finance-actions";
 import { CancelForm, LineForm, PaymentForm } from "../invoice-forms";
@@ -40,6 +42,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
       if (approved) codes = (await api<BudgetDetail>(`/budgets/${approved.id}`)).items.map((i) => ({ code: i.code, name: i.name }));
     } catch { /* bez prístupu k rozpočtu sa kód zadá ručne */ }
   }
+  const send = !received && inv.status === "approved" ? await api<SendOptions>(`/send/invoice/${inv.id}`).catch(() => null) : null;
   const title = `${DIRECTION_LABEL[inv.direction]} faktúra ${inv.number ?? "(návrh)"}`;
   return (
     <>
@@ -48,7 +51,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
       <p className="-mt-3 mb-5 text-sm"><Link className="text-accent-700 hover:underline" href={`/projects/${inv.project_id}/invoices`}>← Faktúry stavby</Link></p>
       {inv.status === "cancelled" && <div className="mb-4"><Alert tone="warn">Faktúra je stornovaná: {inv.cancel_reason}</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="flex flex-col gap-6 xl:col-span-2">
+        <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
           <Card title="Údaje faktúry">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
               <div><dt className="text-slate-500">{received ? "Dodávateľ" : "Odberateľ"}</dt><dd className="font-medium">{inv.partner_name}</dd></div>
@@ -132,7 +135,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
           )}
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           {!received && (
             <Card title="PDF faktúry">
               {/* Bežný odkaz: ide o stiahnutie súboru, nie o prechod v aplikácii. */}
@@ -140,6 +143,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
                 {draft ? "Stiahnuť návrh v PDF" : "Stiahnuť PDF"}
               </a>
               {!draft && !inv.partner_address && <p className="mt-2 text-xs text-slate-500">Faktúra nemá zapísanú adresu odberateľa, v PDF bude chýbať.</p>}
+            </Card>
+          )}
+          {send && (
+            <Card title={inv.overdue ? "Poslať pripomienku" : "Poslať odberateľovi"}>
+              <SendPanel kind="invoice" subjectId={inv.id} options={send} openLabel={inv.overdue ? "Poslať pripomienku" : "Poslať faktúru"} />
+              <SendHistory items={send.history} />
             </Card>
           )}
           {!received && draft && inv.can_edit && <Card title="Odberateľ"><PartnerAddressForm key={inv.version} invoiceId={inv.id} version={inv.version} address={inv.partner_address} /></Card>}

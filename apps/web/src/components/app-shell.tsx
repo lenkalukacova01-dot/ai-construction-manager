@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Building2, GitBranch, Stamp, MessageCircle, CalendarDays, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, QrCode, ReceiptText, ScanLine, ScrollText, ShieldCheck, Sparkles, Bot, ShoppingCart, TrendingUp, Truck, Users, Van, Warehouse } from "lucide-react";
+import { Bell, Building2, GitBranch, ListChecks, MessageCircle, CalendarDays, Clock, ClipboardList, HardHat, LayoutDashboard, LogOut, QrCode, ReceiptText, ScanLine, ScrollText, ShieldCheck, Sparkles, Bot, ShoppingCart, TrendingUp, Truck, Users, Van, Warehouse } from "lucide-react";
 import type { Me, Membership } from "@/lib/types";
 import { can, canAny } from "@/lib/permissions";
 import { NavLinks, type NavItem } from "./nav-links";
@@ -7,10 +7,13 @@ import { QUALITY_NAV_PERMISSIONS } from "@/lib/types-quality";
 import { switchOrganization, logoutEverywhere } from "@/app/(app)/actions";
 import { signOut } from "@/app/(auth)/actions";
 
-export function AppShell({ me, membership, unread = 0, inbox = 0, children }: {
-  me: Me; membership: Membership; unread?: number; inbox?: number; children: React.ReactNode;
+export function AppShell({ me, membership, unread = 0, inbox = 0, waiting = 0, children }: {
+  me: Me; membership: Membership; unread?: number; inbox?: number; waiting?: number; children: React.ReactNode;
 }) {
   const scan: NavItem = { href: "/scan", label: "Skenovať QR", icon: <ScanLine size={18} /> };
+  const mine: NavItem = { href: "/approvals", label: "Čaká na mňa", icon: <ListChecks size={18} />, badge: waiting, badgeLabel: "čaká na vybavenie" };
+  // Kto schvaľuje, má „Čaká na mňa“ na mobile priamo v spodnej lište; ostatní za dochádzkou.
+  const approves = canAny(membership, "purchase.approve.all", "purchase.approve.assigned", "invoice.approve.all", "invoice.approve.assigned", "change.approve.all", "change.approve.assigned", "leave.approve.all", "leave.approve.assigned", "stock.approve");
   // Menu obsahuje iba moduly, ktoré sú implementované a na ktoré má používateľ oprávnenie.
   const items: NavItem[] = [
     { href: "/dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
@@ -18,14 +21,15 @@ export function AppShell({ me, membership, unread = 0, inbox = 0, children }: {
     ...(can(membership, "stock.receive") && !can(membership, "org.settings.manage") ? [scan] : []),
     { href: "/projects", label: "Projekty", icon: <ClipboardList size={18} /> },
     { href: "/chat", label: "Chat", icon: <MessageCircle size={18} />, badge: unread },
+    ...(approves ? [mine] : []),
     ...(can(membership, "ai.use") ? [{ href: "/ai", label: "AI asistent", icon: <Sparkles size={18} /> }] : []),
     ...(canAny(membership, "attendance.read.own", "attendance.read.assigned", "attendance.read.all") ? [{ href: "/attendance", label: "Dochádzka", icon: <Clock size={18} /> }] : []),
+    ...(approves ? [] : [mine]),
     ...(canAny(membership, "leave.request.own", "leave.read.assigned", "leave.read.all", "leave.approve.assigned", "leave.approve.all") ? [{ href: "/leave", label: "Neprítomnosti", icon: <CalendarDays size={18} /> }] : []),
     ...(can(membership, "employees.read") ? [{ href: "/employees", label: "Zamestnanci", icon: <HardHat size={18} /> }] : []),
     ...(canAny(membership, "invoice.read.all", "invoice.read.assigned") ? [{ href: "/invoices", label: "Faktúry", icon: <ReceiptText size={18} /> }] : []),
     ...(canAny(membership, "invoice.read.all", "dashboard.finance.read") ? [{ href: "/cash-flow", label: "Cash flow", icon: <TrendingUp size={18} /> }] : []),
     ...(canAny(membership, "purchase.read.all", "purchase.read.assigned") ? [{ href: "/orders", label: "Objednávky", icon: <ShoppingCart size={18} /> }] : []),
-    ...(canAny(membership, "change.approve.all", "change.approve.assigned") ? [{ href: "/approvals", label: "Na schválenie", icon: <Stamp size={18} /> }] : []),
     ...(can(membership, "supplier.read") ? [{ href: "/suppliers", label: "Dodávatelia", icon: <Truck size={18} /> }] : []),
     ...(canAny(membership, ...QUALITY_NAV_PERMISSIONS) ? [{ href: "/quality", label: "Kvalita a BOZP", icon: <ShieldCheck size={18} /> }] : []),
     ...(canAny(membership, "passport.read.all", "passport.read.assigned") ? [{ href: "/passports", label: "Pasy budov", icon: <QrCode size={18} /> }] : []),

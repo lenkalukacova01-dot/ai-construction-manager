@@ -85,6 +85,11 @@ Podrobnosti: [docs/etapa-38-qr-pas-budovy.md](docs/etapa-38-qr-pas-budovy.md).
 Spoločný Android tablet na stavbe: príchod, odchod, prestávka a presun cez PIN, aj bez signálu. Adresa `/panel`, správa v Dochádzka → Tablety.
 Podrobnosti a návod na zamknutie tabletu: [docs/etapa-39-dochadzkovy-panel.md](docs/etapa-39-dochadzkovy-panel.md).
 
+### Spojenie von
+
+Posielanie faktúr, objednávok, pozvánok a denníka (e-mail, SMS, WhatsApp, odkaz), kontakty, „Čaká na mňa“, upozornenia a balík pre účtovníčku.
+Podrobnosti a zapnutie firemnej pošty: [docs/etapa-43-spojenie-von.md](docs/etapa-43-spojenie-von.md).
+
 ### AI čítanie PDF
 
 V detaile dokumentu (PDF) tlačidlá „Prečítať technické údaje“ a „Prečítať faktúru“. Text sa číta po stranách (pypdf),

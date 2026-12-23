@@ -5,7 +5,7 @@ import { Menu } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cx } from "./ui";
 
-export type NavItem = { href: string; label: string; icon: ReactNode; badge?: number };
+export type NavItem = { href: string; label: string; icon: ReactNode; badge?: number; badgeLabel?: string };
 
 export function NavLinks({ items, variant }: { items: NavItem[]; variant: "side" | "bottom" }) {
   const path = usePathname();
@@ -18,7 +18,7 @@ export function NavLinks({ items, variant }: { items: NavItem[]; variant: "side"
           <Link href={i.href} aria-current={active(i.href) ? "page" : undefined}
             className={cx("flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm", active(i.href) ? "bg-white/10 font-semibold text-white" : "hover:bg-white/5")}>
             {i.icon}{i.label}
-            {!!i.badge && <span className="ml-auto rounded-full bg-accent-600 px-2 text-xs font-semibold text-white">{i.badge}<span className="sr-only"> neprečítaných</span></span>}
+            {!!i.badge && <span className="ml-auto rounded-full bg-accent-600 px-2 text-xs font-semibold text-white">{i.badge}<span className="sr-only"> {i.badgeLabel ?? "neprečítaných"}</span></span>}
           </Link>
         </li>
       ))}
@@ -39,7 +39,8 @@ function BottomNav({ items, active }: { items: NavItem[]; active: (href: string)
           {rest.map((i) => (
             <li key={i.href}>
               <Link href={i.href} onClick={() => setOpen(false)} aria-current={active(i.href) ? "page" : undefined}
-                className={cx("flex min-h-12 items-center gap-3 rounded-lg px-3 text-sm", active(i.href) ? "bg-blue-50 font-semibold text-accent-700" : "text-slate-700 hover:bg-slate-50")}>{i.icon}{i.label}</Link>
+                className={cx("flex min-h-12 items-center gap-3 rounded-lg px-3 text-sm", active(i.href) ? "bg-blue-50 font-semibold text-accent-700" : "text-slate-700 hover:bg-slate-50")}>{i.icon}{i.label}
+                {!!i.badge && <span className="ml-auto rounded-full bg-accent-600 px-2 text-xs font-semibold text-white">{i.badge}<span className="sr-only"> {i.badgeLabel ?? "neprečítaných"}</span></span>}</Link>
             </li>
           ))}
         </ul>
@@ -49,7 +50,7 @@ function BottomNav({ items, active }: { items: NavItem[]; active: (href: string)
           <li key={i.href}>
             <Link href={i.href} onClick={() => setOpen(false)} aria-current={active(i.href) ? "page" : undefined} className={cls(active(i.href))}>
               <span className="relative">{i.icon}{!!i.badge && <span className="absolute -right-2 -top-1 h-2.5 w-2.5 rounded-full bg-crit-600" aria-hidden />}</span>
-              {i.label}{!!i.badge && <span className="sr-only"> ({i.badge} neprečítaných)</span>}
+              {i.label}{!!i.badge && <span className="sr-only"> ({i.badge} {i.badgeLabel ?? "neprečítaných"})</span>}
             </Link>
           </li>
         ))}

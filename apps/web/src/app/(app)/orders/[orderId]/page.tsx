@@ -10,6 +10,8 @@ import type { Material, Warehouse } from "@/lib/types-stock";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
 import { EditOrderForm, InvoiceFromOrderForm, OrderLineForm, ReasonStep, ReceiveForm } from "@/components/procurement-forms";
+import { SendHistory, SendPanel } from "@/components/send-panel";
+import type { SendOptions } from "@/lib/types-outbound";
 import { deleteOrder, deleteOrderLine, orderStep } from "../../procurement-actions";
 
 export const metadata: Metadata = { title: "Objednávka" };
@@ -34,8 +36,10 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
     o.can_receive && can(m, "stock.receive") ? api<Warehouse[]>(`/organizations/${org}/warehouses`) : Promise.resolve([] as Warehouse[]),
   ]);
   const cur = o.currency;
+  const issued = ["approved", "partially_received", "received", "closed"].includes(o.status);
+  const send = issued ? await api<SendOptions>(`/send/purchase_order/${o.id}`).catch(() => null) : null;
   const v = { order_id: o.id, version: o.version };
-  const canInvoice = canAny(m, "invoice.write.all", "invoice.write.assigned") && ["approved", "partially_received", "received", "closed"].includes(o.status);
+  const canInvoice = canAny(m, "invoice.write.all", "invoice.write.assigned") && issued;
   const diff = Number(o.invoice_difference);
   const supplierOptions = suppliers.map((s) => ({ id: s.id, label: s.name }));
   if (!supplierOptions.some((s) => s.id === o.supplier_id)) supplierOptions.unshift({ id: o.supplier_id, label: o.supplier_name });
@@ -141,6 +145,13 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
               {o.can_edit && <ActionButton action={deleteOrder} fields={{ order_id: o.id, project_id: o.project_id }} variant="ghost" confirm="Zmazať návrh objednávky?">Zmazať návrh</ActionButton>}
             </div>
             {o.status === "submitted" && !o.can_approve && <p className="mt-3 text-xs text-slate-500">Objednávku schvaľuje iný oprávnený používateľ (nie autor; nad limit iba rola bez limitu).</p>}
+          </Card>
+          <Card title="Dodávateľ">
+            <div className="flex flex-col gap-3">
+              <a href={`/orders/${o.id}/pdf`} className="inline-flex min-h-11 items-center self-start rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50">Stiahnuť PDF</a>
+              {send && <SendPanel kind="purchase_order" subjectId={o.id} options={send} openLabel="Poslať objednávku" />}
+            </div>
+            {send ? <SendHistory items={send.history} /> : !issued && o.status !== "cancelled" && <p className="mt-2 text-xs text-slate-500">Dodávateľovi sa dá poslať po schválení.</p>}
           </Card>
           {o.can_edit && <Card title="Pridať položku"><OrderLineForm orderId={o.id} currency={cur} materials={materials.filter((x) => x.is_active).map((x) => ({ id: x.id, label: `${x.code} · ${x.name}`, unit: x.unit }))} /></Card>}
           {o.can_edit && <Card title="Hlavička objednávky"><EditOrderForm order={o} suppliers={supplierOptions} /></Card>}

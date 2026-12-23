@@ -1,7 +1,9 @@
 """PDF vydanej faktúry s pečiatkou firmy a vlastnoručným podpisom."""
 import base64
+import io
 from decimal import Decimal
 
+from . import pay_by_square
 from .diary_pdf import _Pdf
 from .images import draw_fit
 from .project_report import draw_logo
@@ -110,6 +112,20 @@ def build_invoice_pdf(inv: InvoiceDetail, org: dict, logo: bytes | None) -> byte
     if inv.vat_mode in VAT_NOTE:
         pdf.multi_cell(0, 5, VAT_NOTE[inv.vat_mode], new_x="LMARGIN", new_y="NEXT")
 
+    remaining = inv.total_gross - inv.paid_amount
+    if iban and inv.status == InvoiceStatus.approved and remaining > 0:
+        y = pdf.get_y() + 3
+        code = pay_by_square.encode(amount=remaining, currency=cur, iban=iban, swift=org.get("bank_swift"), due=inv.due_date,
+                                    variable_symbol=inv.variable_symbol, note=f"Faktúra {inv.number}", beneficiary=org["name"])
+        pdf.image(io.BytesIO(pay_by_square.qr_png(code)), x=pdf.l_margin, y=y, w=32, h=32)
+        pdf.set_xy(pdf.l_margin, y + 33)
+        pdf.set_font("DejaVu", "", 7.5)
+        pdf.cell(60, 4, "PAY by square: zaplaťte cez aplikáciu banky")
+        pdf.set_y(y - 3)
+        qr_bottom = y + 38
+    else:
+        qr_bottom = 0
+
     if inv.marks:
         x, y = pdf.w - pdf.r_margin - 88, pdf.get_y() + 3
         stamp, sig = (base64.b64decode(v) if v else None for v in (inv.marks.stamp, inv.marks.signature))
@@ -121,6 +137,7 @@ def build_invoice_pdf(inv: InvoiceDetail, org: dict, logo: bytes | None) -> byte
         label = "Pečiatka a podpis" if stamp and sig else "Pečiatka" if stamp else "Podpis"
         name = f": {inv.marks.created_by_name}" if sig and inv.marks.created_by_name else ""
         pdf.multi_cell(88, 4.5, label + name, align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_y(max(pdf.get_y(), qr_bottom))
     if inv.note:
         pdf.ln(4)
         pdf.set_font("DejaVu", "", 9)
