@@ -1,4 +1,6 @@
+import { formatDate } from "./i18n";
 import type { DocCategory } from "./types-economy";
+import type { Severity } from "./types-quality";
 
 export type PortalSettings = { message: string | null; contact_name: string | null; contact_phone: string | null; contact_email: string | null; show_activities: boolean; version: number };
 export type PortalPhoto = { id: string; caption: string | null; taken_on: string; url: string | null };
@@ -32,4 +34,33 @@ export function daysText(n: number): string {
   if (n === 0) return "bez zmeny termínu";
   const a = Math.abs(n);
   return `${n > 0 ? "predĺženie" : "skrátenie"} o ${a} ${a === 1 ? "deň" : a < 5 ? "dni" : "dní"}`;
+}
+
+export type SupplierPortal = {
+  suppliers: { id: string; name: string; trades: string | null; links: number; open_issues: number; orders: number }[]; supplier_id: string | null;
+  documents: SupplierDocument[]; activities: SupplierActivity[]; more_documents: SupplierDocument[]; more_activities: SupplierActivity[];
+  links: { id: string; label: string; show_orders: boolean; expires_at: string; active: boolean; access_count: number; last_accessed_at: string | null }[];
+  answers: { id: string; subject_type: "purchase_order" | "quality_issue"; subject_id: string; title: string; response: AnswerKind; response_date: string | null; name: string; note: string | null; created_at: string }[];
+  can_show_orders: boolean;
+};
+export type SupplierDocument = { id: string; title: string; category: DocCategory; version_no: number };
+export type SupplierActivity = { id: string; name: string; start_date: string; end_date: string };
+export type AnswerKind = "confirmed" | "other_date" | "done";
+export type LastAnswer = { response: AnswerKind; response_date: string | null; name: string; note: string | null; created_at: string };
+export type PublicIssue = {
+  id: string; title: string; description: string | null; location: string | null; severity: Severity; corrective_action: string | null; due_date: string | null;
+  status: "open" | "resolved"; reopen_reason: string | null; answer: LastAnswer | null; photos: string[];
+};
+export type PublicOrder = {
+  id: string; number: string; title: string; status: string; delivery_date: string | null; delivery_address: string | null; total_net: string; currency: string;
+  can_respond: boolean; answer: LastAnswer | null; lines: { description: string; unit: string; quantity: string; net_amount: string }[];
+};
+export type PublicSupplierPortal = {
+  organization: string; name: string; address: string | null; supplier: string; contact_name: string | null; contact_phone: string | null; contact_email: string | null;
+  show_orders: boolean; expires_at: string; issues: PublicIssue[]; activities: PublicActivity[]; documents: PublicPortal["documents"]; orders: PublicOrder[];
+};
+
+export function answerText(a: { response: AnswerKind; response_date: string | null }, order: boolean): string {
+  if (a.response === "done") return "hlási odstránenie";
+  return a.response === "confirmed" ? `potvrdený termín ${formatDate(a.response_date)}` : `${order ? "navrhnutý termín" : "odstráni do"} ${formatDate(a.response_date)}`;
 }

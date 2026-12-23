@@ -44,3 +44,27 @@ export async function createPortalLink(_: PortalLinkState | undefined, fd: FormD
 export async function revokePortalLink(_: FormState | undefined, fd: FormData): Promise<FormState> {
   return run(() => api(`/portal-links/${id(fd, "link_id")}/revoke`, { method: "POST" }), "Odkaz je zrušený.");
 }
+
+// ---------------------------------------------------------------- portál subdodávateľa
+const supplierBase = (fd: FormData) => `/projects/${id(fd, "project_id")}/supplier-portal/${id(fd, "supplier_id")}`;
+
+export async function addSupplierDocument(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  return run(() => api(`${supplierBase(fd)}/items`, { method: "POST", body: { document_id: id(fd, "document_id") } }), "Dokument je v portáli.");
+}
+export async function addSupplierActivity(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  return run(() => api(`${supplierBase(fd)}/items`, { method: "POST", body: { activity_id: id(fd, "activity_id") } }), "Činnosť je v portáli.");
+}
+export async function removeSupplierItem(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  return run(() => api(`/supplier-portal-items/${id(fd, "item_id")}`, { method: "DELETE" }), "Odobraté.");
+}
+export async function createSupplierLink(_: PortalLinkState | undefined, fd: FormData): Promise<PortalLinkState> {
+  let link: { id: string; token: string } | undefined;
+  try {
+    const state = await run(async () => {
+      link = await api(`${supplierBase(fd)}/links`, { method: "POST", body: { label: text(fd, "label") ?? "", show_orders: bool(fd, "show_orders"), valid_days: Number(fd.get("valid_days") ?? 180) } });
+    }, "Odkaz je vytvorený. Pošlite ho teraz, neskôr sa už nezobrazí.");
+    return { ...state, linkId: link?.id, token: link?.token };
+  } catch (e) {
+    return toFormState(e);
+  }
+}

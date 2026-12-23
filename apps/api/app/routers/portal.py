@@ -218,7 +218,7 @@ async def get_portal(project_id: UUID, conn: AsyncConnection = Depends(user_db))
     links = await _rows(
         conn,
         "SELECT id, label, can_sign, expires_at, revoked_at IS NULL AND expires_at > now() AS active, access_count, last_accessed_at"
-        " FROM portal.links WHERE project_id = %s ORDER BY created_at DESC LIMIT 50",
+        " FROM portal.links WHERE project_id = %s AND supplier_id IS NULL ORDER BY created_at DESC LIMIT 50",
         p,
     )
     n = await (await conn.execute("SELECT count(*)::int AS n FROM schedule.activities WHERE project_id = %s", p)).fetchone()
