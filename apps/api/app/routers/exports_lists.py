@@ -305,7 +305,8 @@ BACKUP_SCHEMAS = ["projects", "budgets", "controlling", "finance", "procurement"
                   "quality", "stock", "fleet", "workforce", "attendance", "documents", "passport", "outbound"]
 BACKUP_SKIP = {"documents.text_chunks", "documents.text_index", "fleet.gps_rejections", "fleet.fuel_readings", "fleet.fuel_events",
                "fleet.daily_stats", "fleet.gateways", "fleet.devices", "fleet.notice_acks", "attendance.photo_views",
-               "attendance.sync_issues", "attendance.devices", "stock.qr_codes", "passport.codes"}
+               "attendance.sync_issues", "attendance.devices", "stock.qr_codes", "passport.codes",
+               "schedule.calendar_links"}
 BACKUP_COLUMNS = """
 SELECT c.table_schema || '.' || c.table_name AS t, array_agg(c.column_name::text ORDER BY c.ordinal_position) AS cols
 FROM information_schema.columns c JOIN information_schema.tables b USING (table_schema, table_name)

@@ -201,6 +201,8 @@ async def options(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row
 # ------------------------------------------------------------ operácie a schvaľovanie
 @router.post("/organizations/{org_id}/stock/operations", summary="Príjem, výdaj, presun, vrátenie, odpis, reklamácia, výpožička")
 async def operate(org_id: UUID, body: OperationIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+    # Ten istý zápis odoslaný viackrát naraz: bez zámku sa dva pokusy môžu zablokovať na dvoch unikátnych indexoch (deadlock).
+    await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 35))", [str(body.id)])
     return (await _one(conn, "SELECT stock.operate(%s, %s, %s) AS r", [org_id, body.id, _json(body, exclude={"id"}, exclude_none=True)]))["r"]
 
 

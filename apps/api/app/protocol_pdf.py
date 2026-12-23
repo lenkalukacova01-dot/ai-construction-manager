@@ -379,7 +379,8 @@ def _fold(line: str) -> str:
 
 def build_schedule_ics(s: Schedule, project: str) -> bytes:
     stamp = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//AI Construction Manager//Harmonogram//SK", "CALSCALE:GREGORIAN"]
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//AI Construction Manager//Harmonogram//SK", "CALSCALE:GREGORIAN",
+             f"X-WR-CALNAME:{_ics(project)}", "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"]
     for a in s.activities:
         about = [project, a.team and f"Čata: {a.team}", a.responsible_name and f"Zodpovedá: {a.responsible_name}", a.description]
         lines += [

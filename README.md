@@ -105,6 +105,17 @@ Podrobnosti: [docs/etapa-45-upozornenia.md](docs/etapa-45-upozornenia.md).
 Zmenový list na podpis objednávateľovi, nedostatok subdodávateľovi, report stavby investorovi bez cien, výkaz hodín a oznámenie
 o preložení pracovníkovi. Podrobnosti: [docs/etapa-46-posielanie.md](docs/etapa-46-posielanie.md).
 
+### Prepojenia medzi časťami aplikácie
+
+Návrh nákupu na objednávku, kontrola objednávky, dodávky a faktúry, zmenový list do harmonogramu
+a fakturácie, úhrady z bankového výpisu, neprítomnosti v harmonograme a odber kalendára.
+Podrobnosti: [docs/etapa-47-prepojenia.md](docs/etapa-47-prepojenia.md).
+
+### Odovzdanie stavby
+
+Pas budovy, dokumenty a protokoly v jednom ZIP s kontrolou, čo pred odovzdaním chýba.
+Podrobnosti: [docs/etapa-48-odovzdanie.md](docs/etapa-48-odovzdanie.md).
+
 ### AI čítanie PDF
 
 V detaile dokumentu (PDF) tlačidlá „Prečítať technické údaje“ a „Prečítať faktúru“. Text sa číta po stranách (pypdf),

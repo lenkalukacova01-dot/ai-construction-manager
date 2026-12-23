@@ -12,6 +12,15 @@ import { loadProject } from "../context";
 
 export const metadata: Metadata = { title: "Pas budovy" };
 
+function HandoverCard({ id }: { id: string }) {
+  return (
+    <Card title="Odovzdanie stavby">
+      <p className="mb-3 text-sm text-slate-600">Pas, dokumenty a protokoly v jednom ZIP pre investora alebo správcu, s kontrolou, čo ešte chýba.</p>
+      <Link className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50" href={`/projects/${id}/passport/handover`}>Pripraviť dokumentáciu</Link>
+    </Card>
+  );
+}
+
 export default async function ProjectPassportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { project, may } = await loadProject(id);
@@ -19,11 +28,12 @@ export default async function ProjectPassportPage({ params }: { params: Promise<
   const { passport: p, assets, can_write, can_publish } = await api<ProjectPassport>(`/projects/${id}/passport`);
   if (!p) {
     return (
-      <div className="max-w-2xl">
+      <div className="flex max-w-2xl flex-col gap-6">
         <Card title="Pas budovy">
           <p className="mb-4 text-sm text-slate-600">Po odovzdaní stavby naskenuje správca QR kód na kotolni či rozvádzači a uvidí výrobcu, záruku, revízie a fotky zakrytých rozvodov. Bez prihlásenia a bez interných údajov firmy.</p>
           {can_write ? <PassportForm projectId={id} passport={null} defaults={{ name: project.name, address: project.site_address }} /> : <EmptyState title="Pas ešte nebol založený" />}
         </Card>
+        {can_publish && <HandoverCard id={id} />}
       </div>
     );
   }
@@ -73,6 +83,7 @@ export default async function ProjectPassportPage({ params }: { params: Promise<
             </div>
           )}
         </Card>
+        {can_publish && <HandoverCard id={id} />}
         <Card title="Tlač štítkov"><PassportLabels projectId={id} assets={active} /></Card>
         {can_write && <Card title="Údaje o budove"><PassportForm key={p.version} projectId={id} passport={p} /></Card>}
       </div>

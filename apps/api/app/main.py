@@ -36,9 +36,11 @@ from .routers import (
     exports_lists,
     finance,
     fleet,
+    handover,
     hr,
     inbox,
     invitations,
+    links,
     markups,
     me,
     notifications,
@@ -46,6 +48,7 @@ from .routers import (
     outbound,
     panel,
     passport,
+    portal,
     procurement,
     project_setup,
     projects,
@@ -148,7 +151,8 @@ def create_app() -> FastAPI:
               bim.router, inbox.router, reports.router, security.router, changes.router, doc_search.router, audit.router,
               push_subscriptions.router, project_setup.router, fleet.router, stock_ops.router, passport.router,
               what_if.router, panel.router, attendance_panel.router,
-              outbound.router, waiting.router, exports.router, exports_lists.router):
+              outbound.router, waiting.router, exports.router, exports_lists.router,
+              links.router, handover.router, portal.router):
         app.include_router(r, prefix="/api/v1")
     return app
 

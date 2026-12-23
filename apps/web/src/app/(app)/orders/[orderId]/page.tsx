@@ -5,7 +5,7 @@ import { api, ApiError } from "@/lib/api";
 import { getActiveMembership } from "@/lib/session";
 import { can, canAny } from "@/lib/permissions";
 import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/i18n";
-import { PO_STATUS_LABEL, PO_STATUS_TONE, type OrderDetail, type Supplier } from "@/lib/types-procurement";
+import { PO_STATUS_LABEL, PO_STATUS_TONE, orderCheck, type OrderDetail, type Supplier } from "@/lib/types-procurement";
 import type { Material, Warehouse } from "@/lib/types-stock";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
@@ -40,7 +40,8 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
   const send = issued ? await api<SendOptions>(`/send/purchase_order/${o.id}`).catch(() => null) : null;
   const v = { order_id: o.id, version: o.version };
   const canInvoice = canAny(m, "invoice.write.all", "invoice.write.assigned") && issued;
-  const diff = Number(o.invoice_difference);
+  const check = orderCheck(o);
+  const diff = check.overOrder;
   const supplierOptions = suppliers.map((s) => ({ id: s.id, label: s.name }));
   if (!supplierOptions.some((s) => s.id === o.supplier_id)) supplierOptions.unshift({ id: o.supplier_id, label: o.supplier_name });
 
@@ -54,7 +55,7 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
       {o.status === "cancelled" && o.cancel_reason && <div className="mb-4"><Alert tone="crit">Stornovaná: {o.cancel_reason}</Alert></div>}
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="flex flex-col gap-6 xl:col-span-2">
+        <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
           <Card title="Položky" actions={<span className="text-sm text-slate-600">Spolu s DPH <strong>{formatMoney(o.total_gross, cur)}</strong></span>}>
             {o.lines.length === 0 ? <p className="text-sm text-slate-500">Objednávka zatiaľ nemá položky.</p> : (
               <div className="overflow-x-auto">
@@ -108,7 +109,7 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
 
           {(o.invoices.length > 0 || canInvoice) && (
             <Card title="Faktúry k objednávke" actions={o.invoices.length > 0 ? <span className={`text-sm ${diff > 0 ? "text-crit-600" : "text-slate-600"}`}>
-              Rozdiel faktúry − objednávka <strong>{formatMoney(o.invoice_difference, cur)}</strong></span> : undefined}>
+              Rozdiel faktúry − objednávka <strong>{formatMoney(diff, cur)}</strong></span> : undefined}>
               {o.invoices.length === 0 ? <p className="text-sm text-slate-500">Zatiaľ žiadna faktúra.</p> : (
                 <ul className="divide-y divide-slate-100 text-sm">
                   {o.invoices.map((i) => (
@@ -121,12 +122,19 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
                   ))}
                 </ul>
               )}
+              {o.invoices.length > 0 && (
+                <dl className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-3 text-sm">
+                  {([["Objednané", o.total_net], ["Prijaté", o.received_value], ["Vyfakturované", check.invoiced]] as const).map(([k, x]) => (
+                    <div key={k}><dt className="text-xs text-slate-500">{k} bez DPH</dt><dd className="font-semibold tabular-nums">{formatMoney(x, cur)}</dd></div>))}
+                </dl>
+              )}
+              {check.overReceived > 0 && <p className="mt-2 text-sm text-warn-600">⚠ Vyfakturované je o {formatMoney(check.overReceived, cur)} viac, ako je zapísané v príjme dodávok. Doplňte príjem alebo faktúru overte pred úhradou.</p>}
               {diff > 0 && <p className="mt-2 text-sm text-crit-600">⚠ Vyfakturované je viac, ako bolo objednané. Overte faktúru pred úhradou.</p>}
             </Card>
           )}
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <Card title="Postup">
             <dl className="mb-4 grid gap-2 text-sm">
               <div><dt className="text-slate-500">Vytvorená</dt><dd>{formatDateTime(o.created_at)}</dd></div>

@@ -143,6 +143,7 @@ class SubjectType(StrEnum):
     project_report = "project_report"
     timesheet = "timesheet"
     transfer = "transfer"
+    portal_link = "portal_link"
 
 
 class Recipient(BaseModel):
@@ -312,7 +313,8 @@ async def _subject(conn: AsyncConnection, kind: SubjectType, sid: UUID, period: 
     return org_id, project_id, texts, recipients, render
 
 
-SITE = {SubjectType.change_order, SubjectType.quality_issue, SubjectType.project_report}
+SITE = {SubjectType.change_order, SubjectType.quality_issue, SubjectType.project_report, SubjectType.portal_link}
+TOKEN_PATH = {SubjectType.invitation: "/invite", SubjectType.diary_share: "/share/diary", SubjectType.portal_link: "/share/portal"}
 PEOPLE = {SubjectType.timesheet, SubjectType.transfer}
 
 
@@ -336,6 +338,9 @@ async def _site_subject(conn: AsyncConnection, kind: SubjectType, sid: UUID):
     elif kind == SubjectType.quality_issue:
         issue = await _issue(conn, sid)
         project_id = issue.project_id
+    elif kind == SubjectType.portal_link:
+        link = await (await conn.execute("SELECT project_id, can_sign, expires_at FROM portal.links WHERE id = %s", [sid])).fetchone()
+        project_id = link["project_id"]
     else:
         project_id = sid
     h = await _head(conn, project_id)
@@ -344,7 +349,17 @@ async def _site_subject(conn: AsyncConnection, kind: SubjectType, sid: UUID):
     ]
     me, org = await _me(conn, org_id)
     sign = "\n".join(filter(None, ["S pozdravom", me, org]))
-    if kind == SubjectType.change_order:
+    render = None
+    if kind == SubjectType.portal_link:
+        extra = " Nájdete tam aj zmenové listy, ktoré si môžete pozrieť a podpísať." if link["can_sign"] else ""
+        texts = (
+            f"Vaša stavba online: {h['project']}"[:200],
+            f"Dobrý deň,\n\ncez tento odkaz môžete kedykoľvek sledovať stavbu {h['project']}: postup prác, termíny, fotky"
+            f" a dokumenty.{extra} Prihlásenie netreba. Odkaz je určený iba vám a platí do {_day(link['expires_at'])}.\n\n{sign}",
+            f"{org}: stavba {h['project_number']} online, postup, terminy a fotky. Odkaz je urceny iba vam:",
+        )
+        recipients = await _contacts_for(conn, org_id, project_id, ("investor", "client", "supervisor"))
+    elif kind == SubjectType.change_order:
         price = f"{_n(co.total_net)} {co.currency}"
         texts = (
             f"Zmenový list {co.code}: {co.title}"[:200],
@@ -491,7 +506,12 @@ async def send_options(
     )
 
 
-CONTACT_FOR = {SubjectType.invoice: "client", SubjectType.change_order: "client", SubjectType.project_report: "investor"}
+CONTACT_FOR = {
+    SubjectType.invoice: "client",
+    SubjectType.change_order: "client",
+    SubjectType.project_report: "investor",
+    SubjectType.portal_link: "investor",
+}
 
 
 async def _save_contact(conn: AsyncConnection, kind: SubjectType, sid: UUID, org_id: UUID, project_id: UUID | None, body: SendIn) -> None:
@@ -559,7 +579,7 @@ async def send(kind: SubjectType, subject_id: UUID, body: SendIn, conn: AsyncCon
         )
         if not ok:
             raise HTTPException(409, "Odkaz sa dá poslať iba hneď po vytvorení. Vytvorte nový.")
-        path = f"/invite/{body.token}" if kind == SubjectType.invitation else f"/share/diary/{body.token}"
+        path = f"{TOKEN_PATH[kind]}/{body.token}"
     url = get_settings().public_app_url.rstrip("/") + path if path else ""
     subject = body.subject or texts[0]
     queue = body.channel == "email" and mailer.configured()
