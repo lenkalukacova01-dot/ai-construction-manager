@@ -318,6 +318,20 @@ TOKEN_PATH = {SubjectType.invitation: "/invite", SubjectType.diary_share: "/shar
 PEOPLE = {SubjectType.timesheet, SubjectType.transfer}
 
 
+PORTAL_LINK = (
+    "SELECT l.project_id, l.can_sign, l.expires_at, l.supplier_id, l.show_orders, s.name AS supplier, s.contact_person, s.email, s.phone"
+    " FROM portal.links l LEFT JOIN procurement.suppliers s ON s.id = l.supplier_id"
+)
+
+
+async def _for_supplier(conn: AsyncConnection, kind: SubjectType, sid: UUID) -> bool:
+    """Odkaz na portál patrí subdodávateľovi (inak investorovi)."""
+    if kind != SubjectType.portal_link:
+        return False
+    row = await (await conn.execute("SELECT supplier_id FROM portal.links WHERE id = %s", [sid])).fetchone()
+    return bool(row and row["supplier_id"])
+
+
 async def _contacts_for(conn: AsyncConnection, org_id: UUID, project_id: UUID, wanted: tuple[str, ...]) -> list[Recipient]:
     found = await (
         await conn.execute(
@@ -339,7 +353,7 @@ async def _site_subject(conn: AsyncConnection, kind: SubjectType, sid: UUID):
         issue = await _issue(conn, sid)
         project_id = issue.project_id
     elif kind == SubjectType.portal_link:
-        link = await (await conn.execute("SELECT project_id, can_sign, expires_at FROM portal.links WHERE id = %s", [sid])).fetchone()
+        link = await (await conn.execute(f"{PORTAL_LINK} WHERE l.id = %s", [sid])).fetchone()
         project_id = link["project_id"]
     else:
         project_id = sid
@@ -350,7 +364,17 @@ async def _site_subject(conn: AsyncConnection, kind: SubjectType, sid: UUID):
     me, org = await _me(conn, org_id)
     sign = "\n".join(filter(None, ["S pozdravom", me, org]))
     render = None
-    if kind == SubjectType.portal_link:
+    if kind == SubjectType.portal_link and link["supplier_id"]:
+        orders = ", objednávky" if link["show_orders"] else ""
+        texts = (
+            f"Podklady k stavbe {h['project']}"[:200],
+            f"Dobrý deň,\n\nv tomto odkaze nájdete všetko pre {link['supplier']} k stavbe {h['project']}: termíny, platné výkresy{orders}"
+            f" a nedostatky na odstránenie. Odpovedať môžete priamo tam, prihlásenie netreba. Odkaz je určený iba vám a platí do"
+            f" {_day(link['expires_at'])}.\n\n{sign}",
+            f"{org}: stavba {h['project_number']}, vase terminy, vykresy a nedostatky. Odkaz je urceny iba vam:",
+        )
+        recipients = [Recipient(name=link["contact_person"] or link["supplier"], email=link["email"], phone=link["phone"])]
+    elif kind == SubjectType.portal_link:
         extra = " Nájdete tam aj zmenové listy, ktoré si môžete pozrieť a podpísať." if link["can_sign"] else ""
         texts = (
             f"Vaša stavba online: {h['project']}"[:200],
@@ -479,10 +503,10 @@ async def _people_subject(conn: AsyncConnection, kind: SubjectType, sid: UUID, p
     return org_id, None, texts, recipients, render
 
 
-async def _can_save(conn: AsyncConnection, kind: SubjectType, org_id: UUID, project_id: UUID | None) -> bool:
+async def _can_save(conn: AsyncConnection, kind: SubjectType, sid: UUID, org_id: UUID, project_id: UUID | None) -> bool:
     if kind == SubjectType.invitation or kind in PEOPLE:
         return False
-    supplier = kind in (SubjectType.purchase_order, SubjectType.quality_issue)
+    supplier = kind in (SubjectType.purchase_order, SubjectType.quality_issue) or await _for_supplier(conn, kind, sid)
     sql = "SELECT core.has_permission(%s, 'supplier.manage') AS ok" if supplier else "SELECT outbound.can_manage_contacts(%s, %s) AS ok"
     return bool((await (await conn.execute(sql, [org_id] if supplier else [org_id, project_id])).fetchone())["ok"])
 
@@ -499,7 +523,7 @@ async def send_options(
         message=texts[1],
         short_message=_ascii(texts[2]),
         company_mail=mailer.configured(),
-        can_save_contact=await _can_save(conn, kind, org_id, project_id),
+        can_save_contact=await _can_save(conn, kind, subject_id, org_id, project_id),
         has_pdf=render is not None,
         has_link=kind != SubjectType.transfer,
         history=[Sent(**h) for h in hist],
@@ -527,6 +551,13 @@ async def _save_contact(conn: AsyncConnection, kind: SubjectType, sid: UUID, org
     if kind == SubjectType.quality_issue:
         await conn.execute(
             f"UPDATE procurement.suppliers s SET {column} = %s FROM quality.issues q WHERE q.id = %s AND s.id = q.responsible_supplier_id"
+            f" AND s.{column} IS DISTINCT FROM %s",
+            [body.to, sid, body.to],
+        )
+        return
+    if await _for_supplier(conn, kind, sid):
+        await conn.execute(
+            f"UPDATE procurement.suppliers s SET {column} = %s FROM portal.links l WHERE l.id = %s AND s.id = l.supplier_id"
             f" AND s.{column} IS DISTINCT FROM %s",
             [body.to, sid, body.to],
         )
@@ -579,7 +610,8 @@ async def send(kind: SubjectType, subject_id: UUID, body: SendIn, conn: AsyncCon
         )
         if not ok:
             raise HTTPException(409, "Odkaz sa dá poslať iba hneď po vytvorení. Vytvorte nový.")
-        path = f"{TOKEN_PATH[kind]}/{body.token}"
+        base = "/share/supplier" if await _for_supplier(conn, kind, subject_id) else TOKEN_PATH[kind]
+        path = f"{base}/{body.token}"
     url = get_settings().public_app_url.rstrip("/") + path if path else ""
     subject = body.subject or texts[0]
     queue = body.channel == "email" and mailer.configured()
@@ -588,7 +620,7 @@ async def send(kind: SubjectType, subject_id: UUID, body: SendIn, conn: AsyncCon
         "SELECT outbound.record_send(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         [kind.value, subject_id, channel, to, body.name, document["document_id"] if document else None, queue, subject, body.message, path],
     )
-    if body.save_contact and to and await _can_save(conn, kind, org_id, project_id):
+    if body.save_contact and to and await _can_save(conn, kind, subject_id, org_id, project_id):
         await _save_contact(conn, kind, subject_id, org_id, project_id, body.model_copy(update={"to": to}))
     text = (f"{body.message}\n{url}" if body.channel in ("sms", "whatsapp") else f"{body.message}\n\n{url}").rstrip()
     if queue or body.channel == "link":

@@ -7,6 +7,7 @@ import { DOC_CATEGORY_LABEL } from "@/lib/types-economy";
 import { daysText, type Portal } from "@/lib/types-portal";
 import { ActionButton } from "@/components/action-button";
 import { PortalChangeForm, PortalDocumentForm, PortalLinkForm, PortalPhotoPicker, PortalSettingsForm } from "@/components/portal-forms";
+import { PortalSwitch } from "@/components/portal-switch";
 import { Badge, Card } from "@/components/ui";
 import { addPortalDocument, removePortalItem, revokePortalLink } from "../../../portal-actions";
 import { loadProject } from "../context";
@@ -21,7 +22,8 @@ export default async function PortalPage({ params }: { params: Promise<{ id: str
   const remove = (itemId: string, label: string) => (
     <ActionButton action={removePortalItem} fields={{ item_id: itemId }} variant="ghost" pendingText="…" confirm={`Odobrať z portálu: ${label}?`}>Odobrať</ActionButton>
   );
-  return (
+  return (<>
+    <PortalSwitch projectId={id} active="investor" />
     <div className="grid gap-6 xl:grid-cols-3">
       <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
         <Card title="Čo investor vidí">
@@ -99,5 +101,5 @@ export default async function PortalPage({ params }: { params: Promise<{ id: str
         </Card>
       </div>
     </div>
-  );
+  </>);
 }

@@ -26,7 +26,7 @@ export default async function ProjectLayout({ children, params }: { children: Re
     ...(may("diary.read") ? [{ slug: "diary", label: "Denník" }] : []),
     ...(may("quality.read") ? [{ slug: "quality", label: "Kvalita" }] : []),
     ...(may("passport.read") ? [{ slug: "passport", label: "Pas budovy" }] : []),
-    ...(may("diary.share") ? [{ slug: "portal", label: "Portál investora" }] : []),
+    ...(may("diary.share") ? [{ slug: "portal", label: "Portály" }] : []),
     ...(may("safety.read") || may("safety.report") || may("safety.manage") ? [{ slug: "safety", label: "BOZP" }] : []),
     ...(may("tasks.read") || (can(membership, "tasks.own") && assigned) ? [{ slug: "tasks", label: "Úlohy" }] : []),
   ];
