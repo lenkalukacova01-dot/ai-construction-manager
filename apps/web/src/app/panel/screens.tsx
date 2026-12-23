@@ -281,7 +281,7 @@ export function Info({ state, queue, onBack }: { state: PanelState; queue: Queue
     <Screen title="Ochrana údajov a tablet" onBack={onBack}>
       <section className="flex flex-col gap-3 rounded-3xl bg-white p-6 text-lg shadow-sm ring-1 ring-slate-200">
         <h2 className="text-xl font-bold">Čo tablet zaznamenáva</h2>
-        <p>Vaše meno, čas príchodu, odchodu, prestávok a presunu, stavbu a to, či sa potvrdil PIN. Údaje vidí vedúci stavby, HR a účtovník vašej firmy.</p>
+        <p>Vaše meno, čas príchodu, odchodu, prestávok a presunu, stavbu a to, či sa potvrdil PIN. Údaje vidí vedúci stavby, HR a účtovník vašej firmy. Váš PIN si môže zobraziť iba vlastník firmy a každé zobrazenie sa zapíše.</p>
         <p>{state.photo ? `Pri príchode a odchode tablet odfotí tvár. Účel: ${state.photo_purpose}. Fotka sa po ${state.photo_retention_days} dňoch sama zmaže a každé jej zobrazenie sa zapíše. Tvár sa automaticky nerozpoznáva.` : "Tablet nefotí."}</p>
         {state.privacy_notice && <p className="whitespace-pre-line">{state.privacy_notice}</p>}
       </section>

@@ -1,6 +1,6 @@
 "use server";
-import { api, type FormState } from "@/lib/api";
-import { bool, id, localDateTime, num, run, text } from "@/lib/form-data";
+import { api, toFormState, type FormState } from "@/lib/api";
+import { bool, UUID, id, localDateTime, num, run, text } from "@/lib/form-data";
 
 const P = "/attendance/panel";
 export async function correctEvent(_: FormState | undefined, fd: FormData): Promise<FormState> {
@@ -57,7 +57,15 @@ export async function updateTablet(_: FormState | undefined, fd: FormData): Prom
 }
 export async function issuePin(_: SecretState | undefined, fd: FormData): Promise<SecretState> {
   return secret(async () => (await api<{ pin: string }>(`/employees/${id(fd, "employee_id")}/attendance-pin`, { method: "POST" })).pin,
-    "Povedzte ho pracovníkovi osobne. Znova sa už nezobrazí.");
+    "Povedzte ho pracovníkovi osobne.");
+}
+export async function revealPin(employeeId: string): Promise<{ pin?: string; message?: string }> {
+  if (!UUID.test(employeeId)) return { message: "Neplatný pracovník." };
+  try {
+    return { pin: (await api<{ pin: string }>(`/employees/${employeeId}/attendance-pin/reveal`, { method: "POST" })).pin };
+  } catch (e) {
+    return { message: toFormState(e).message };
+  }
 }
 export async function savePanelSettings(_: FormState | undefined, fd: FormData): Promise<FormState> {
   return run(() => api(`/organizations/${id(fd, "org_id")}${P}/settings`, {

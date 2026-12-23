@@ -61,7 +61,7 @@ export type Device = {
   pending_events: number; can_manage: boolean;
 };
 export type PinRow = {
-  employee_id: string; employee_name: string; position: string | null; set_at: string | null; locked_until: string | null; changed_by_employee: boolean; projects: string | null;
+  employee_id: string; employee_name: string; position: string | null; set_at: string | null; locked_until: string | null; changed_by_employee: boolean; projects: string | null; can_reveal: boolean;
 };
 export type Overview = {
   generated_at: string; finished: number; attention: number; review: number; sync_issues: number; transfers: number; can_correct: boolean;

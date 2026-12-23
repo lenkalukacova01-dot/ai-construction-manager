@@ -177,6 +177,7 @@ class PinRow(BaseModel):
     locked_until: datetime | None
     changed_by_employee: bool
     projects: str | None
+    can_reveal: bool  # PIN si môže zobraziť iba vlastník firmy
 
 
 class PinOut(BaseModel):
