@@ -111,6 +111,11 @@ Návrh nákupu na objednávku, kontrola objednávky, dodávky a faktúry, zmenov
 a fakturácie, úhrady z bankového výpisu, neprítomnosti v harmonograme a odber kalendára.
 Podrobnosti: [docs/etapa-47-prepojenia.md](docs/etapa-47-prepojenia.md).
 
+### Odovzdanie stavby
+
+Pas budovy, dokumenty a protokoly v jednom ZIP s kontrolou, čo pred odovzdaním chýba.
+Podrobnosti: [docs/etapa-48-odovzdanie.md](docs/etapa-48-odovzdanie.md).
+
 ### AI čítanie PDF
 
 V detaile dokumentu (PDF) tlačidlá „Prečítať technické údaje“ a „Prečítať faktúru“. Text sa číta po stranách (pypdf),

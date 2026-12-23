@@ -1,4 +1,5 @@
 """Prístup k S3-kompatibilnému úložisku dokumentov (podpísané URL, overenie objektu)."""
+from collections.abc import Iterator
 from functools import lru_cache
 
 from fastapi import HTTPException
@@ -104,3 +105,12 @@ def delete_object(key: str) -> bool:
     except (ClientError, BotoCoreError):
         return False
     return True
+
+
+def iter_object(key: str, chunk: int = 1024 * 1024) -> Iterator[bytes]:
+    """Číta objekt po častiach, aby sa veľký súbor nemusel zmestiť do pamäte."""
+    body = _client().get_object(Bucket=_bucket(), Key=key)["Body"]
+    try:
+        yield from body.iter_chunks(chunk)
+    finally:
+        body.close()

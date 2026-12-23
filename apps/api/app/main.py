@@ -36,6 +36,7 @@ from .routers import (
     exports_lists,
     finance,
     fleet,
+    handover,
     hr,
     inbox,
     invitations,
@@ -150,7 +151,7 @@ def create_app() -> FastAPI:
               push_subscriptions.router, project_setup.router, fleet.router, stock_ops.router, passport.router,
               what_if.router, panel.router, attendance_panel.router,
               outbound.router, waiting.router, exports.router, exports_lists.router,
-              links.router):
+              links.router, handover.router):
         app.include_router(r, prefix="/api/v1")
     return app
 
