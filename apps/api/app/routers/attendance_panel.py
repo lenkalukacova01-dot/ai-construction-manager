@@ -352,7 +352,8 @@ async def list_transfers(org_id: UUID, conn: AsyncConnection = Depends(user_db))
                  t.decided_by) AS decided_by_name, t.decided_at,
                t.created_at, t.created_by IS NULL AS from_tablet,
                (t.status = 'pending' AND core.has_project_permission(t.to_project_id, 'attendance.approve')
-                 AND NOT workforce.is_own_employee(t.employee_id)) AS can_decide
+                 AND NOT workforce.is_own_employee(t.employee_id)) AS can_decide,
+               (t.status = 'approved' AND core.has_project_permission(t.to_project_id, 'attendance.approve')) AS can_notify
         FROM attendance.transfer_requests t LEFT JOIN projects.projects p ON p.id = t.to_project_id LEFT
         JOIN projects.projects f ON f.id = t.from_project_id
         WHERE t.organization_id = %s ORDER BY (t.status = 'pending') DESC, t.created_at DESC LIMIT 200""",

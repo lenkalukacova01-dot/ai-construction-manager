@@ -91,7 +91,7 @@ export type ReviewEvent = ShiftEvent & { employee_id: string; employee_name: str
 export type SyncIssue = { id: string; message: string; project_name: string; device_name: string; kind: EventKind | null; occurred_at: string | null; created_at: string };
 export type Transfer = {
   id: string; employee_id: string; employee_name: string; from_project_name: string | null; to_project_name: string; starts_on: string; ends_on: string | null; reason: string | null;
-  status: PanelLeave["status"]; rejection_reason: string | null; decided_by_name: string | null; decided_at: string | null; created_at: string; from_tablet: boolean; can_decide: boolean;
+  status: PanelLeave["status"]; rejection_reason: string | null; decided_by_name: string | null; decided_at: string | null; created_at: string; from_tablet: boolean; can_decide: boolean; can_notify: boolean;
 };
 export type Assignment = { employee_id: string; employee_name: string; project_id: string; project_name: string; valid_from: string; valid_to: string | null };
 

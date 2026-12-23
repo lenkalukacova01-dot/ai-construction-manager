@@ -280,7 +280,8 @@ async def inspection_pdf(inspection_id: UUID, conn: AsyncConnection = Depends(us
 async def change_pdf(co_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
     c = await _change(conn, co_id)
     h = await _head(conn, c.project_id)
-    body = await run_in_threadpool(build_change_pdf, c, h["org"], h["project"], h["client_name"], h["logo"])
+    consent = await (await conn.execute("SELECT * FROM outbound.change_consent(%s)", [co_id])).fetchone()
+    body = await run_in_threadpool(build_change_pdf, c, h["org"], h["project"], h["client_name"], h["logo"], consent)
     return _file(body, f"zmenovy-list-{c.code}.pdf", "application/pdf")
 
 

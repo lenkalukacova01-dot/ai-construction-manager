@@ -7,6 +7,7 @@ import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { Table, Td } from "@/components/data-table";
 import { PanelNav } from "@/components/panel-nav";
 import { TransferDecide, TransferForm } from "@/components/panel-forms";
+import { SendPanel } from "@/components/send-panel";
 import { navCounts, panelPage } from "../data";
 
 export const metadata: Metadata = { title: "Preloženia" };
@@ -37,6 +38,7 @@ export default async function TransfersPage() {
                     </div>
                     <Badge tone={LEAVE_STATUS_TONE[t.status]}>{STATUS[t.status]}</Badge>
                     {t.can_decide && <TransferDecide id={t.id} />}
+                    {t.can_notify && <SendPanel kind="transfer" subjectId={t.id} openLabel="Oznámiť" />}
                   </li>
                 ))}
               </ul>

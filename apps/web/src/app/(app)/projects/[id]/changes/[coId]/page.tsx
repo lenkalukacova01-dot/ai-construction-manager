@@ -10,6 +10,8 @@ import { ChangeLineForm, ChangeStepWithText, EditChangeForm } from "@/components
 import { changeStep, deleteChange, deleteChangeLine } from "../../../../changes-actions";
 import { loadProject } from "../../context";
 import { ExportLink } from "@/components/export-link";
+import { SendHistory, SendPanel } from "@/components/send-panel";
+import type { SendOptions } from "@/lib/types-outbound";
 
 export const metadata: Metadata = { title: "Zmenový list" };
 
@@ -28,6 +30,7 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
     throw e;
   }
   if (c.project_id !== id) notFound();
+  const send = c.status === "approved" ? await api<SendOptions>(`/send/change_order/${c.id}`).catch(() => null) : null;
   const cur = c.currency;
   const edit = c.can_write && c.status === "draft";
   const v = { co_id: c.id, version: c.version };
@@ -102,6 +105,13 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
+          {send && (
+            <Card title="Súhlas objednávateľa">
+              <p className="mb-3 text-sm text-slate-600">Objednávateľ dostane odkaz, zmenový list si pozrie a podpíše ho prstom alebo myšou. Podpis sa doplní do PDF.</p>
+              <SendPanel kind="change_order" subjectId={c.id} options={send} openLabel="Poslať na podpis" />
+              <SendHistory items={send.history} />
+            </Card>
+          )}
           <Card title="Údaje">
             <dl className="mb-4 grid gap-2 text-sm">
               <div><dt className="text-slate-500">Dôvod</dt><dd>{CO_REASON_LABEL[c.reason]}</dd></div>

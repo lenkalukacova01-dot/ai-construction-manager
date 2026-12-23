@@ -3,12 +3,12 @@ import { api, type FormState } from "@/lib/api";
 import { bool, id, run, text, UUID } from "@/lib/form-data";
 import type { SendKind, SendOptions, SendResult } from "@/lib/types-outbound";
 
-const KINDS: SendKind[] = ["invoice", "purchase_order", "invitation", "diary_share"];
+const KINDS: SendKind[] = ["invoice", "purchase_order", "invitation", "diary_share", "change_order", "quality_issue", "project_report", "timesheet", "transfer"];
 export type SendState = FormState & { result?: SendResult; channel?: string };
 
-export async function loadSend(kind: SendKind, subjectId: string): Promise<SendOptions | null> {
+export async function loadSend(kind: SendKind, subjectId: string, period?: string): Promise<SendOptions | null> {
   if (!KINDS.includes(kind) || !UUID.test(subjectId)) return null;
-  return api<SendOptions>(`/send/${kind}/${subjectId}`).catch(() => null);
+  return api<SendOptions>(`/send/${kind}/${subjectId}`, { query: { period } }).catch(() => null);
 }
 
 export async function sendOut(_: SendState | undefined, fd: FormData): Promise<SendState> {
@@ -21,7 +21,7 @@ export async function sendOut(_: SendState | undefined, fd: FormData): Promise<S
       method: "POST",
       body: {
         channel, to: channel === "link" ? null : text(fd, "to"), name: text(fd, "name"), subject: channel === "email" ? text(fd, "subject") : null,
-        message: text(fd, "message") ?? "", token: text(fd, "token"), save_contact: bool(fd, "save_contact"),
+        message: text(fd, "message") ?? "", token: text(fd, "token"), period: text(fd, "period"), save_contact: bool(fd, "save_contact"),
       },
     });
   }, "");
