@@ -380,6 +380,8 @@ async def test_waiting_and_exports(client):
         f"faktury-{month}.xlsx",
         f"dochadzka-{month}.xlsx",
         f"vydane-faktury/faktura-{out['number']}.pdf",
+        f"mrp/mrp-vydane-{month}.xml",
+        f"mrp/mrp-prijate-{month}.xml",
         "citaj.txt",
     }
     wb = load_workbook(io.BytesIO(z.read(f"faktury-{month}.xlsx")))

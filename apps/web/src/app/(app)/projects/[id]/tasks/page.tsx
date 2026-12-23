@@ -7,6 +7,7 @@ import { Card, EmptyState } from "@/components/ui";
 import { TaskForm } from "@/components/task-form";
 import { TaskList } from "@/components/task-list";
 import { loadProject } from "../context";
+import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Úlohy stavby" };
 
@@ -24,7 +25,7 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
   return (
     <div className="grid gap-6 xl:grid-cols-3">
       <Card title={`${showClosed ? "Všetky úlohy" : "Otvorené úlohy"} (${tasks.length})${overdue ? ` · po termíne ${overdue}` : ""}`} className={manage ? "xl:col-span-2" : "xl:col-span-3"}
-        actions={<a className="text-sm text-accent-700 hover:underline" href={showClosed ? "?" : "?closed=1"}>{showClosed ? "Iba otvorené" : "Zobraziť aj hotové a zrušené"}</a>}>
+        actions={<span className="flex gap-4"><ExportLink href={`/exports/lists/tasks?project_id=${id}`} /><a className="text-sm text-accent-700 hover:underline" href={showClosed ? "?" : "?closed=1"}>{showClosed ? "Iba otvorené" : "Zobraziť aj hotové a zrušené"}</a></span>}>
         {tasks.length === 0 ? <EmptyState title="Žiadne úlohy" text={manage ? "Zadajte úlohu vo formulári." : "Momentálne vám nie je pridelená žiadna úloha."} /> : <TaskList tasks={tasks} />}
       </Card>
       {manage && <Card title="Nová úloha"><TaskForm projectId={id} people={people} /></Card>}

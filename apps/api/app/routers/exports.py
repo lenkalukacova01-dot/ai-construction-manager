@@ -13,6 +13,8 @@ from psycopg.types.json import Jsonb
 
 from ..deps import user_db
 from ..invoice_pdf import _n
+from ..mrp_xml import build as build_mrp
+from ..mrp_xml import doc_number
 from ..schemas_finance import Direction, InvoiceStatus
 from ..xlsx import MIME, Sheet, workbook
 from .finance import _detail, cash_flow, list_invoices, render_invoice
@@ -292,6 +294,18 @@ async def accountant_package(
             if i.direction == Direction.issued:
                 name, body = await render_invoice(conn, i)
                 files.append((f"vydane-faktury/{name}", body))
+    valid = [i for i in invoices if i.status == InvoiceStatus.approved]
+    for d, name in ((Direction.issued, "mrp-vydane"), (Direction.received, "mrp-prijate")):
+        if some := [i for i in valid if i.direction == d and (d == Direction.received or len(doc_number(i.number)) <= 10)]:
+            files.append((f"mrp/{name}-{month}.xml", await run_in_threadpool(build_mrp, some, d)))
+    if valid:
+        notes += [
+            "",
+            "Import do MRP-K/S: súbory XML v priečinku mrp. Prvý import skúste na kópii účtovníctva.",
+            "Kódy DPH, predkontácie a interné čísla prijatých faktúr doplní MRP alebo účtovníčka.",
+        ]
+    if long := [i.number for i in valid if i.direction == Direction.issued and len(doc_number(i.number)) > 10]:
+        notes.append(f"V súbore pre MRP chýbajú faktúry s číslom nad 10 znakov: {', '.join(long)}.")
     notes += ["", "Prijaté faktúry sú v tabuľke. Ich originály (PDF alebo sken) pošlite samostatne, aplikácia ich k faktúre neukladá."]
     files.append(("citaj.txt", ("\ufeff" + "\r\n".join(notes)).encode()))
 

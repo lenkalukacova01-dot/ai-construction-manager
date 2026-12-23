@@ -8,6 +8,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
 import { AddItemForm, EditInspectionForm, ItemEvaluation } from "@/components/quality-forms";
 import { completeInspection, deleteInspection, deleteItem } from "../../../quality-actions";
+import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Kontrola kvality" };
 
@@ -26,7 +27,7 @@ export default async function InspectionPage({ params }: { params: Promise<{ ins
   return (
     <>
       <PageHeader title={ins.title} subtitle={`${INSPECTION_KIND_LABEL[ins.kind]} · ${formatDate(ins.inspection_date)}${ins.location ? " · " + ins.location : ""} · stavba ${ins.project_number ?? ""}`}
-        actions={ins.status === "draft" ? <Badge tone="info">Rozpracovaná</Badge> : ins.result === "ok" ? <Badge tone="ok">Bez nedostatkov</Badge> : <Badge tone="warn">S nedostatkami</Badge>} />
+        actions={<><ExportLink href={`/exports/file/inspection/${ins.id}`}>Protokol v PDF</ExportLink>{ins.status === "draft" ? <Badge tone="info">Rozpracovaná</Badge> : ins.result === "ok" ? <Badge tone="ok">Bez nedostatkov</Badge> : <Badge tone="warn">S nedostatkami</Badge>}</>} />
       <p className="mb-4 text-sm"><Link className="text-accent-700 hover:underline" href={`/projects/${ins.project_id}/quality`}>← Kvalita stavby</Link></p>
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="flex flex-col gap-6 xl:col-span-2">

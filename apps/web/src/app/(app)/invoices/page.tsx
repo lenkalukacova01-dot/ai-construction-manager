@@ -65,7 +65,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           )}
           {can(membership, "invoice.read.all") && (
             <Card title="Balík pre účtovníčku">
-              <p className="mb-4 text-sm text-slate-600">Jeden ZIP za mesiac: faktúry, rekapitulácia DPH a úhrady v Exceli, vydané faktúry v PDF a dochádzka.</p>
+              <p className="mb-4 text-sm text-slate-600">Jeden ZIP za mesiac: faktúry, rekapitulácia DPH a úhrady v Exceli, vydané faktúry v PDF, dochádzka a súbory XML na import do MRP-K/S.</p>
               <form action="/invoices/accountant-package" method="get" className="flex flex-col gap-3">
                 <Field label="Mesiac" name="month" hint="Faktúry sa zaradia podľa dátumu dodania."><Input name="month" type="month" required defaultValue={lastMonth} /></Field>
                 <Field label="Obsah" name="pdf"><Select name="pdf" defaultValue="true"><option value="true">Tabuľky aj PDF faktúry</option><option value="false">Iba tabuľky</option></Select></Field>

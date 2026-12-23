@@ -7,6 +7,7 @@ import { canAny } from "@/lib/permissions";
 import { PO_STATUSES, PO_STATUS_LABEL, type OrderSummary, type PoStatus } from "@/lib/types-procurement";
 import { Card, EmptyState, PageHeader, cx } from "@/components/ui";
 import { OrderTable } from "@/components/order-table";
+import { ExportLink } from "@/components/export-link";
 
 export const metadata: Metadata = { title: "Objednávky" };
 
@@ -36,7 +37,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           </a>
         ))}
       </nav>
-      <Card title={`Objednávky (${orders.length})`}>
+      <Card title={`Objednávky (${orders.length})`} actions={orders.length > 0 && <ExportLink href={`/exports/lists/orders${status ? `?status=${status}` : ""}`} />}>
         {orders.length === 0 ? <EmptyState title="Žiadne objednávky" text="Novú objednávku vytvoríte v karte Objednávky na stavbe." /> : <OrderTable orders={orders} />}
       </Card>
     </>
