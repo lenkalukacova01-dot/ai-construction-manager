@@ -161,7 +161,7 @@ export async function saveNotificationPrefs(_: FormState | undefined, fd: FormDa
     method: "PUT",
     body: { email_leave: fd.get("email_leave") === "on", email_hr_expiry: fd.get("email_hr_expiry") === "on", email_purchase: fd.get("email_purchase") === "on",
       email_quality: fd.get("email_quality") === "on", email_chat: fd.get("email_chat") === "on",
-      email_tasks: fd.get("email_tasks") === "on", email_finance: fd.get("email_finance") === "on", email_sites: fd.get("email_sites") === "on",
+      email_tasks: fd.get("email_tasks") === "on", email_finance: fd.get("email_finance") === "on", email_sites: fd.get("email_sites") === "on", daily_digest: fd.get("daily_digest") === "on",
       push_enabled: fd.get("push_enabled") === "on" },
   }), "Nastavenia upozornení boli uložené.");
 }

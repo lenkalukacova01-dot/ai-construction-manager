@@ -12,6 +12,8 @@ type Item = { id: string; kind: string; title: string; body: string | null; link
 const KIND: Record<string, string> = {
   leave_request: "Dovolenka", leave_decision: "Dovolenka", hr_expiry: "Platnosť dokladu", purchase_request: "Nákup",
   purchase_decision: "Nákup", approval_request: "Schvaľovanie", approval_decision: "Schvaľovanie", quality_issue: "Kvalita", safety_report: "BOZP", markup_share: "Výkres",
+  quality_overdue: "Kvalita", quality_resolved: "Kvalita", drawing_version: "Výkres", schedule_late: "Harmonogram", budget_alert: "Rozpočet",
+  order_late: "Nákup", order_response: "Nákup", approval_waiting: "Schvaľovanie",
 };
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ unread?: string }> }) {
