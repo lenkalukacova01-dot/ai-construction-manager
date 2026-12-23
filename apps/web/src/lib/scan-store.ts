@@ -1,3 +1,4 @@
+import { cachePage } from "./offline-page";
 import { round4 } from "./stock-client";
 import type { Catalog, Operation } from "./types-stock";
 
@@ -85,17 +86,4 @@ export async function sendPhoto(i: QueueItem): Promise<SendResult["state"]> {
   }
 }
 
-/** Uloží stránku skenovania aj s jej skriptami, aby sa otvorila bez signálu. */
-export async function cacheForOffline(): Promise<void> {
-  if (!("serviceWorker" in navigator) || !("caches" in window)) return;
-  await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-  const res = await fetch("/scan", { cache: "no-store" });
-  if (!res.ok || res.redirected) return;
-  const cache = await caches.open("acm-scan-v1");
-  const html = await res.clone().text();
-  const wanted = new Set([...html.matchAll(/\/_next\/static\/[^"'\\\s)<>]+/g)].map((m) => m[0]));
-  for (const e of performance.getEntriesByType("resource")) { const u = new URL(e.name); if (u.origin === location.origin && u.pathname.startsWith("/_next/static/")) wanted.add(u.pathname + u.search); }
-  await Promise.all([...wanted].map(async (u) => { if (!(await cache.match(u))) await cache.add(u).catch(() => undefined); }));
-  await cache.put("/scan", res);
-  for (const k of await cache.keys()) { const u = new URL(k.url); if (u.pathname !== "/scan" && !wanted.has(u.pathname + u.search)) await cache.delete(k); }
-}
+export const cacheForOffline = () => cachePage("/scan", "acm-scan-v1");

@@ -11,6 +11,7 @@ import { Alert, Badge, Card, EmptyState, Input, PageHeader } from "@/components/
 import { ActionButton } from "@/components/action-button";
 import { TimeEntryForm } from "@/components/time-entry-form";
 import { TimeEntryTable } from "@/components/time-entry-table";
+import { PanelNav, seesPanel } from "@/components/panel-nav";
 import { closeMonth } from "../attendance-actions";
 
 export const metadata: Metadata = { title: "Dochádzka" };
@@ -50,6 +51,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       <PageHeader title="Dochádzka" subtitle="Hodiny na stavbách, schvaľovanie a mesačná uzávierka"
         actions={<form className="flex gap-2"><Input type="month" name="month" defaultValue={month} aria-label="Mesiac" className="w-40" />
           <button className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm font-semibold hover:bg-slate-50">Zobraziť</button></form>} />
+      {seesPanel(m) && <PanelNav active="hours" />}
       {isClosed && <div className="mb-4"><Alert tone="info">Mesiac {month} je uzavretý. Hodiny v ňom už nie je možné meniť.</Alert></div>}
       <div className="grid gap-6">
         {approver && (

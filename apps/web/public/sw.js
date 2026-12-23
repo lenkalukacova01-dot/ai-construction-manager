@@ -1,6 +1,6 @@
-/* Service worker: push notifikácie a otvorenie skenovania bez signálu.
-   Z vyrovnávacej pamäte podáva iba stránku /scan (neobsahuje údaje firmy) a jej skripty; napĺňa ju sama stránka. */
-const SCAN_CACHE = "acm-scan-v1";
+/* Service worker: push notifikácie a otvorenie skenovania a dochádzkového panela bez signálu.
+   Z vyrovnávacej pamäte podáva iba tieto stránky (neobsahujú údaje firmy) a ich skripty; napĺňajú ju samy stránky. */
+const PAGES = { "/scan": "acm-scan-v1", "/panel": "acm-panel-v1" };
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
@@ -8,8 +8,8 @@ const OFFLINE_HTML = `<!doctype html><html lang="sk"><meta charset="utf-8"><meta
 <body style="font-family:system-ui,sans-serif;padding:2rem;color:#0f2a4a"><h1>Bez pripojenia</h1><p>Táto časť aplikácie potrebuje internet. Skladové skenovanie funguje aj bez neho.</p>
 <p><a href="/scan" style="display:inline-block;padding:.8rem 1.2rem;background:#0f2a4a;color:#fff;border-radius:.6rem;text-decoration:none">Skenovať QR</a></p></body></html>`;
 
-async function openScan(request) {
-  const cached = async () => (await caches.open(SCAN_CACHE)).match("/scan");
+async function openCached(request, path) {
+  const cached = async () => (await caches.open(PAGES[path])).match(path);
   try {
     // Pri veľmi slabom signáli sa nečaká donekonečna.
     return await Promise.race([
@@ -25,10 +25,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
-    if (url.pathname === "/scan") event.respondWith(openScan(request));
+    if (PAGES[url.pathname]) event.respondWith(openCached(request, url.pathname));
     else event.respondWith(fetch(request).catch(() => new Response(OFFLINE_HTML, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } })));
   } else if (url.pathname.startsWith("/_next/static/")) {
-    event.respondWith(caches.match(request, { cacheName: SCAN_CACHE }).then((hit) => hit || fetch(request)));
+    event.respondWith(caches.match(request).then((hit) => hit || fetch(request)));
   }
 });
 

@@ -47,7 +47,7 @@ export type LeaveRequest = {
   half_day: boolean; days: string; note: string | null; status: LeaveStatus; decided_by_name: string | null;
   decided_at: string | null; rejection_reason: string | null; created_at: string; version: number; own: boolean;
   can_edit: boolean; can_cancel: boolean; can_decide: boolean; team_overlap: number; overlap_names: string[];
-  recorded_hours: string; balance_after: string | null;
+  recorded_hours: string; balance_after: string | null; question: string | null; answer: string | null;
 };
 export type Holiday = { id: string; day: string; name: string };
 export type HrSettings = { expiry_warning_days: number; can_manage: boolean };

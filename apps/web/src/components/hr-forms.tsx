@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { addDocument, addHoliday, decideLeave, requestLeave, saveBalance, saveCard, saveHrSettings } from "@/app/(app)/hr-actions";
+import { addDocument, addHoliday, answerLeave, askLeave, decideLeave, requestLeave, saveBalance, saveCard, saveHrSettings } from "@/app/(app)/hr-actions";
 import type { FormState } from "@/lib/api";
 import {
   DOC_TYPE_LABEL, EMPLOYMENT_STATUS_LABEL, LEAVE_TYPES, LEAVE_TYPE_LABEL, type Card, type DocType, type EmploymentStatus,
@@ -126,25 +126,43 @@ export function LeaveForm({ orgId, employees }: { orgId: string; employees?: { i
   );
 }
 
-/** Schválenie jedným klikom, zamietnutie s povinným dôvodom. */
+/** Schválenie jedným klikom, zamietnutie s povinným dôvodom, alebo otázka žiadateľovi. */
 export function DecideForm({ leaveId }: { leaveId: string }) {
-  const [state, action, pending] = useActionState(decideLeave, undefined);
-  const [rejecting, setRejecting] = useState(false);
+  const [mode, setMode] = useState<"reject" | "ask" | null>(null);
+  const [state, action, pending] = useActionState(async (s: FormState | undefined, fd: FormData) => {
+    const r = await (fd.get("ask") ? askLeave(s, fd) : decideLeave(s, fd));
+    if (r.ok) setMode(null);
+    return r;
+  }, undefined);
+  const label = mode === "ask" ? "Čo má pracovník doplniť" : "Dôvod zamietnutia";
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="leave_id" value={leaveId} />
-      {!rejecting ? (
+      {!mode ? (
         <>
           <Button name="approve" value="true" disabled={pending}>{pending ? "Pracujem…" : "Schváliť"}</Button>
-          <Button type="button" variant="ghost" onClick={() => setRejecting(true)}>Zamietnuť…</Button>
+          <Button type="button" variant="ghost" onClick={() => setMode("ask")}>Vyžiadať doplnenie…</Button>
+          <Button type="button" variant="ghost" onClick={() => setMode("reject")}>Zamietnuť…</Button>
         </>
       ) : (
         <>
-          <Input name="reason" required minLength={3} maxLength={500} placeholder="Dôvod zamietnutia" aria-label="Dôvod zamietnutia" className="w-64" />
-          <Button name="approve" value="false" variant="secondary" disabled={pending}>Zamietnuť</Button>
-          <Button type="button" variant="ghost" onClick={() => setRejecting(false)}>Späť</Button>
+          <Input key={mode} id={`reason-${leaveId}`} name="reason" required minLength={3} maxLength={500} placeholder={label} aria-label={label} className="w-64" />
+          {mode === "ask" ? <Button name="ask" value="1" variant="secondary" disabled={pending}>Odoslať otázku</Button>
+            : <Button name="approve" value="false" variant="secondary" disabled={pending}>Zamietnuť</Button>}
+          <Button type="button" variant="ghost" onClick={() => setMode(null)}>Späť</Button>
         </>
       )}
+      {state && !state.ok && <div className="basis-full"><FormMessage state={state} /></div>}
+    </form>
+  );
+}
+export function AnswerForm({ leaveId }: { leaveId: string }) {
+  const [state, action, pending] = useActionState(answerLeave, undefined);
+  return (
+    <form action={action} className="mt-2 flex flex-wrap items-center gap-2">
+      <input type="hidden" name="leave_id" value={leaveId} />
+      <Input id={`answer-${leaveId}`} name="answer" required maxLength={1000} placeholder="Vaša odpoveď" aria-label="Vaša odpoveď" className="w-64" />
+      <Button variant="secondary" disabled={pending}>Odpovedať</Button>
       {state && !state.ok && <div className="basis-full"><FormMessage state={state} /></div>}
     </form>
   );
