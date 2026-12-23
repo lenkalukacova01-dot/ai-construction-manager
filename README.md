@@ -95,6 +95,11 @@ Podrobnosti a zapnutie firemnej pošty: [docs/etapa-43-spojenie-von.md](docs/eta
 Zoznamy v Exceli, protokoly, zmenový list a harmonogram v PDF, súbor do kalendára, XML pre MRP a záloha údajov firmy.
 Podrobnosti: [docs/etapa-44-exporty.md](docs/etapa-44-exporty.md).
 
+### Včasné upozornenia
+
+Meškajúce dodávky, nedostatky a harmonogram, nová verzia výkresu, čerpanie rozpočtu, dlho čakajúce schválenia a ranný súhrn e-mailom.
+Podrobnosti: [docs/etapa-45-upozornenia.md](docs/etapa-45-upozornenia.md).
+
 ### AI čítanie PDF
 
 V detaile dokumentu (PDF) tlačidlá „Prečítať technické údaje“ a „Prečítať faktúru“. Text sa číta po stranách (pypdf),

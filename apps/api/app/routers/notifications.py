@@ -28,6 +28,7 @@ class NotificationPrefs(StrictModel):
     email_tasks: bool = True
     email_finance: bool = True
     email_sites: bool = True
+    daily_digest: bool = True
     push_enabled: bool = True
 
 
@@ -44,7 +45,7 @@ async def get_prefs(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> N
     await _org_member(conn, org_id)
     row = await (await conn.execute(
         "SELECT email_leave, email_hr_expiry, email_purchase, email_quality, email_chat,"
-        " email_tasks, email_finance, email_sites, push_enabled FROM core.notification_prefs"
+        " email_tasks, email_finance, email_sites, daily_digest, push_enabled FROM core.notification_prefs"
         " WHERE organization_id = %s AND user_id = auth.uid()", [org_id])).fetchone()
     return NotificationPrefs(**row) if row else NotificationPrefs()
 
@@ -54,15 +55,15 @@ async def put_prefs(org_id: UUID, body: NotificationPrefs, conn: AsyncConnection
     await _org_member(conn, org_id)
     await conn.execute(
         "INSERT INTO core.notification_prefs (organization_id, user_id, email_leave, email_hr_expiry, email_purchase,"
-        " email_quality, email_chat, email_tasks, email_finance, email_sites, push_enabled)"
-        " VALUES (%s, auth.uid(), %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+        " email_quality, email_chat, email_tasks, email_finance, email_sites, daily_digest, push_enabled)"
+        " VALUES (%s, auth.uid(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
         " ON CONFLICT (organization_id, user_id) DO UPDATE SET"
         " email_leave = EXCLUDED.email_leave, email_hr_expiry = EXCLUDED.email_hr_expiry,"
         " email_purchase = EXCLUDED.email_purchase, email_quality = EXCLUDED.email_quality, email_chat = EXCLUDED.email_chat,"
         " email_tasks = EXCLUDED.email_tasks, email_finance = EXCLUDED.email_finance, email_sites = EXCLUDED.email_sites,"
-        " push_enabled = EXCLUDED.push_enabled, updated_at = now()",
+        " daily_digest = EXCLUDED.daily_digest, push_enabled = EXCLUDED.push_enabled, updated_at = now()",
         [org_id, body.email_leave, body.email_hr_expiry, body.email_purchase, body.email_quality, body.email_chat,
-         body.email_tasks, body.email_finance, body.email_sites, body.push_enabled])
+         body.email_tasks, body.email_finance, body.email_sites, body.daily_digest, body.push_enabled])
     return await get_prefs(org_id, conn)
 
 
@@ -84,6 +85,8 @@ async def run_notifications(batch: int = 100) -> RunResult:
         await conn.execute("SELECT passport.run_daily()")    # pas budovy: revízie a končiace záruky
         await conn.execute("SELECT attendance.run_daily()")  # dochádzkový panel: smeny bez odchodu
         await conn.execute("SELECT outbound.run_daily()")   # termíny úloh, faktúry, denník, hodiny
+        await conn.execute("SELECT outbound.run_alerts()")  # dodávky, nedostatky, harmonogram, rozpočet, dlho čakajúce schválenia
+        await conn.execute("SELECT outbound.make_digest()")   # vždy posledné: spojí dnešné e-maily do jedného
         await conn.execute("SELECT core.run_retention()")   # lehoty uchovávania (GDPR) vrátane starých upozornení
     await delete_expired_photos()        # fotografie z tabletov po lehote uchovávania
     push_sent, push_failed = await push.deliver_pending(500)   # push nezávisí od e-mailu
