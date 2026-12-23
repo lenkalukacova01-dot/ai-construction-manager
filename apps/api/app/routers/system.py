@@ -14,7 +14,7 @@ from .notifications import _check_secret
 
 router = APIRouter(tags=["Systém"])
 
-EXPECTED_SCHEMA = "20261219003800"     # posledná migrácia, ktorú tento kód potrebuje
+EXPECTED_SCHEMA = "20261219003900"     # posledná migrácia, ktorú tento kód potrebuje
 
 
 class Check(BaseModel):

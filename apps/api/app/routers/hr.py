@@ -35,8 +35,10 @@ from ..schemas_hr import (
     HolidayIn,
     HrSettings,
     HrSettingsIn,
+    LeaveAnswer,
     LeaveDecision,
     LeaveIn,
+    LeaveQuestion,
     LeaveRequest,
     LeaveStatus,
     LeaveUpdate,
@@ -80,6 +82,7 @@ LEAVE_SELECT = """
 SELECT r.id, r.organization_id, r.employee_id, coalesce(e.last_name || ' ' || e.first_name, '—') AS employee_name,
        r.leave_type, r.date_from, r.date_to, r.half_day, r.days, workforce.leave_note(r.id) AS note, r.status,
        core.colleague_name(r.organization_id, r.decided_by) AS decided_by_name, r.decided_at, r.rejection_reason,
+       r.question, workforce.leave_answer(r.id) AS answer,
        r.created_at, r.version, workforce.is_own_employee(r.employee_id) AS own,
        (r.status = 'pending' AND (workforce.is_own_employee(r.employee_id)
                                   OR core.has_permission(r.organization_id, 'leave.approve.all'))) AS can_edit,
@@ -512,6 +515,18 @@ async def cancel_leave(leave_id: UUID, body: VersionIn, conn: AsyncConnection = 
 @router.post("/leave-requests/{leave_id}/decide", response_model=LeaveRequest, summary="Schváliť alebo zamietnuť žiadosť")
 async def decide_leave(leave_id: UUID, body: LeaveDecision, conn: AsyncConnection = Depends(user_db)) -> LeaveRequest:
     await conn.execute("SELECT workforce.decide_leave(%s, %s, %s)", [leave_id, body.approve, body.reason])
+    return await _leave(conn, leave_id)
+
+
+@router.post("/leave-requests/{leave_id}/question", response_model=LeaveRequest, summary="Vyžiadať doplnenie žiadosti")
+async def ask_leave(leave_id: UUID, body: LeaveQuestion, conn: AsyncConnection = Depends(user_db)) -> LeaveRequest:
+    await conn.execute("SELECT workforce.ask_leave(%s, %s)", [leave_id, body.question])
+    return await _leave(conn, leave_id)
+
+
+@router.post("/leave-requests/{leave_id}/answer", response_model=LeaveRequest, summary="Doplniť vlastnú žiadosť")
+async def answer_leave(leave_id: UUID, body: LeaveAnswer, conn: AsyncConnection = Depends(user_db)) -> LeaveRequest:
+    await conn.execute("SELECT workforce.answer_leave(%s, %s)", [leave_id, body.answer])
     return await _leave(conn, leave_id)
 
 

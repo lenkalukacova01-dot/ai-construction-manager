@@ -1,0 +1,71 @@
+# Etapa 39: Dochádzkový panel na tablete
+
+Spoločný Android tablet na stavbe, na ktorom si pracovníci zapíšu príchod, odchod, prestávku a presun. Je súčasťou aplikácie, používa
+tých istých zamestnancov, stavby a schvaľovanie hodín. Tablet nemá žiadny používateľský účet, takže sa z neho nedá dostať do ostatných častí.
+
+## Ako to funguje
+
+1. Pracovník ťukne na svoje meno a zadá PIN.
+2. Vyberie **Príchod**, **Odchod**, **Prestávka** alebo **Idem na inú stavbu**. Ak je zapnuté fotenie, tablet ho pri príchode a odchode odfotí.
+3. Zo smeny sa vypočítajú hodiny a zapíšu sa do **Dochádzky** na schválenie. Náklady stavby, podklady pre mzdy a uzávierka fungujú ako doteraz.
+4. Na tablete si pracovník pozrie iba svoju dochádzku, požiada o voľno alebo preloženie, odpovie na otázku vedúceho a zmení si PIN.
+5. Po 45 sekundách bez dotyku sa tablet vráti na zoznam mien.
+
+**Bez signálu** sa dá zapisovať dochádzka. Záznam čaká v tablete a po pripojení sa odošle raz, bez duplicít. PIN sa overí až vtedy; ak nesedí,
+záznam čaká v časti **Na kontrolu**. Žiadosti a osobné údaje sú dostupné iba s pripojením.
+
+## Kancelária
+
+| Dochádzka → | Na čo je |
+|---|---|
+| Dnes na stavbách | kto je v práci, na prestávke, kto z pridelených neprišiel |
+| Smeny z tabletov | smeny, chýbajúce odchody, opravy, mesačná evidencia v PDF a Exceli |
+| Na kontrolu | nepotvrdený PIN, záznamy staršie ako 7 dní, nezaradené záznamy |
+| Preloženia | pridelenie na stavby a žiadosti; schvaľuje vedúci cieľovej stavby |
+| Tablety a PIN | párovanie a odpojenie tabletov, vydanie PIN kódov, pravidlá smien, fotografovanie |
+
+Oprava vždy žiada dôvod. Pôvodný záznam sa neprepíše ani nezmaže, iba prestane platiť a ostane v histórii.
+
+## Nastavenie Android tabletu
+
+1. V aplikácii otvorte na **svojom počítači** Dochádzka → Tablety a PIN, pridajte tablet a nechajte si zobraziť kód (platí 15 minút).
+2. Na tablete otvorte v **Chrome** adresu aplikácie s koncovkou `/panel` a prepíšte kód. **Na tablete sa neprihlasujte svojím účtom.**
+3. V ponuke Chrome vyberte **Pridať na plochu** a panel otvárajte cez túto ikonu.
+4. Ak budete fotiť, povoľte pri prvom príchode kameru natrvalo.
+5. Zamknite tablet na panel, aby sa z neho nedalo odísť:
+   - **Pripnutie aplikácie** (zadarmo): v nastaveniach Androidu, časť Zabezpečenie, zapnite pripnutie aplikácie aj možnosť pýtať si pred
+     odopnutím PIN zariadenia. Názvy sa líšia podľa výrobcu. Po reštarte tabletu treba panel pripnúť znova.
+   - **Kioskový režim** (na trvalé používanie lepší): kiosková aplikácia alebo správa firemných zariadení (MDM), ktorá panel spustí aj po reštarte.
+6. PIN zariadenia dajte iba vedúcemu. Tablet nechajte v nabíjačke a s automatickými aktualizáciami Chrome.
+7. V paneli dole v časti **Ochrana údajov a tablet** skontrolujte, že práca bez signálu je „pripravená“.
+
+Stratený tablet odpojte v časti Tablety a PIN. Prestane fungovať hneď, ako sa pripojí na internet. Neodoslané záznamy treba potom doplniť ručne.
+Údaje prehliadača na tablete nemažte, kým panel ukazuje neodoslané záznamy.
+
+## Fotografie a ochrana údajov
+
+- Fotenie je **vypnuté**. Zapne ho iba oprávnená osoba po vyplnení účelu, právneho základu a potvrdení, že bolo právne posúdené.
+- Fotí sa iba naživo prednou kamerou, výber súboru nie je možný. Keď kamera nefunguje, záznam sa uloží s označením „Bez fotky“.
+- Tvár sa nerozpoznáva a neporovnáva. Fotka sa po nastavenej lehote zmaže a každé zobrazenie sa zapíše.
+
+## Oprávnenia
+
+| Rola | Prehľad a smeny | Opravy, fotky, tablety, PIN | Pravidlá a fotenie |
+|---|---|---|---|
+| Vlastník, HR | všetky stavby | áno | áno |
+| Projektový manažér, stavbyvedúci | pridelené stavby | na pridelených | nie |
+
+Vlastné záznamy si nikto neopraví sám.
+
+## Technicky
+
+- Migrácia `20261219003900_attendance_panel.sql`: schéma `attendance` s RLS. **Treba ju spustiť v Supabase pred nasadením kódu.**
+- Tablet volá iba `POST /api/panel/{pair,state,events,photos,my,actions}`; token je v httpOnly cookie, v databáze je iba jeho odtlačok.
+- PIN je v databáze zahašovaný. Po 5 chybách sa zamkne na 5 minút, po 15 na deň. Bez signálu ho tablet zašifruje kľúčom, ktorý otvorí iba server.
+- Fotky používajú rovnaké úložisko `ACM_S3_*` ako dokumenty. Mazanie a upozornenia na chýbajúci odchod robí existujúca denná úloha.
+
+## Čo nie je súčasťou
+
+- Samostatná aplikácia v Google Play a diaľková správa tabletu.
+- Rozpoznávanie tváre, odtlačky, čipové karty a sledovanie polohy.
+- Výpočet mzdy. Zaokrúhľovanie, prestávky a nadčas nastavte podľa svojich pravidiel, zákonné limity aplikácia nekontroluje.

@@ -280,6 +280,14 @@ class LeaveDecision(StrictModel):
     reason: str | None = Field(None, max_length=500)
 
 
+class LeaveQuestion(StrictModel):
+    question: str = Field(min_length=3, max_length=500)
+
+
+class LeaveAnswer(StrictModel):
+    answer: str = Field(min_length=1, max_length=1000)
+
+
 class VersionIn(StrictModel):
     version: int
 
@@ -298,6 +306,8 @@ class LeaveRequest(BaseModel):
     decided_by_name: str | None
     decided_at: datetime | None
     rejection_reason: str | None
+    question: str | None = None    # čo má pracovník doplniť; žiadosť pritom stále čaká
+    answer: str | None = None      # iba žiadateľ, HR a schvaľovateľ
     created_at: datetime
     version: int
     own: bool

@@ -80,6 +80,11 @@ Mistral, Groq alebo Gemini prepisuje a delí AI, aj z ukrajinčiny. Podrobnosti:
 QR kód na zariadení ukáže po odovzdaní stavby výrobcu, záruku, revízie a fotky zakrytých rozvodov bez prihlásenia.
 Podrobnosti: [docs/etapa-38-qr-pas-budovy.md](docs/etapa-38-qr-pas-budovy.md).
 
+### Dochádzkový panel
+
+Spoločný Android tablet na stavbe: príchod, odchod, prestávka a presun cez PIN, aj bez signálu. Adresa `/panel`, správa v Dochádzka → Tablety a PIN.
+Podrobnosti a návod na zamknutie tabletu: [docs/etapa-39-dochadzkovy-panel.md](docs/etapa-39-dochadzkovy-panel.md).
+
 ### AI čítanie PDF
 
 V detaile dokumentu (PDF) tlačidlá „Prečítať technické údaje“ a „Prečítať faktúru“. Text sa číta po stranách (pypdf),

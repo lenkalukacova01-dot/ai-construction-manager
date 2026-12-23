@@ -14,6 +14,7 @@ from ..config import get_settings
 from ..db import service_transaction
 from ..deps import user_db
 from ..schemas import StrictModel
+from .panel import delete_expired_photos
 from .workforce import _org_member
 
 router = APIRouter(tags=["Upozornenia"])
@@ -75,7 +76,9 @@ async def run_notifications(batch: int = 100) -> RunResult:
         await conn.execute("SELECT fleet.run_daily()")       # servis, výpadky GPS, lehoty uchovávania polôh
         await conn.execute("SELECT stock.run_daily()")       # minimálne zásoby, zmeškané inventúry, nepotvrdené výdaje
         await conn.execute("SELECT passport.run_daily()")    # pas budovy: revízie a končiace záruky
+        await conn.execute("SELECT attendance.run_daily()")  # dochádzkový panel: smeny bez odchodu
         await conn.execute("SELECT core.run_retention()")   # lehoty uchovávania (GDPR) vrátane starých upozornení
+    await delete_expired_photos()        # fotografie z tabletov po lehote uchovávania
     push_sent, push_failed = await push.deliver_pending(500)   # push nezávisí od e-mailu
     if not mailer.configured():
         raise HTTPException(503, "Odosielanie e-mailov nie je nastavené (ACM_SMTP_HOST, ACM_SMTP_FROM). E-maily čakajú vo fronte.")

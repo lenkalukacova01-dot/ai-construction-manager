@@ -92,6 +92,15 @@ export async function decideLeave(_: FormState | undefined, fd: FormData): Promi
   }), approve ? "Neprítomnosť bola schválená." : "Žiadosť bola zamietnutá.");
 }
 
+export async function askLeave(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  return run(() => api(`/leave-requests/${id(fd, "leave_id")}/question`, { method: "POST", body: { question: text(fd, "reason") ?? "" } }),
+    "Otázka bola odoslaná, žiadosť ďalej čaká.");
+}
+export async function answerLeave(_: FormState | undefined, fd: FormData): Promise<FormState> {
+  return run(() => api(`/leave-requests/${id(fd, "leave_id")}/answer`, { method: "POST", body: { answer: text(fd, "answer") ?? "" } }),
+    "Odpoveď bola odoslaná.");
+}
+
 export async function saveHrSettings(_: FormState | undefined, fd: FormData): Promise<FormState> {
   return run(() => api(`/organizations/${id(fd, "org_id")}/hr/settings`, {
     method: "PUT", body: { expiry_warning_days: Number(fd.get("expiry_warning_days")) },
