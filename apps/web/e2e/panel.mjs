@@ -105,6 +105,7 @@ await page.setViewportSize({ width: 800, height: 1280 });
 await audit("na výšku");
 await shot("na-vysku");
 await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+await page.evaluate(async () => { await new Promise(requestAnimationFrame); await Promise.all(document.getAnimations().map((a) => a.finished)); });   // merajú sa až ustálené farby
 await audit("tmavý režim");
 await shot("tmavy");
 await browser.close();
