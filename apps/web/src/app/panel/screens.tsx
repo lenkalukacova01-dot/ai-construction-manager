@@ -99,7 +99,7 @@ export function LeaveForm(p: Props) {
     <Screen title="Požiadať o voľno" onBack={p.back}>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Druh voľna">
         {LEAVE_TYPES.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={type === k} onClick={() => setType(k)}
-          className={cx("min-h-14 rounded-2xl px-5 text-lg font-semibold ring-1", type === k ? "bg-navy-900 text-white ring-navy-900" : "bg-surface ring-slate-200")}>{label}</button>)}
+          className={cx("min-h-14 rounded-2xl px-5 text-lg font-semibold ring-1", type === k ? "bg-slate-900 text-slate-50 ring-slate-900" : "bg-surface ring-slate-200")}>{label}</button>)}
       </div>
       <div className="grid gap-5 landscape:grid-cols-[3fr_2fr]">
         <Calendar from={r.from} to={r.to} onPick={r.pick} min={type === "sick" || type === "doctor" ? addDays(todayIn(state.timezone), -31) : todayIn(state.timezone)} my={my} />
@@ -119,7 +119,7 @@ export function LeaveForm(p: Props) {
           {crosses && <Note tone="bad">Voľno cez prelom roka rozdeľte na dve žiadosti.</Note>}
           {r.from && days === 0 && <Note tone="bad">Vo vybranom období nie je pracovný deň.</Note>}
           {error && <Note tone="bad">{error}</Note>}
-          <BigButton tone="green" disabled={busy || !r.from || days === 0 || !!overlap || crosses} onClick={() => run({
+          <BigButton tone="primary" disabled={busy || !r.from || days === 0 || !!overlap || crosses} onClick={() => run({
             action: "leave", id, leave_type: type, date_from: r.from, date_to: end, half_day: half && single, note: note.trim() || undefined,
           }, () => p.sent("Žiadosť odoslaná", "Výsledok uvidíte v časti Moje žiadosti."))}>{busy ? "Odosielam…" : "Odoslať žiadosť"}</BigButton>
         </div>
@@ -145,7 +145,7 @@ export function Requests(p: Props) {
               <div className="flex-1"><p className="text-xl font-bold">{label(l.leave_type)} · {dmy(l.date_from)}{l.date_to !== l.date_from && ` – ${dmy(l.date_to)}`}</p>
                 <p className="text-lg text-slate-600">Pracovné dni: {String(l.days).replace(".", ",")}{l.decided_by && ` · rozhodol(a) ${l.decided_by}`}</p></div>
               <Status s={l.status} />
-              {l.status === "pending" && <BigButton tone="white" disabled={busy} onClick={() => run({ action: "leave_cancel", id: l.id }, p.reload)}>Stiahnuť</BigButton>}
+              {l.status === "pending" && <BigButton tone="plain" disabled={busy} onClick={() => run({ action: "leave_cancel", id: l.id }, p.reload)}>Stiahnuť</BigButton>}
             </div>
             {l.rejection_reason && <p className="mt-3 text-lg text-crit-600">Dôvod: {l.rejection_reason}</p>}
             {l.question && l.status === "pending" && (
@@ -154,7 +154,7 @@ export function Requests(p: Props) {
                 {l.answer ? <p><b>Vaša odpoveď:</b> {l.answer}</p> : (
                   <div className="flex flex-wrap gap-3">
                     <input aria-label="Vaša odpoveď" value={answers[l.id] ?? ""} maxLength={1000} onChange={(e) => setAnswers({ ...answers, [l.id]: e.target.value })} className={cx(panelInput, "flex-1")} />
-                    <BigButton tone="blue" disabled={busy || !answers[l.id]?.trim()} onClick={() => run({ action: "leave_answer", id: l.id, answer: answers[l.id] }, p.reload)}>Odoslať</BigButton>
+                    <BigButton tone="primary" disabled={busy || !answers[l.id]?.trim()} onClick={() => run({ action: "leave_answer", id: l.id, answer: answers[l.id] }, p.reload)}>Odoslať</BigButton>
                   </div>
                 )}
               </div>
@@ -166,7 +166,7 @@ export function Requests(p: Props) {
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex-1"><p className="text-xl font-bold">Preloženie: {t.to_project}</p><p className="text-lg text-slate-600">od {dmy(t.starts_on)}{t.ends_on && ` do ${dmy(t.ends_on)}`}</p></div>
               <Status s={t.status} />
-              {t.status === "pending" && <BigButton tone="white" disabled={busy} onClick={() => run({ action: "transfer_cancel", id: t.id }, p.reload)}>Stiahnuť</BigButton>}
+              {t.status === "pending" && <BigButton tone="plain" disabled={busy} onClick={() => run({ action: "transfer_cancel", id: t.id }, p.reload)}>Stiahnuť</BigButton>}
             </div>
             {t.rejection_reason && <p className="mt-3 text-lg text-crit-600">Dôvod: {t.rejection_reason}</p>}
           </li>
@@ -184,9 +184,9 @@ export function Hours(p: Props) {
   const total = my.shifts.filter((s) => s.status === "closed").reduce((a, s) => a + s.minutes, 0);
   return (
     <Screen title="Moja dochádzka" onBack={p.back} actions={<div className="flex items-center gap-2">
-      <BigButton tone="white" className="px-4" aria-label="Predchádzajúci mesiac" onClick={() => go(-1)}><ChevronLeft size={28} /></BigButton>
+      <BigButton tone="plain" className="px-4" aria-label="Predchádzajúci mesiac" onClick={() => go(-1)}><ChevronLeft size={28} /></BigButton>
       <span className="min-w-28 text-center text-xl font-bold">{m}/{y}</span>
-      <BigButton tone="white" className="px-4" aria-label="Ďalší mesiac" onClick={() => go(1)}><ChevronRight size={28} /></BigButton></div>}>
+      <BigButton tone="plain" className="px-4" aria-label="Ďalší mesiac" onClick={() => go(1)}><ChevronRight size={28} /></BigButton></div>}>
       {error && <Note tone="bad">{error}</Note>}
       <p className="text-2xl">Spolu: <b>{hm(total)}</b></p>
       {my.review > 0 && <Note tone="warn">Niektoré záznamy čakajú na kontrolu vedúcim: {my.review}</Note>}
@@ -229,7 +229,7 @@ export function TransferNow(p: Props & { busy: boolean; onPick: (id: string) => 
       {!target ? <ProjectList state={p.state} except={[p.person.employee.project_id]} onPick={setTo} /> : (
         <div className="flex flex-col gap-5 rounded-3xl bg-surface p-6 shadow-sm ring-1 ring-slate-200">
           <p className="text-2xl">Od tejto chvíle sa vám hodiny počítajú na stavbu: <b>{target.name}</b>. Na novej stavbe už príchod nezapisujte.</p>
-          <div className="flex flex-wrap gap-4"><BigButton tone="green" disabled={p.busy} onClick={() => p.onPick(target.id)}>Potvrdiť presun</BigButton><BigButton tone="white" onClick={p.back}>Zrušiť</BigButton></div>
+          <div className="flex flex-wrap gap-4"><BigButton tone="primary" disabled={p.busy} onClick={() => p.onPick(target.id)}>Potvrdiť presun</BigButton><BigButton tone="plain" onClick={p.back}>Zrušiť</BigButton></div>
         </div>
       )}
     </Screen>
@@ -253,7 +253,7 @@ export function TransferForm(p: Props) {
             <label className="flex min-h-12 items-center gap-3 text-lg"><input type="checkbox" checked={until} onChange={(e) => setUntil(e.target.checked)} className="h-7 w-7" />Iba na určitý čas (vyberte aj posledný deň)</label>
             <label className="flex flex-col gap-2 text-lg font-semibold">Dôvod (nepovinný)<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} className={panelInput} /></label>
             {error && <Note tone="bad">{error}</Note>}
-            <BigButton tone="green" disabled={busy || !r.from || (until && !r.to)} onClick={() => run({
+            <BigButton tone="primary" disabled={busy || !r.from || (until && !r.to)} onClick={() => run({
               action: "transfer", id, to_project_id: to, starts_on: r.from, ends_on: until ? r.to : undefined, reason: reason.trim() || undefined,
             }, () => p.sent("Žiadosť odoslaná", "Rozhodne o nej vedúci cieľovej stavby."))}>{busy ? "Odosielam…" : "Odoslať žiadosť"}</BigButton>
           </div>

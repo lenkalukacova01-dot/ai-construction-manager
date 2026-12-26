@@ -43,6 +43,10 @@
   --color-chart-1: #0a7fa8;
   --color-chart-2: #f95704;
 
+  /* Potvrdenie na dochádzkovom paneli: X je tmavomodré, znak je vždy na bielom kruhu */
+  --color-mark-no: #17305c;
+  --color-mark-disc: #ffffff;
+
   --radius-lg: 0.75rem;
   --radius-xl: 1.25rem;
   --shadow-sm: 0 1px 2px rgb(60 45 25 / 0.05), 0 6px 20px -8px rgb(60 45 25 / 0.1);
@@ -132,8 +136,24 @@ body { @apply bg-slate-50 text-slate-900 antialiased; font-size: 15px; }
 @utility logo-zoom-out { animation: logo-zoom-out 1.1s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @utility logo-bounce { animation: logo-bounce 1.1s ease-out both; }
 
+/* Fajka a X na dochádzkovom paneli: vybehnú zdola, priblížia sa a znak sa dokreslí. */
+@keyframes mark-in {
+  0% { opacity: 0; transform: translateY(45vh) scale(0.15); }
+  55% { opacity: 1; transform: translateY(0) scale(1.18); }
+  75% { transform: scale(0.95); }
+  100% { transform: none; }
+}
+@keyframes mark-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.panel-mark { animation: mark-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.panel-mark path { stroke-dasharray: 1; animation: mark-draw 0.3s ease-out 0.45s both; }
+.panel-mark path + path { animation-delay: 0.65s; }
+/* Bublina s menom: každý človek má svoju farbu (--p). */
+.panel-bubble { border: 3px solid var(--p); }
+.panel-bubble:active { background: color-mix(in srgb, var(--p) 12%, var(--color-surface)); }
+html[data-theme="dark"] .panel-bubble { border-color: color-mix(in oklab, var(--p) 60%, white); }
+
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; animation-delay: 0s !important; }
 }
 
 /* Tabuľka .cards: na telefóne karty namiesto vodorovného posúvania. Popisky dodá cardLabels() v data-table.tsx. */

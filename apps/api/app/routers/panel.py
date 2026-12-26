@@ -16,7 +16,7 @@ from psycopg.types.json import Jsonb
 from .. import storage
 from ..db import service_transaction
 from ..images import clean_panel_photo
-from ..schemas_panel import PairIn, PairOut, PanelActionIn, PanelEventIn, PanelMyIn, PanelPhotoIn, StateIn
+from ..schemas_panel import PairIn, PairOut, PanelActionIn, PanelEventIn, PanelLogoIn, PanelMyIn, PanelPhotoIn, StateIn
 
 router = APIRouter(tags=["Dochádzkový panel – tablet"])
 
@@ -69,6 +69,11 @@ async def pair(body: PairIn) -> PairOut:
 @router.post("/panel/state", summary="Stavba, zoznam pracovníkov a nastavenie tabletu")
 async def state(body: StateIn, authorization: str | None = Header(None)) -> dict:
     return await _call("SELECT attendance.panel_state(%s, %s) AS r", [_token(authorization), body.pending])
+
+
+@router.post("/panel/logo", summary="Logo firmy; obrázok iba vtedy, keď ho tablet ešte nemá")
+async def logo(body: PanelLogoIn, authorization: str | None = Header(None)) -> dict:
+    return await _call("SELECT attendance.panel_logo(%s, %s) AS r", [_token(authorization), body.known])
 
 
 @router.post("/panel/events", summary="Príchod, odchod, prestávka alebo presun")

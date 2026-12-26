@@ -1,3 +1,5 @@
+import type { LogoAnimation } from "./types";
+
 export type EventKind = "in" | "out" | "break_start" | "break_end" | "transfer";
 export type WorkState = "out" | "in" | "break";
 export type PanelEmployee = {
@@ -9,6 +11,7 @@ export type PanelState = {
   project: PanelProject; projects: PanelProject[]; photo: boolean; photo_on_transfer: boolean; photo_retention_days: number;
   photo_purpose: string | null; privacy_notice: string | null; employees: PanelEmployee[];
 };
+export type PanelLogo = { version: string | null; animation?: LogoAnimation; image?: string | null };
 export type PanelLeave = {
   id: string; leave_type: string; date_from: string; date_to: string; half_day: boolean; days: number; status: "pending" | "approved" | "rejected" | "cancelled";
   rejection_reason: string | null; question: string | null; answer: string | null; decided_by: string | null;
