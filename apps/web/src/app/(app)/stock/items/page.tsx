@@ -29,7 +29,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="min-w-0 xl:col-span-2" title={`Položky (${items.length})`} actions={<ExportLink href="/exports/lists/stock">Celý sklad v Exceli</ExportLink>}>
           {items.length === 0 ? <EmptyState title="Žiadne položky" text={manage ? "Pridajte prvú položku alebo zmeňte filter." : "Zmeňte filter."} /> : (
-            <Table head={["Kód", "Názov", "Druh", "Kategória", ">Stav", ">Minimum", ">Hodnota"]}>
+            <Table head={["Kód", "Názov", "Druh", "Kategória", ">Stav", ">Minimum", ">Hodnota"]} title={1}>
               {items.map((m) => (
                 <tr key={m.id} className={m.is_active ? undefined : "text-slate-400"}>
                   <Td className="font-mono text-xs">{m.code}</Td><Td><Link className="font-medium text-accent-700" href={`/stock/items/${m.id}`}>{m.name}</Link>{m.catalog_number && <span className="block text-xs text-slate-500">{m.catalog_number}</span>}</Td>

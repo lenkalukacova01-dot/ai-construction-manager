@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -59,7 +60,7 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
           <Card title="Položky" actions={<span className="text-sm text-slate-600">Zmena spolu bez DPH <strong>{formatMoney(c.total_net, cur)}</strong></span>}>
             {c.lines.length === 0 ? <p className="text-sm text-slate-500">Bez položiek{c.days_extension ? " – iba zmena termínu" : ""}.</p> : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] text-sm">
+                <table className="cards w-full min-w-[600px] text-sm" style={cardLabels("Popis", "Množstvo", "Cena/MJ", "Spolu", ...(edit ? [""] : []))}>
                   <thead><tr className="text-left text-xs uppercase text-slate-500">
                     <th className="py-2 pr-3">Popis</th><th className="py-2 pr-3 text-right">Množstvo</th><th className="py-2 pr-3 text-right">Cena/MJ</th>
                     <th className="py-2 pr-3 text-right">Spolu</th>{edit && <th />}

@@ -48,7 +48,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           {m.note && <p className="mt-2 text-sm text-slate-600">{m.note}</p>}
         </Card>
         <Card title="Kde sa nachádza">
-          {where.places.length + where.holders.length === 0 ? <EmptyState title="Nikde nie je na sklade" /> : (
+          {where.places.length + where.holders.length === 0 ? <EmptyState title="Nikde nie je na sklade" text="Položka sa tu objaví po prvom príjme." /> : (
             <Table head={["Sklad", "Pozícia", ">Množstvo"]} min={340}>
               {where.places.filter((p) => p.warehouse_kind !== "custody").map((p) => <tr key={p.warehouse_id + p.location_id}><Td>{p.warehouse_code} · {p.warehouse_name}</Td><Td>{p.location_code ?? <span className="text-warn-600">bez pozície</span>}</Td><Td r>{formatNumber(p.quantity)} {m.unit}</Td></tr>)}
               {where.holders.map((h) => <tr key={h.employee_id}><Td>Vypožičané</Td><Td>{h.name ?? "—"}, od {formatDate(h.since)}</Td><Td r>{formatNumber(h.quantity)} {m.unit}</Td></tr>)}

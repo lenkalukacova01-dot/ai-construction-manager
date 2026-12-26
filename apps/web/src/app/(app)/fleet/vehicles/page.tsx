@@ -26,7 +26,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
         <FSelect name="project" label="Stavba" value={sp.project} options={projects} all="všetky" /><FSelect name="inactive" label="Vyradené" value={sp.inactive} options={{ "1": "zobraziť aj vyradené" }} all="skryť" /></Filters>
       <Card title={`Vozidlá a stroje (${vehicles.length})`} actions={<ExportLink href="/exports/lists/fleet">Vozidlá, tankovania, náklady a servis v Exceli</ExportLink>}>
         {vehicles.length === 0 ? <EmptyState title="Nič sa nenašlo" text={manage ? "Pridajte vozidlo formulárom nižšie." : undefined} /> : (
-          <Table head={["Číslo", "Názov", "Kategória", "Vodič", "Stavba", ">Stav km", ">Mth", "Stav"]} min={820}>
+          <Table head={["Číslo", "Názov", "Kategória", "Vodič", "Stavba", ">Stav km", ">Mth", "Stav"]} min={820} title={1}>
             {vehicles.map((v) => (
               <tr key={v.id} className={v.is_active ? undefined : "opacity-50"}>
                 <Td className="font-mono text-xs">{v.code}</Td><Td><Link href={`/fleet/${v.id}`} className="font-semibold text-accent-700 hover:underline">{v.name}</Link><span className="block text-xs text-slate-500">{[v.plate, v.manufacturer, v.model].filter(Boolean).join(" · ")}</span></Td>

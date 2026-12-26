@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -36,11 +37,11 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
               <option value="">Všetci</option><option value="supplier">Dodávatelia</option><option value="subcontractor">Subdodávatelia</option>
             </Select>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="inactive" value="1" defaultChecked={sp.inactive === "1"} /> aj neaktívni</label>
-            <button className="rounded-lg bg-slate-100 px-3 text-sm hover:bg-slate-200">Hľadať</button>
+            <button className="min-h-11 rounded-lg border border-slate-300 bg-surface px-4 text-sm font-semibold hover:bg-slate-50">Hľadať</button>
           </form>
-          {suppliers.length === 0 ? <EmptyState title="Žiadny dodávateľ" text={manage ? "Pridajte prvého dodávateľa vo formulári vpravo." : "Dodávateľov eviduje vedenie, nákup alebo účtovníctvo."} /> : (
+          {suppliers.length === 0 ? <EmptyState title="Žiadny dodávateľ" text={manage ? "Pridajte prvého dodávateľa vo formulári." : "Dodávateľov eviduje vedenie, nákup alebo účtovníctvo."} /> : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+              <table className="cards w-full min-w-[640px] text-sm" style={cardLabels("Názov", "IČO", "Profesie", "Hodnotenie", "Objednávky")}>
                 <thead><tr className="text-left text-xs uppercase text-slate-500">
                   <th className="py-2 pr-3">Názov</th><th className="py-2 pr-3">IČO</th><th className="py-2 pr-3">Profesie</th>
                   <th className="py-2 pr-3">Hodnotenie</th><th className="py-2 pr-3 text-right">Objednávky</th>

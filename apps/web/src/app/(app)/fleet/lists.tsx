@@ -45,7 +45,7 @@ const DUE: Record<string, { l: string; t: "crit" | "warn" | "ok" | "neutral" }> 
 export function MaintenanceTable({ rows, manage, projects, vehicle = true }: { rows: Maintenance[]; manage: boolean; projects: Option[]; vehicle?: boolean }) {
   if (rows.length === 0) return <p className="text-sm text-slate-500">Žiadne záznamy.</p>;
   return (
-    <Table head={["Stav", ...(vehicle ? ["Vozidlo"] : []), "Úkon", "Termín / vykonané", ">Cena", ""]} min={820}>
+    <Table head={["Stav", ...(vehicle ? ["Vozidlo"] : []), "Úkon", "Termín / vykonané", ">Cena", ""]} min={820} title={vehicle ? 2 : 1}>
       {rows.map((m) => (
         <tr key={m.id}>
           <Td><Badge tone={DUE[m.due_state]?.t}>{DUE[m.due_state]?.l}</Badge></Td>{vehicle && <Td>{m.vehicle_code} · {m.vehicle_name}</Td>}

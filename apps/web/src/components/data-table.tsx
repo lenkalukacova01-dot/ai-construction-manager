@@ -1,11 +1,18 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { cx } from "./ui";
 
-/** Tabuľka s vodorovným posunom na mobile. Hlavička s „>“ na začiatku je zarovnaná doprava. */
-export function Table({ head, children, min = 640 }: { head: string[]; children: ReactNode; min?: number }) {
+/** Popisky stĺpcov pre triedu .cards (globals.css): na telefóne je každý riadok karta a bunka má pred sebou názov stĺpca. */
+export function cardLabels(...head: string[]) {
+  return Object.fromEntries(head.map((h, i) => [`--h${i + 1}`, h ? JSON.stringify(h) : "none"])) as CSSProperties;
+}
+
+/** Tabuľka, na telefóne karty (do troch stĺpcov ostáva tabuľkou). Hlavička s „>“ na začiatku je zarovnaná doprava.
+ *  `title` je poradie stĺpca, ktorý je na karte nadpisom. */
+export function Table({ head, children, min = 640, title = 0 }: { head: string[]; children: ReactNode; min?: number; title?: 0 | 1 | 2 }) {
+  const cards = head.length > 3;
   return (
     <div className="relative overflow-x-auto">
-      <table className="w-full text-sm" style={{ minWidth: min }}>
+      <table className={cx("w-full text-sm max-sm:!min-w-0", cards && "cards", cards && title > 0 && `t${title + 1}`)} style={{ minWidth: min, ...(cards ? cardLabels(...head.map((h) => h.replace(/^>/, ""))) : {}) }}>
         <thead><tr className="text-left text-xs uppercase text-slate-500">
           {head.map((h, i) => <th key={i} className={cx("py-2 pr-3", h.startsWith(">") && "text-right")}>{h.replace(/^>/, "")}</th>)}
         </tr></thead>
@@ -23,7 +30,7 @@ export function Stat({ label, value, note, tone }: { label: string; value: React
   return (
     <div className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
       <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className={cx("mt-1 text-xl font-bold tabular-nums", tone === "warn" ? "text-warn-600" : tone === "crit" ? "text-crit-600" : tone === "ok" ? "text-ok-600" : "text-slate-900")}>{value}</p>
+      <p className={cx("mt-1 text-base font-bold tabular-nums sm:text-xl", tone === "warn" ? "text-warn-600" : tone === "crit" ? "text-crit-600" : tone === "ok" ? "text-ok-600" : "text-slate-900")}>{value}</p>
       {note && <p className="mt-0.5 text-xs text-slate-500">{note}</p>}
     </div>
   );

@@ -1,4 +1,5 @@
 "use client";
+import { cardLabels } from "@/components/data-table";
 import { useActionState, useState } from "react";
 import { entriesAction } from "@/app/(app)/attendance-actions";
 import { formatDate, formatNumber } from "@/lib/i18n";
@@ -24,7 +25,7 @@ export function TimeEntryTable({ entries, showProject = false, showEmployee = tr
     <form action={(fd) => { action(fd); setSel(new Set()); setRejecting(false); }} className="flex flex-col gap-3">
       <FormMessage state={state} />
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[680px] text-sm">
+        <table className="cards t2 w-full min-w-[680px] text-sm" style={cardLabels("", "Dátum", ...(showEmployee ? ["Pracovník"] : []), ...(showProject ? ["Stavba"] : []), "Druh", "Položka", "Poznámka", "Hodiny", "Stav")}>
           <thead><tr className="text-left text-xs uppercase text-slate-500">
             <th className="w-8 py-2 pr-2">
               <input type="checkbox" aria-label="Označiť všetko" className="h-4 w-4"

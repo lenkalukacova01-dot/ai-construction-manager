@@ -24,7 +24,7 @@ export default async function AlertsPage() {
   return (
     <div className="flex flex-col gap-6">
       <Card title={`Upozornenia (${alerts.length})`}>
-        {alerts.length === 0 ? <EmptyState title="Všetko je v poriadku" /> : <ul className="divide-y divide-slate-100 text-sm">{alerts.map((a, i) => (
+        {alerts.length === 0 ? <EmptyState title="Všetko je v poriadku" text="Žiadny materiál nie je pod minimom." /> : <ul className="divide-y divide-slate-100 text-sm">{alerts.map((a, i) => (
           <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5"><Badge tone={a.severity === "critical" ? "crit" : a.severity === "warning" ? "warn" : "neutral"}>{ALERT_KIND[a.kind] ?? a.kind}</Badge>
             <Link className="font-medium text-accent-700" href={a.link}>{a.title}</Link><span className="flex-1 text-slate-600">{a.detail}</span>{a.value !== null && <span className="tabular-nums">{formatMoney(a.value)}</span>}</li>))}</ul>}
       </Card>

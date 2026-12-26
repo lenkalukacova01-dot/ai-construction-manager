@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
@@ -15,7 +16,7 @@ function Stat({ label, value, sub }: { label: string; value: React.ReactNode; su
   return (
     <div className="rounded-lg bg-slate-50 p-3">
       <p className="text-xs text-slate-500">{label}</p>
-      <p className="mt-1 text-lg font-semibold text-slate-900">{value}</p>
+      <p className="mt-1 text-base font-semibold text-slate-900 sm:text-lg">{value}</p>
       {sub && <p className="text-xs text-slate-500">{sub}</p>}
     </div>
   );
@@ -40,7 +41,7 @@ export default async function ForecastPage({ params }: { params: Promise<{ id: s
         actions={s.confidence && <span className="text-xs text-slate-500">spoľahlivosť: {CONF[s.confidence]}</span>}>
         {!s.available ? <Alert tone="info">{s.reason}</Alert> : (
           <div className="flex flex-col gap-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat label="Predpokladané dokončenie" value={formatDate(s.projected_finish)} sub={`plán ${formatDate(s.planned_finish)}`} />
               <Stat label="Oneskorenie oproti plánu" value={days(s.delay_days)} />
               <Stat label="Oproti zmluvnému termínu" value={days(s.delay_vs_contract_days)} sub={s.contract_finish ? formatDate(s.contract_finish) : "termín v zmluve nie je zadaný"} />
@@ -70,7 +71,7 @@ export default async function ForecastPage({ params }: { params: Promise<{ id: s
         actions={c.confidence && <span className="text-xs text-slate-500">spoľahlivosť: {CONF[c.confidence]}{c.progress_coverage_pct ? ` (postup známy pri ${formatNumber(c.progress_coverage_pct, 1)} % plánu)` : ""}</span>}>
         {!c.available ? <Alert tone="info">{c.reason}</Alert> : (
           <div className="flex flex-col gap-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat label="Plánované náklady" value={formatMoney(c.planned_cost, c.currency ?? "EUR")} />
               <Stat label="Predpokladané náklady" value={formatMoney(c.forecast_cost, c.currency ?? "EUR")}
                 sub={`skutočnosť ${formatMoney(c.actual_cost, c.currency ?? "EUR")} · objednané ${formatMoney(c.committed, c.currency ?? "EUR")}`} />
@@ -82,7 +83,7 @@ export default async function ForecastPage({ params }: { params: Promise<{ id: s
             {c.drivers.length > 0 && (
               <div className="overflow-x-auto">
                 <h3 className="mb-2 text-sm font-semibold text-slate-900">Položky s prekročením</h3>
-                <table className="w-full text-sm">
+                <table className="cards w-full text-sm" style={cardLabels("Kód", "Plán", "Skutočnosť", "Objednané", "Postup", "Prognóza", "Prekročenie")}>
                   <thead className="text-left text-xs uppercase text-slate-500">
                     <tr><th className="py-1 pr-3">Kód</th><th className="pr-3 text-right">Plán</th><th className="pr-3 text-right">Skutočnosť</th>
                       <th className="pr-3 text-right">Objednané</th><th className="pr-3 text-right">Postup</th><th className="pr-3 text-right">Prognóza</th><th className="text-right">Prekročenie</th></tr>

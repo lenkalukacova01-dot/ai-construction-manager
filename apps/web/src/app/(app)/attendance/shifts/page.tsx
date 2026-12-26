@@ -41,8 +41,8 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
       <div className="grid gap-6 2xl:grid-cols-4">
         <Card className={o.can_correct ? "2xl:col-span-3" : "2xl:col-span-4"} title={`${attention ? "Smeny s chybou" : `${formatDate(from)} – ${formatDate(to)}`} · ${shifts.length}`}
           actions={<span className="flex gap-4 text-sm font-semibold text-accent-700"><a className="hover:underline" href={report("pdf")}>Evidencia {month} PDF</a><a className="hover:underline" href={report("xlsx")}>Excel</a></span>}>
-          {shifts.length === 0 ? <EmptyState title={attention ? "Žiadna smena nepotrebuje opravu" : "V tomto období nie sú smeny"} /> : (
-            <Table head={["Deň", "Pracovník", "Stavba", "Príchod", "Odchod", ">Prestávka", ">Odpracované", "Stav"]} min={860}>
+          {shifts.length === 0 ? <EmptyState title={attention ? "Žiadna smena nepotrebuje opravu" : "V tomto období nie sú smeny"} text={attention ? undefined : "Skúste zmeniť obdobie alebo stavbu."} /> : (
+            <Table head={["Deň", "Pracovník", "Stavba", "Príchod", "Odchod", ">Prestávka", ">Odpracované", "Stav"]} min={860} title={1}>
               {shifts.map((s) => (
                 <tr key={s.id}>
                   <Td className="whitespace-nowrap"><Link className="font-medium text-accent-700 hover:underline" href={`/attendance/shifts/${s.id}`}>{formatDate(s.work_date)}</Link></Td>
@@ -53,7 +53,7 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
                     {s.corrected && <Badge>Opravené</Badge>}</span></Td>
                 </tr>
               ))}
-              <tr className="font-semibold"><Td colSpan={6}>Spolu</Td><Td r>{hm(minutes)}</Td><Td /></tr>
+              <tr className="total font-semibold"><Td colSpan={6}>Spolu</Td><Td r data-label="Odpracované">{hm(minutes)}</Td><Td /></tr>
             </Table>
           )}
         </Card>

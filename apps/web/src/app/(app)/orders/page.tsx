@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { getActiveMembership } from "@/lib/session";
 import { canAny } from "@/lib/permissions";
 import { PO_STATUSES, PO_STATUS_LABEL, type OrderSummary, type PoStatus } from "@/lib/types-procurement";
-import { Card, EmptyState, PageHeader, cx } from "@/components/ui";
+import { ButtonLink, Card, EmptyState, PageHeader, chip } from "@/components/ui";
 import { OrderTable } from "@/components/order-table";
 import { ExportLink } from "@/components/export-link";
 
@@ -24,21 +24,21 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   ]);
   return (
     <>
-      <PageHeader title="Objednávky" subtitle="Nákup materiálu a služieb: návrh → schválenie → dodávka → faktúra"
-        actions={<Link className="text-sm text-accent-700 hover:underline" href="/suppliers">Dodávatelia →</Link>} />
+      <PageHeader title="Objednávky" subtitle="Nákup materiálu a služieb: návrh, schválenie, dodávka, faktúra"
+        actions={<Link className="text-sm text-accent-700 hover:underline" href="/suppliers">Dodávatelia</Link>} />
       {queue.length > 0 && (
         <Card className="mb-6" title={`Čaká na vaše schválenie (${queue.length})`}><OrderTable orders={queue} /></Card>
       )}
       <nav aria-label="Filtrovať podľa stavu" className="mb-4 flex flex-wrap gap-2">
         {[undefined, ...PO_STATUSES].map((s) => (
           <a key={s ?? "all"} href={s ? `?status=${s}` : "?"} aria-current={s === status ? "page" : undefined}
-            className={cx("rounded-full px-3 py-1 text-sm", s === status ? "bg-accent-600 text-on-accent" : "bg-slate-100 text-slate-700 hover:bg-slate-200")}>
+            className={chip(s === status)}>
             {s ? PO_STATUS_LABEL[s] : "Všetky"}
           </a>
         ))}
       </nav>
       <Card title={`Objednávky (${orders.length})`} actions={orders.length > 0 && <ExportLink href={`/exports/lists/orders${status ? `?status=${status}` : ""}`} />}>
-        {orders.length === 0 ? <EmptyState title="Žiadne objednávky" text="Novú objednávku vytvoríte v karte Objednávky na stavbe." /> : <OrderTable orders={orders} />}
+        {orders.length === 0 ? <EmptyState title="Žiadne objednávky" text="Novú objednávku vytvoríte v karte Objednávky na stavbe." action={<ButtonLink href="/projects" variant="secondary">Vybrať stavbu</ButtonLink>} /> : <OrderTable orders={orders} />}
       </Card>
     </>
   );

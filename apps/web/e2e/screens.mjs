@@ -11,7 +11,7 @@ const SHOTS = process.env.SHOTS;
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const LOGO = process.env.LOGO ?? fileURLToPath(new URL("../public/icons/icon-192.png", import.meta.url));
 const PASSWORD = "Ukazka-heslo-2026";
-const PAGES = ["/dashboard", "/projects", "/invoices", "/cash-flow", "/attendance", "/employees", "/stock", "/orders", "/quality", "/approvals", "/settings/organization", "/settings/users", "/audit"];
+const PAGES = ["/dashboard", "/projects", "/invoices", "/cash-flow", "/attendance", "/employees", "/stock", "/orders", "/suppliers", "/leave", "/fleet/vehicles", "/quality", "/approvals", "/settings/organization", "/settings/users", "/audit"];
 const problems = [];
 
 const browser = await chromium.launch();
@@ -23,6 +23,7 @@ async function open(name, viewport, theme, state) {
   return page;
 }
 async function audit(page, label) {
+  await page.locator("[role=status][aria-label^=Načítavam]").waitFor({ state: "detached" });
   await page.addScriptTag({ path: AXE });
   const found = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ["color-contrast", "label", "button-name", "link-name", "image-alt"] })).violations
     .flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html.slice(0, 140)} | ${n.any[0]?.message?.slice(0, 160) ?? ""}`)));
@@ -31,6 +32,11 @@ async function audit(page, label) {
   problems.push(...broken.map((s) => `${label} obrázok sa nenačítal: ${s}`));
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (over > 1) problems.push(`${label} presah do šírky o ${over} px`);
+}
+/** Na telefóne sú tabuľky karty, nič sa neposúva do strany (okrem Ganttovho diagramu a záložiek). */
+async function noSideScroll(page, label) {
+  const wide = await page.$$eval("main table", (l) => l.filter((t) => t.clientWidth && t.scrollWidth > t.parentElement.clientWidth + 2).map((t) => t.className));
+  problems.push(...wide.map((c) => `${label} tabuľka sa nezmestí: ${c}`));
 }
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : undefined);
 const submit = (page) => page.getByRole("button", { name: "Prihlásiť sa", exact: true }).click();
@@ -147,11 +153,16 @@ await motion.waitForFunction(() => document.querySelector("video")?.currentTime 
 const views = [["telefón", phone], ["počítač", desktop]].flatMap(([n, v]) => ["light", "dark"].map((t) => [n, v, t]));
 await Promise.all(views.map(async ([n, v, t]) => {
   const p = await open(n, v, t, state);
-  for (const path of PAGES) {
+  await p.goto(`${BASE}/projects`);
+  const id = (await p.locator("a[href^='/projects/']", { hasText: "Bytový dom Záhrady" }).first().getAttribute("href")).split("/")[2];
+  const detail = ["", "/budget", "/costs", "/economics", "/schedule", "/diary", "/tasks", "/changes"].map((s) => `/projects/${id}${s}`);
+  for (const path of [...PAGES, ...detail]) {
     const r = await p.goto(BASE + path);
     if (r.status() >= 400) problems.push(`${path}: ${r.status()}`);
     await audit(p, `${path} ${n} ${t}`);
-    if (["/dashboard", "/projects", "/invoices"].includes(path)) await shot(p, `${path.slice(1)}-${n === "telefón" ? "telefon" : "pocitac"}-${t}`);
+    if (n === "telefón") await noSideScroll(p, `${path} ${t}`);
+    if (path === detail[2]) await shot(p, `naklady-${n === "telefón" ? "telefon" : "pocitac"}-${t}`);
+    if (["/dashboard", "/projects", "/invoices", "/orders", "/stock"].includes(path)) await shot(p, `${path.slice(1)}-${n === "telefón" ? "telefon" : "pocitac"}-${t}`);
   }
   const l = await open(n, v, t);
   await l.goto(`${BASE}/login`);

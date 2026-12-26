@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -67,7 +68,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
             <Card title={`Podklady pre mzdy · ${monthLabel}`} actions={<a className="text-sm text-accent-700 hover:underline" href={`/leave/export?month=${month}`}>Stiahnuť CSV</a>}>
               {summary.rows.length === 0 ? <p className="text-sm text-slate-500">Žiadne schválené neprítomnosti v tomto mesiaci.</p> : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[640px] text-sm">
+                  <table className="cards w-full min-w-[640px] text-sm" style={cardLabels("Zamestnanec", "Dovolenka", "Lekár", "PN", "Neplatené", "Platené voľno", "Prekážky a iné", "Spolu dní")}>
                     <thead><tr className="text-left text-xs text-slate-500">
                       <th className="py-2 pr-3">Zamestnanec</th><th className="py-2 pr-3 text-right">Dovolenka</th><th className="py-2 pr-3 text-right">Lekár</th>
                       <th className="py-2 pr-3 text-right">PN</th><th className="py-2 pr-3 text-right">Neplatené</th><th className="py-2 pr-3 text-right">Platené voľno</th>

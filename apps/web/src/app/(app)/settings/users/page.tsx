@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { api } from "@/lib/api";
@@ -33,7 +34,7 @@ export default async function UsersPage() {
       <div className="grid gap-6 xl:grid-cols-3">
         <Card title={`Členovia (${members.length})`} className="xl:col-span-2">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="cards w-full text-left text-sm" style={cardLabels("Používateľ", "Rola", "Stav", "Úpravy")}>
               <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
                 <tr><th className="py-2 pr-4">Používateľ</th><th className="py-2 pr-4">Rola</th><th className="py-2 pr-4">Stav</th><th className="py-2">Úpravy</th></tr>
               </thead>

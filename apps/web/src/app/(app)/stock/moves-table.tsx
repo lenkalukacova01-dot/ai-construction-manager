@@ -11,7 +11,7 @@ export function KindBadge({ m }: { m: Movement }) {
 export function MovesTable({ moves, item = true }: { moves: Movement[]; item?: boolean }) {
   if (moves.length === 0) return <p className="text-sm text-slate-500">Žiadne pohyby.</p>;
   return (
-    <Table min={860} head={["Dátum", "Pohyb", "Doklad", ...(item ? ["Položka"] : []), "Sklad", "Stavba, osoba, dôvod", ">Množstvo", ">Pred → po", ">Suma"]}>
+    <Table min={860} head={["Dátum", "Pohyb", "Doklad", ...(item ? ["Položka"] : []), "Sklad", "Stavba, osoba, dôvod", ">Množstvo", ">Pred → po", ">Suma"]} title={1}>
       {moves.map((m) => (
         <tr key={m.id} className={m.reversed_by_id ? "text-slate-400" : undefined}>
           <Td className="whitespace-nowrap">{formatDate(m.movement_date)}</Td><Td><KindBadge m={m} />{m.reversed_by_id && <span className="ml-1 text-xs">stornované</span>}</Td>

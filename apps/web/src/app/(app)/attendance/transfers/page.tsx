@@ -24,7 +24,7 @@ export default async function TransfersPage() {
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
           <Card title="Žiadosti">
-            {items.length === 0 ? <EmptyState title="Zatiaľ žiadne preloženie" /> : (
+            {items.length === 0 ? <EmptyState title="Zatiaľ žiadne preloženie" text="Žiadosti o zmenu stavby sa ukážu tu." /> : (
               <ul className="divide-y divide-slate-100">
                 {items.map((t) => (
                   <li key={t.id} className="flex flex-wrap items-start gap-3 py-3 text-sm">

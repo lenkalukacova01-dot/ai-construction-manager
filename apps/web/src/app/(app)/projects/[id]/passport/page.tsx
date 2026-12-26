@@ -31,7 +31,7 @@ export default async function ProjectPassportPage({ params }: { params: Promise<
       <div className="flex max-w-2xl flex-col gap-6">
         <Card title="Pas budovy">
           <p className="mb-4 text-sm text-slate-600">Po odovzdaní stavby naskenuje správca QR kód na kotolni či rozvádzači a uvidí výrobcu, záruku, revízie a fotky zakrytých rozvodov. Bez prihlásenia a bez interných údajov firmy.</p>
-          {can_write ? <PassportForm projectId={id} passport={null} defaults={{ name: project.name, address: project.site_address }} /> : <EmptyState title="Pas ešte nebol založený" />}
+          {can_write ? <PassportForm projectId={id} passport={null} defaults={{ name: project.name, address: project.site_address }} /> : <EmptyState title="Pas ešte nebol založený" text="Založí ho vedenie stavby. Potom ho uvidíte tu." />}
         </Card>
         {can_publish && <HandoverCard id={id} />}
       </div>

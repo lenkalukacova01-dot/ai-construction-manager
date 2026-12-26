@@ -20,7 +20,7 @@ export default async function QualityPage() {
     <>
       <PageHeader title="Kvalita a BOZP" subtitle="Nedostatky, kontroly a hlásenia zo stavieb, ku ktorým máte prístup"
         actions={<><ExportLink href="/exports/lists/issues">Nedostatky v Exceli</ExportLink>{can(m, "quality.templates.manage") && <Link className="text-sm font-semibold text-accent-700 hover:underline" href="/quality/templates">Šablóny kontrol</Link>}</>} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 xl:grid-cols-5">
         <Tile label="Otvorené nedostatky" value={o.open_issues} tone="warn" />
         <Tile label="Po termíne" value={o.overdue_issues} tone="crit" />
         <Tile label="Kritické" value={o.critical_issues} tone="crit" />
@@ -30,10 +30,10 @@ export default async function QualityPage() {
       <div className="grid gap-6 xl:grid-cols-2">
         <div className="flex flex-col gap-6">
           <Card title={`Moje nedostatky na odstránenie (${o.my_issues.length})`}>
-            {o.my_issues.length === 0 ? <EmptyState title="Nemáte pridelený žiadny otvorený nedostatok" /> : <IssueList issues={o.my_issues} showProject />}
+            {o.my_issues.length === 0 ? <EmptyState title="Nemáte pridelený žiadny otvorený nedostatok" text="Keď vám niekto nedostatok pridelí, nájdete ho tu." /> : <IssueList issues={o.my_issues} showProject />}
           </Card>
           <Card title="Neuzavreté nedostatky">
-            {others.length === 0 ? <EmptyState title="Žiadne ďalšie neuzavreté nedostatky" /> : <IssueList issues={others} showProject />}
+            {others.length === 0 ? <EmptyState title="Žiadne ďalšie neuzavreté nedostatky" text="Nedostatky sa zapisujú na stavbe v záložke Kvalita." /> : <IssueList issues={others} showProject />}
           </Card>
         </div>
         <Card title="Otvorené hlásenia BOZP">

@@ -26,7 +26,7 @@ export default async function ProjectSafetyPage({ params }: { params: Promise<{ 
     <div className="grid gap-6 xl:grid-cols-3">
       <div className="flex flex-col gap-6 xl:col-span-2">
         {read && (
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
             <Tile label="Otvorené udalosti" value={data.open_incidents} tone="warn" />
             <Tile label="Úrazy (spolu)" value={data.incidents.filter((i) => i.kind === "injury").length} tone="crit" />
             <Tile label="Školenia" value={data.trainings.length} />

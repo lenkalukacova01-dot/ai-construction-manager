@@ -1,3 +1,4 @@
+import { EmptyIcon } from "../empty-icon";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
@@ -25,6 +26,9 @@ export function ButtonLink({ variant = "primary", className, ...p }: ComponentPr
   return <Link {...p} className={cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition active:scale-[0.98]", btn[variant], className)} />;
 }
 
+/** Filter v podobe štítka. */
+export const chip = (on: boolean) => cx("inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium lg:min-h-9 lg:px-3.5", on ? "bg-accent-600 text-on-accent" : "bg-slate-100 text-slate-700 hover:bg-slate-200");
+
 export function Field({ label, name, error, hint, children }: { label: string; name: string; error?: string; hint?: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
@@ -36,7 +40,7 @@ export function Field({ label, name, error, hint, children }: { label: string; n
   );
 }
 
-const inputCls = "min-h-11 w-full rounded-lg border border-slate-300 bg-surface px-3 text-sm shadow-sm focus:border-accent-600 focus:outline-none aria-[invalid=true]:border-crit-600";
+const inputCls = "min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-surface px-3 text-sm shadow-sm focus:border-accent-600 focus:outline-none aria-[invalid=true]:border-crit-600";
 
 export function Input({ className, ...p }: ComponentProps<"input">) {
   return <input id={p.id ?? p.name} {...p} className={cx(inputCls, className)} />;
@@ -52,7 +56,7 @@ export function Card({ title, actions, children, className }: { title?: ReactNod
   return (
     <section className={cx("min-w-0 rounded-xl border border-slate-200/70 bg-surface shadow-sm", className)}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
+        <header className="flex min-h-13 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-slate-100 px-5 py-3">
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
           {actions}
         </header>
@@ -91,7 +95,8 @@ export function Alert({ tone = "crit", children }: { tone?: "crit" | "ok" | "war
 
 export function EmptyState({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 py-10 text-center">
+    <div className="flex flex-col items-center gap-1.5 py-8 text-center">
+      <EmptyIcon />
       <p className="font-semibold text-slate-800">{title}</p>
       {text && <p className="max-w-md text-sm text-slate-500">{text}</p>}
       {action && <div className="mt-2">{action}</div>}

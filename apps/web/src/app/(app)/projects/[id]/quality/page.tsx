@@ -32,7 +32,7 @@ export default async function ProjectQualityPage({ params, searchParams }: {
   return (
     <div className="grid gap-6 xl:grid-cols-3">
       <div className="flex flex-col gap-6 xl:col-span-2">
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
           <Tile label="Otvorené nedostatky" value={data.open_issues} tone="warn" />
           <Tile label="Po termíne" value={data.overdue_issues} tone="crit" />
           <Tile label="Kritické" value={data.critical_issues} tone="crit" />

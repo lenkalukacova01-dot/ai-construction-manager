@@ -6,7 +6,7 @@ import { getActiveMembership } from "@/lib/session";
 import { can, canAny } from "@/lib/permissions";
 import type { Page, Project } from "@/lib/types";
 import type { Invoice } from "@/lib/types-finance";
-import { Button, Card, EmptyState, Field, Input, PageHeader, Select, cx } from "@/components/ui";
+import { Button, Card, EmptyState, Field, Input, PageHeader, Select, chip } from "@/components/ui";
 import { InvoiceTable } from "./invoice-table";
 import { NewInvoiceForm } from "./invoice-forms";
 
@@ -46,14 +46,14 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {FILTERS.map((x) => (
               <a key={x.key} href={x.key ? `?f=${x.key}` : "?"} aria-current={f === x.key ? "page" : undefined}
-                className={cx("rounded-full px-3 py-1 text-sm", f === x.key ? "bg-accent-600 text-on-accent" : "bg-slate-100 text-slate-700 hover:bg-slate-200")}>
+                className={chip(f === x.key)}>
                 {x.label}
               </a>
             ))}
-            <form className="ml-auto">
+            <form className="w-full sm:ml-auto sm:w-auto">
               {f && <input type="hidden" name="f" value={f} />}
               <input name="q" defaultValue={q} placeholder="Hľadať partnera alebo číslo" aria-label="Hľadať"
-                className="min-h-9 rounded-lg border border-slate-300 px-3 text-sm" maxLength={100} />
+                className="min-h-11 w-full rounded-lg border border-slate-300 bg-surface px-3 text-sm lg:min-h-9" maxLength={100} />
             </form>
           </div>
           {invoices.length === 0

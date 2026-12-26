@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -40,7 +41,7 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
           <ButtonLink variant="secondary" href={`${exportBase}?format=xlsx`} prefetch={false}>Export XLSX</ButtonLink>
           <ButtonLink variant="secondary" href={`${exportBase}?format=csv`} prefetch={false}>Export CSV</ButtonLink>
         </div>}>
-        <dl className="grid gap-4 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-4">
           <div><dt className="text-xs text-slate-500">Plánované náklady</dt><dd className="text-lg font-semibold tabular-nums">{formatMoney(b.total_cost, cur)}</dd></div>
           <div><dt className="text-xs text-slate-500">Predajná cena položiek</dt><dd className="text-lg font-semibold tabular-nums">{formatMoney(b.total_price, cur)}</dd></div>
           <div><dt className="text-xs text-slate-500">Rozdiel cena − náklady</dt><dd className="text-lg font-semibold tabular-nums">{formatMoney(margin, cur)}</dd></div>
@@ -62,7 +63,7 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
         actions={b.item_count > 0 ? <ButtonLink variant="secondary" href={`/projects/${id}/budget/${b.id}/prices`}>Cenové podklady z histórie</ButtonLink> : undefined}>
         {b.items.length === 0 ? <EmptyState title="Rozpočet nemá položky" text={canWrite ? "Pridajte položku nižšie alebo importujte súbor." : undefined} /> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-sm">
+            <table className="cards t3 w-full min-w-[900px] text-sm" style={cardLabels("Kód", "Oddiel", "Názov", "Typ", "Množstvo", "MJ", "J. náklad", "Náklad spolu", "J. cena", "Cena spolu", ...(canWrite ? [""] : []))}>
               <thead><tr className="text-left text-xs uppercase text-slate-500">
                 <th className="py-2 pr-3">Kód</th><th className="py-2 pr-3">Oddiel</th><th className="py-2 pr-3">Názov</th>
                 <th className="py-2 pr-3">Typ</th><th className="py-2 pr-3 text-right">Množstvo</th><th className="py-2 pr-3">MJ</th>
@@ -89,8 +90,8 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
               </tbody>
               <tfoot><tr className="border-t-2 border-slate-200 font-semibold">
                 <td colSpan={7} className="py-2 pr-3 text-right">Spolu</td>
-                <td className="py-2 pr-3 text-right tabular-nums">{formatMoney(b.total_cost, cur)}</td><td />
-                <td className="py-2 pr-3 text-right tabular-nums">{formatMoney(b.total_price, cur)}</td>{canWrite && <td />}
+                <td data-label="Náklad" className="py-2 pr-3 text-right tabular-nums">{formatMoney(b.total_cost, cur)}</td><td />
+                <td data-label="Cena" className="py-2 pr-3 text-right tabular-nums">{formatMoney(b.total_price, cur)}</td>{canWrite && <td />}
               </tr></tfoot>
             </table>
           </div>

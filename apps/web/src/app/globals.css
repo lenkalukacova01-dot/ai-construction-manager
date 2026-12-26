@@ -135,3 +135,43 @@ body { @apply bg-slate-50 text-slate-900 antialiased; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* Tabuľka .cards: na telefóne karty namiesto vodorovného posúvania. Popisky dodá cardLabels() v data-table.tsx. */
+@media screen and (max-width: 639px) {
+  table.cards { display: block; min-width: 0 !important; }
+  table.cards :is(tbody, tfoot, thead) { display: block; border: 0; }
+  table.cards thead tr { display: flex; border: 0; }
+  table.cards thead tr:not(:has(input)) { display: none; }
+  table.cards thead th:not(:has(input)) { display: none; }
+  table.cards thead th:has(input) { display: flex; width: auto; align-items: center; gap: 0.625rem; min-height: 2.75rem; font-size: 0.875rem; font-weight: 500; text-transform: none; }
+  table.cards thead th:has(input)::after { content: "Označiť všetko"; }
+  table.cards :is(tbody, tfoot) tr {
+    position: relative; display: flex; flex-direction: column; margin-block: 0.625rem; padding: 0.75rem 0.875rem;
+    border: 1px solid var(--color-slate-200); border-radius: var(--radius-lg); background: var(--color-slate-50);
+  }
+  table.cards td { display: flow-root; width: auto; max-width: none; padding: 0.25rem 0 0.25rem 7.75rem; text-align: left; white-space: normal; overflow-wrap: break-word; }
+  table.cards td:empty { display: none; }
+  table.cards tfoot td:not([data-label]) { padding-left: 0; }
+  table.cards tfoot tr:not(:has(td[data-label])) { flex-direction: row; justify-content: space-between; gap: 1rem; }
+  table.cards td::before { float: left; width: 7.25rem; margin-left: -7.75rem; font-family: var(--font-sans); font-size: 0.8125rem; font-weight: 400; line-height: 1.45; color: var(--color-slate-500); overflow-wrap: break-word; }
+  table.cards tbody td:nth-child(1)::before { content: var(--h1); }
+  table.cards tbody td:nth-child(2)::before { content: var(--h2); }
+  table.cards tbody td:nth-child(3)::before { content: var(--h3); }
+  table.cards tbody td:nth-child(4)::before { content: var(--h4); }
+  table.cards tbody td:nth-child(5)::before { content: var(--h5); }
+  table.cards tbody td:nth-child(6)::before { content: var(--h6); }
+  table.cards tbody td:nth-child(7)::before { content: var(--h7); }
+  table.cards tbody td:nth-child(8)::before { content: var(--h8); }
+  table.cards tbody td:nth-child(9)::before { content: var(--h9); }
+  table.cards tbody td:nth-child(10)::before { content: var(--h10); }
+  table.cards tbody td:nth-child(11)::before { content: var(--h11); }
+  table.cards tbody td:nth-child(12)::before { content: var(--h12); }
+  table.cards td[data-label]::before { content: attr(data-label); }
+  /* Nadpis karty */
+  table.cards:not(.t2, .t3) tbody td:nth-child(1), table.cards.t2 tbody td:nth-child(2), table.cards.t3 tbody td:nth-child(3), table.cards tr.total td:first-child, table.cards tfoot td:first-child { order: -1; padding-left: 0; font-size: 1rem; font-weight: 600; }
+  table.cards:not(.t2, .t3) tbody td:nth-child(1)::before, table.cards.t2 tbody td:nth-child(2)::before, table.cards.t3 tbody td:nth-child(3)::before, table.cards tr.total td:first-child::before, table.cards tr.total td:not([data-label])::before { content: none; }
+  /* Výber riadka je vpravo hore, nadpis mu nechá miesto */
+  table.cards tbody td:has(> input[type="checkbox"]:only-child) { position: absolute; top: 0.5rem; right: 0.75rem; padding: 0.25rem; }
+  table.cards tbody td:has(> input[type="checkbox"]:only-child)::before { content: none; }
+  table.cards tbody tr:has(> td > input[type="checkbox"]:only-child) td:nth-child(2) { padding-right: 2.5rem; }
+}

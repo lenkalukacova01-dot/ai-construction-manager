@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,7 +17,7 @@ type SP = { storey?: string; cls?: string; q?: string; linked?: string; page?: s
 
 function GroupTable({ rows, label, base, param }: { rows: BimGroup[]; label: string; base: string; param: "storey" | "cls" }) {
   return (
-    <table className="w-full text-sm">
+    <table className="cards w-full text-sm" style={cardLabels(label, "Prvky", "m²", "m³", "Prepojené")}>
       <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
         <tr><th className="py-1.5 pr-2">{label}</th><th className="py-1.5 pr-2 text-right">Prvky</th><th className="py-1.5 pr-2 text-right">m²</th>
           <th className="py-1.5 pr-2 text-right">m³</th><th className="py-1.5 text-right">Prepojené</th></tr>
@@ -77,7 +78,7 @@ export default async function BimModelPage({ params, searchParams }: { params: P
     <div className="flex flex-col gap-6">
       <Card title={`${m.document_title} · verzia ${m.version_no}`}
         actions={<span className="flex gap-2"><ButtonLink href={`${base}/3d`}>Otvoriť 3D</ButtonLink>{s.can_manage && <DeleteBimModel projectId={id} modelId={modelId} />}</span>}>
-        <dl className="grid gap-3 text-sm sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <div><dt className="text-slate-500">Súbor</dt><dd className="font-medium">{m.file_name}</dd></div>
           <div><dt className="text-slate-500">IFC</dt><dd className="font-medium">{m.ifc_schema}{m.ifc_project ? ` · ${m.ifc_project}` : ""}</dd></div>
           <div><dt className="text-slate-500">Prvky</dt><dd className="font-medium">{formatNumber(m.element_count, 0)} · prepojení {formatNumber(m.link_count, 0)}</dd></div>
@@ -130,7 +131,7 @@ export default async function BimModelPage({ params, searchParams }: { params: P
           <p className="mb-3 text-xs text-slate-500">Prepojené s rozpočtom: {formatNumber(report.elements_linked, 0)} z {formatNumber(report.elements_total, 0)} prvkov · tolerancia ±{formatNumber(report.tolerance_pct, 1)} %</p>
           {report.rows.length === 0 ? <p className="text-sm text-slate-500">Zatiaľ nie sú prvky prepojené s položkami rozpočtu.</p> : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="cards w-full text-sm" style={cardLabels("Položka", "Rozpočet", "Model", "Rozdiel", "Prvky", "Stav")}>
                 <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <tr><th className="py-2 pr-3">Položka</th><th className="py-2 pr-3 text-right">Rozpočet</th><th className="py-2 pr-3 text-right">Model</th>
                     <th className="py-2 pr-3 text-right">Rozdiel</th><th className="py-2 pr-3">Prvky</th><th className="py-2">Stav</th></tr>

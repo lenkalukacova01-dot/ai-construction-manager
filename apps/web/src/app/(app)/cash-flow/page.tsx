@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -81,7 +82,7 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
             <details className="mt-4 text-sm">
               <summary className="cursor-pointer text-accent-700">Tabuľka hodnôt</summary>
               <div className="overflow-x-auto">
-                <table className="mt-2 w-full min-w-[640px]">
+                <table className="cards mt-2 w-full min-w-[640px]" style={cardLabels("Mesiac", "Príjmy", "Výdavky", "Očak. príjmy", "Očak. výdavky", "Čistý tok")}>
                   <thead><tr className="text-right text-xs uppercase text-slate-500">
                     <th className="py-1 text-left">Mesiac</th><th className="py-1">Príjmy</th><th className="py-1">Výdavky</th>
                     <th className="py-1">Očak. príjmy</th><th className="py-1">Očak. výdavky</th><th className="py-1">Čistý tok</th>

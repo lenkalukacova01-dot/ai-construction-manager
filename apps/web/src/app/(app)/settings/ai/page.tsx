@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import { api } from "@/lib/api";
 import { getActiveMembership } from "@/lib/session";
@@ -33,7 +34,7 @@ export default async function AiSettingsPage() {
             <Card title="Audit AI (posledných 200 behov)">
               {runs.length === 0 ? <p className="text-sm text-slate-500">Zatiaľ žiadne otázky.</p> : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[640px] text-sm">
+                  <table className="cards w-full min-w-[640px] text-sm" style={cardLabels("Čas", "Používateľ", "Agent", "Poskytovateľ", "Údaje", "Stav")}>
                     <thead><tr className="text-left text-xs uppercase text-slate-500">
                       <th className="py-2 pr-3">Čas</th><th className="py-2 pr-3">Používateľ</th><th className="py-2 pr-3">Agent</th>
                       <th className="py-2 pr-3">Poskytovateľ</th><th className="py-2 pr-3">Údaje</th><th className="py-2 pr-3">Stav</th>

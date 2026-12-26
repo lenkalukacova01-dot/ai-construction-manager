@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
@@ -40,7 +41,7 @@ export default async function CostsPage({ params, searchParams }: { params: Prom
         actions={<a className="text-sm text-accent-700 hover:underline" href={showArchived ? "?" : "?archived=1"}>{showArchived ? "Skryť stornované" : "Zobraziť stornované"}</a>}>
         {costs.items.length === 0 ? <EmptyState title="Zatiaľ žiadne náklady" text="Zapíšte náklad ručne. Schválené hodiny z dochádzky, prijaté faktúry a výdajky zo skladu sa sem zapisujú automaticky." /> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="cards t2 w-full min-w-[720px] text-sm" style={cardLabels("Dátum", "Popis", "Typ", "Položka", "Dodávateľ / doklad", "Suma bez DPH", ...(canWrite ? [""] : []))}>
               <thead><tr className="text-left text-xs uppercase text-slate-500">
                 <th className="py-2 pr-3">Dátum</th><th className="py-2 pr-3">Popis</th><th className="py-2 pr-3">Typ</th>
                 <th className="py-2 pr-3">Položka</th><th className="py-2 pr-3">Dodávateľ / doklad</th>

@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -23,7 +24,7 @@ export default async function BudgetsPage({ params }: { params: Promise<{ id: st
           <EmptyState title="Projekt zatiaľ nemá rozpočet" text="Vytvorte prvú verziu a pridajte položky ručne alebo importom z Excelu. Alebo nahrajte všetky podklady naraz cez Dokumentácia → Príprava stavby z podkladov." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="cards t2 w-full text-sm" style={cardLabels("Verzia", "Názov", "Stav", "Položiek", "Náklady", "Predajná cena", "Zmenené")}>
               <thead><tr className="text-left text-xs uppercase text-slate-500">
                 <th className="py-2 pr-3">Verzia</th><th className="py-2 pr-3">Názov</th><th className="py-2 pr-3">Stav</th>
                 <th className="py-2 pr-3 text-right">Položiek</th><th className="py-2 pr-3 text-right">Náklady</th>

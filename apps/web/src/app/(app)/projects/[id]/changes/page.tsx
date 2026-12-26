@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -32,11 +33,11 @@ export default async function ProjectChangesPage({ params }: { params: Promise<{
   return (
     <div className="grid gap-6 xl:grid-cols-3">
       <div className="flex flex-col gap-6 xl:col-span-2">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {tiles.map(([label, v, hint]) => (
             <div key={label} className="rounded-xl bg-surface p-4 shadow-sm ring-1 ring-slate-200">
-              <div className="text-xs uppercase text-slate-500">{label}</div>
-              <div className="mt-1 text-xl font-semibold tabular-nums">{v}</div>
+              <div className="text-xs text-slate-500">{label}</div>
+              <div className="mt-1 text-base font-semibold tabular-nums sm:text-xl">{v}</div>
               <div className="text-xs text-slate-500">{hint}</div>
             </div>
           ))}
@@ -44,7 +45,7 @@ export default async function ProjectChangesPage({ params }: { params: Promise<{
         <Card title={`Zmenové listy (${data.items.length})`}>
           {data.items.length === 0 ? <EmptyState title="Zatiaľ žiadne zmeny" text="Práce naviac, menej práce a posun termínu evidujte zmenovým listom. Po schválení sa započíta do hodnoty zmluvy." /> : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+              <table className="cards t2 w-full min-w-[640px] text-sm" style={cardLabels("Číslo", "Názov", "Stav", "Zmena bez DPH", "Termín")}>
                 <thead><tr className="text-left text-xs uppercase text-slate-500">
                   <th className="py-2 pr-3">Číslo</th><th className="py-2 pr-3">Názov</th><th className="py-2 pr-3">Stav</th>
                   <th className="py-2 pr-3 text-right">Zmena bez DPH</th><th className="py-2 pr-3 text-right">Termín</th>

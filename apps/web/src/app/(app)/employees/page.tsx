@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
@@ -57,7 +58,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
           {missingRate > 0 && <p className="mb-3 text-sm text-warn-600">Bez hodinovej sadzby: {missingRate}. Ich hodiny nebude možné schváliť, kým sadzbu nenastavíte.</p>}
           {employees.length === 0 ? <EmptyState title="Zatiaľ žiadni zamestnanci" text={manage ? "Pridajte pracovníkov vo formulári." : undefined} /> : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+              <table className="cards w-full min-w-[640px] text-sm" style={cardLabels("Meno", "Osobné č.", "Pozícia", "Vzťah", ...(rates ? ["Sadzba €/h"] : []), ...(manage ? [""] : []))}>
                 <thead><tr className="text-left text-xs uppercase text-slate-500">
                   <th className="py-2 pr-3">Meno</th><th className="py-2 pr-3">Osobné č.</th><th className="py-2 pr-3">Pozícia</th>
                   <th className="py-2 pr-3">Vzťah</th>{rates && <th className="py-2 pr-3">Sadzba €/h</th>}{manage && <th />}

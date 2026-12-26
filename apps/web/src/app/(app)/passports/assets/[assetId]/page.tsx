@@ -55,7 +55,7 @@ export default async function PassportAssetPage({ params }: { params: Promise<{ 
             )}
           </Card>
           <Card title={`Revízie a servis (${a.revisions.length})`}>
-            {a.revisions.length === 0 ? <EmptyState title="Zatiaľ žiadna revízia" /> : (
+            {a.revisions.length === 0 ? <EmptyState title="Zatiaľ žiadna revízia" text="Zapísané revízie a servis sa ukážu tu." /> : (
               <ul className="divide-y divide-slate-100 text-sm">{a.revisions.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                   <div className="min-w-0">

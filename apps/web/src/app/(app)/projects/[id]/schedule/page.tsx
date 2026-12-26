@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
@@ -100,7 +101,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
       {s.activities.length > 0 && (
         <Card title={`Činnosti (${s.activities.length})`}>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="cards w-full text-sm" style={cardLabels("Činnosť", "Termín", "Dni", "Rezerva", "Plnenie", "Stav", "Zodpovedá", "Úlohy")}>
               <thead className="text-left text-xs text-slate-500">
                 <tr className="border-b border-slate-200">
                   <th className="py-2 pr-3 font-medium">Činnosť</th><th className="py-2 pr-3 font-medium">Termín</th>

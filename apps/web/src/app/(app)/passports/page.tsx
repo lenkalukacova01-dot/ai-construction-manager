@@ -19,7 +19,7 @@ export default async function PassportsPage() {
       <PageHeader title="Pasy budov" subtitle="Odovzdané budovy s QR kódmi, blížiace sa revízie a končiace záruky" />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card title="Termíny do 60 dní">
-          {o.due.length === 0 ? <EmptyState title="Žiadne blížiace sa termíny" /> : (
+          {o.due.length === 0 ? <EmptyState title="Žiadne blížiace sa termíny" text="Revízie a záruky, ktorým sa blíži koniec, sa ukážu tu." /> : (
             <ul className="divide-y divide-slate-100 text-sm">{o.due.map((d) => (
               <li key={`${d.asset_id}-${d.kind}`} className="flex items-start justify-between gap-3 py-3">
                 <div className="min-w-0">

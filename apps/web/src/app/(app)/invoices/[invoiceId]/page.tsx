@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -82,7 +83,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
           <Card title={`Riadky (${inv.lines.length})`}>
             {inv.lines.length === 0 ? <EmptyState title="Bez riadkov" text="Pridajte aspoň jeden riadok, potom faktúru schváľte." /> : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[680px] text-sm">
+                <table className="cards w-full min-w-[680px] text-sm" style={cardLabels("Popis", ...(received ? ["Náklad"] : []), "Množstvo", "Cena/MJ", "DPH", "Bez DPH", ...(inv.can_edit ? [""] : []))}>
                   <thead><tr className="text-left text-xs uppercase text-slate-500">
                     <th className="py-2 pr-3">Popis</th>{received && <th className="py-2 pr-3">Náklad</th>}
                     <th className="py-2 pr-3 text-right">Množstvo</th><th className="py-2 pr-3 text-right">Cena/MJ</th>

@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import Link from "next/link";
 import { formatDate, formatMoney } from "@/lib/i18n";
 import { sumMoney } from "@/lib/money";
@@ -17,7 +18,7 @@ export function InvoiceTable({ invoices, showProject }: { invoices: Invoice[]; s
   const live = invoices.filter((i) => i.status === "approved");
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[820px] text-sm">
+      <table className="cards w-full min-w-[820px] text-sm" style={cardLabels("Číslo", "Typ", "Partner", ...(showProject ? ["Stavba"] : []), "Splatnosť", "Stav", "Spolu s DPH", "Zostáva")}>
         <thead><tr className="text-left text-xs uppercase text-slate-500">
           <th className="py-2 pr-3">Číslo</th><th className="py-2 pr-3">Typ</th><th className="py-2 pr-3">Partner</th>
           {showProject && <th className="py-2 pr-3">Stavba</th>}
@@ -47,8 +48,8 @@ export function InvoiceTable({ invoices, showProject }: { invoices: Invoice[]; s
         {currencies.length === 1 && live.length > 0 && (
           <tfoot><tr className="border-t border-slate-300 font-semibold">
             <td className="py-2 pr-3" colSpan={showProject ? 6 : 5}>Spolu schválené ({live.length})</td>
-            <td className="py-2 pr-3 text-right tabular-nums">{formatMoney(sumMoney(live.map((i) => i.total_gross)), currencies[0])}</td>
-            <td className="py-2 pr-3 text-right tabular-nums">{formatMoney(sumMoney(live.map((i) => i.remaining)), currencies[0])}</td>
+            <td data-label="Spolu s DPH" className="py-2 pr-3 text-right tabular-nums">{formatMoney(sumMoney(live.map((i) => i.total_gross)), currencies[0])}</td>
+            <td data-label="Zostáva" className="py-2 pr-3 text-right tabular-nums">{formatMoney(sumMoney(live.map((i) => i.remaining)), currencies[0])}</td>
           </tr></tfoot>
         )}
       </table>

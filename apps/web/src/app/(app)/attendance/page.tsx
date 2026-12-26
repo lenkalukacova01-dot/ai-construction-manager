@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
@@ -56,14 +57,14 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       <div className="grid gap-6">
         {approver && (
           <Card title={`Na schválenie (${toDecide.length})`}>
-            {toDecide.length === 0 ? <EmptyState title="Nič nečaká na schválenie" /> : <TimeEntryTable entries={toDecide} showProject />}
+            {toDecide.length === 0 ? <EmptyState title="Nič nečaká na schválenie" text="Nové hodiny sa tu objavia, keď ich pracovníci odošlú." /> : <TimeEntryTable entries={toDecide} showProject />}
           </Card>
         )}
 
         {me ? (
           <div className="grid gap-6 xl:grid-cols-3">
             <Card title={`Moje hodiny · ${month}`} className={openProjects.length ? "xl:col-span-2" : "xl:col-span-3"}>
-              {!mine || mine.items.length === 0 ? <EmptyState title="V tomto mesiaci žiadne hodiny" /> : <TimeEntryTable entries={mine.items} showProject showEmployee={false} />}
+              {!mine || mine.items.length === 0 ? <EmptyState title="V tomto mesiaci žiadne hodiny" text="Skúste iný mesiac alebo zapíšte hodiny." /> : <TimeEntryTable entries={mine.items} showProject showEmployee={false} />}
             </Card>
             {openProjects.length > 0 && !isClosed && (
               <Card title="Zapísať moje hodiny">
@@ -80,9 +81,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         {summary && (
           <Card title={`Mesačný prehľad pre mzdy · ${month}`}
             actions={<a className="text-sm font-semibold text-accent-700 hover:underline" href={`/attendance/export?month=${month}`}>Export CSV</a>}>
-            {summary.rows.length === 0 ? <EmptyState title="V mesiaci nie sú žiadne hodiny" /> : (
+            {summary.rows.length === 0 ? <EmptyState title="V mesiaci nie sú žiadne hodiny" text="Skúste vybrať iný mesiac." /> : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-sm">
+                <table className="cards w-full min-w-[760px] text-sm" style={cardLabels("Pracovník", "Bežná", "Nadčas", "Nočná", "Víkend", "Sviatok", "Cesta", "Spolu", "Neschválené", ...(withCost ? ["Náklad"] : []))}>
                   <thead><tr className="text-left text-xs uppercase text-slate-500">
                     <th className="py-2 pr-3">Pracovník</th><th className="py-2 pr-3 text-right">Bežná</th><th className="py-2 pr-3 text-right">Nadčas</th>
                     <th className="py-2 pr-3 text-right">Nočná</th><th className="py-2 pr-3 text-right">Víkend</th><th className="py-2 pr-3 text-right">Sviatok</th>
@@ -102,9 +103,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                   </tbody>
                   <tfoot><tr className="border-t border-slate-200 font-semibold">
                     <td className="py-2 pr-3">Spolu</td><td colSpan={6} />
-                    <td className="py-2 pr-3 text-right tabular-nums">{formatNumber(sumMoney(summary.rows.map((r) => r.total_hours)), 2)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{formatNumber(sumMoney(summary.rows.map((r) => r.pending_hours)), 2)}</td>
-                    {withCost && <td className="py-2 text-right tabular-nums">{formatMoney(sumMoney(summary.rows.map((r) => r.cost_amount ?? "0")))}</td>}
+                    <td data-label="Hodiny" className="py-2 pr-3 text-right tabular-nums">{formatNumber(sumMoney(summary.rows.map((r) => r.total_hours)), 2)}</td>
+                    <td data-label="Neschválené" className="py-2 pr-3 text-right tabular-nums">{formatNumber(sumMoney(summary.rows.map((r) => r.pending_hours)), 2)}</td>
+                    {withCost && <td data-label="Náklad" className="py-2 text-right tabular-nums">{formatMoney(sumMoney(summary.rows.map((r) => r.cost_amount ?? "0")))}</td>}
                   </tr></tfoot>
                 </table>
               </div>

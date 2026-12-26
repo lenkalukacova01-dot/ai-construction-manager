@@ -1,4 +1,5 @@
 "use client";
+import { cardLabels } from "@/components/data-table";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -180,7 +181,7 @@ export function BimElementTable({ projectId, modelId, items, canManage, canBudge
       {msg && <Alert tone={msg.ok ? "ok" : "crit"}>{msg.text}</Alert>}
 
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="cards t2 w-full text-sm" style={cardLabels(...(canLink ? [""] : []), "Prvok", "Podlažie", "Materiál", "Množstvá z modelu", "Prepojenia")}>
           <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
               {canLink && (

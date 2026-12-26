@@ -1,3 +1,4 @@
+import { cardLabels } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -39,9 +40,9 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title="Auditný záznam" subtitle="Kto, kedy a čo zmenil. Záznamy nie je možné upraviť ani zmazať." />
       <Card>
-        {log.items.length === 0 ? <EmptyState title="Žiadne záznamy" /> : (
+        {log.items.length === 0 ? <EmptyState title="Žiadne záznamy" text="Zmeny v údajoch firmy sa zapisujú automaticky." /> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="cards t3 w-full text-left text-sm" style={cardLabels("Čas", "Používateľ", "Akcia", "Objekt", "Zmena")}>
               <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
                 <tr><th className="py-2 pr-4">Čas</th><th className="py-2 pr-4">Používateľ</th><th className="py-2 pr-4">Akcia</th><th className="py-2 pr-4">Objekt</th><th className="py-2">Zmena</th></tr>
               </thead>
