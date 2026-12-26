@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   carryMarkups, completeMarkupPhoto, createMarkup, deleteMarkup, issueFromMarkup, startMarkupPhoto, taskFromMarkup, updateMarkup,
 } from "@/app/(app)/markup-actions";
@@ -32,6 +32,10 @@ export function MarkupEditor(p: EditorProps) {
   const [color, setColor] = useState<string>(MARKUP_COLORS[0]);
   const [note, setNote] = useState("");
   const [zoom, setZoom] = useState(1);
+  // Obrázok sa môže načítať skôr, než stránka ožije; udalosť load by vtedy neprišla a značky by sa nezobrazili.
+  const loaded = useCallback((img: HTMLImageElement | null) => {
+    if (img?.complete && img.naturalWidth) setSize({ w: img.naturalWidth, h: img.naturalHeight });
+  }, []);
   const [draft, setDraft] = useState<{ kind: MarkupKind; geometry: Geometry } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -189,11 +193,11 @@ export function MarkupEditor(p: EditorProps) {
           {tool === "select" ? "Kliknutím na značku ju vyberiete." : tool === "text" || tool === "pin"
             ? "Napíšte text alebo poznámku a kliknite do výkresu." : "Ťahaním myšou alebo prstom nakreslite značku."}
         </p>
-        <div className="max-h-[75vh] overflow-auto rounded-xl border border-slate-200 bg-slate-100">
+        <div tabIndex={0} role="region" aria-label="Výkres" className="max-h-[75vh] overflow-auto rounded-xl border border-slate-200 bg-slate-100">
           <div className="relative" style={{ width: `${zoom * 100}%` }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img key={page} src={`/projects/${p.projectId}/documents/${p.documentId}/markup/img/${p.versionId}/${page}`} alt={`Strana ${page} výkresu`}
-              className="block w-full select-none" draggable={false} onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
+              className="block w-full select-none" draggable={false} ref={loaded} onLoad={(e) => loaded(e.currentTarget)} />
             {size && (
               <svg ref={svgRef} viewBox={`0 0 ${size.w} ${size.h}`} className={cx("absolute inset-0 h-full w-full touch-none", tool !== "select" && "cursor-crosshair")}
                 onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDraft(null)}>

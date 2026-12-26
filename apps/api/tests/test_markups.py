@@ -298,3 +298,105 @@ async def test_sharing_links_emails_and_limits(client, s3, monkeypatch):
     assert f"Otvoriť výkres: http://localhost:3000/share/markup/{s['token']}" in txt and "Moje upozornenia" not in txt
     int_msg = next(m for m in sent if foreman.email in m["To"] and "Pôdorysy" in m["Subject"])
     assert "Otvoriť v aplikácii" in int_msg.get_content() and "Moje upozornenia" in int_msg.get_content()
+
+
+async def test_export_with_marks(client, s3):
+    from pypdf import PdfReader
+
+    owner, oid, p, pm, foreman, doc_id, vid = await setup(client, s3, 9731011, "mkx")
+    outsider = Actor(unique_email("mkx-out"))
+    await register(client, outsider, 9731012, "Iná firma s.r.o.")
+    await mark(client, foreman, vid, page=1, kind="arrow", geometry={"x1": 0.1, "y1": 0.2, "x2": 0.4, "y2": 0.5})
+    await mark(client, foreman, vid, page=1, kind="text", geometry={"x": 0.2, "y": 0.6}, text="Overiť kótu")
+    await mark(client, pm, vid, page=1, kind="rect", geometry={"x1": 0.5, "y1": 0.5, "x2": 0.8, "y2": 0.8})
+    await mark(client, pm, vid, page=2, kind="cloud", geometry={"x1": 0.5, "y1": 0.5, "x2": 0.7, "y2": 0.6})
+    pin = await mark(client, pm, vid, page=2, kind="pin", geometry={"x": 0.4, "y": 0.4}, text="Prasklina v stene")
+    await mark(client, pm, vid, page=3, kind="freehand", geometry={"points": [[0.1, 0.1], [0.2, 0.3], [0.3, 0.1]]})
+    r = await client.patch(f"{API}/markups/{pin['id']}", headers=pm.headers, json={"status": "resolved", "version": pin["version"]})
+    assert r.status_code == 200
+    url = f"{API}/document-versions/{vid}/export"
+
+    # celý výkres: tri strany a zoznam značiek; pôvodný text výkresu ostáva textom (vektorové PDF)
+    r = await client.get(url, headers=foreman.headers)
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+    assert "P%C3%B4dorysy%20v1.pdf" in r.headers["content-disposition"]
+    text = [x.extract_text() for x in PdfReader(io.BytesIO(r.content)).pages]
+    assert len(text) == 4 and "1.NP" in text[0] and "Overiť kótu" in text[0]
+    assert "Zoznam značiek" in text[3] and "Prasklina v stene" in text[3] and "vyriešená" in text[3]
+
+    # jedna strana bez vyriešených značiek
+    r = await client.get(url, headers=foreman.headers, params={"page": 2, "resolved": "false"})
+    text = [x.extract_text() for x in PdfReader(io.BytesIO(r.content)).pages]
+    assert len(text) == 2 and "2.NP" in text[0] and "Prasklina" not in text[1]
+    assert "strana%202" in r.headers["content-disposition"]
+
+    plain = Image.open(io.BytesIO((await client.get(f"{API}/document-versions/{vid}/pages/1", headers=pm.headers)).content))
+    for fmt, kind in (("jpg", "JPEG"), ("png", "PNG")):
+        r = await client.get(url, headers=pm.headers, params={"format": fmt, "page": 1})
+        img = Image.open(io.BytesIO(r.content))
+        assert r.status_code == 200 and img.format == kind
+        assert img.height / img.width > plain.height / plain.width           # pod výkresom je zoznam značiek
+        h = img.width * plain.height / plain.width
+        red = img.convert("RGB").getpixel((round(img.width * 0.65), round(h * 0.5)))    # horná hrana obdĺžnika
+        assert red[0] > 180 and red[1] < 90
+
+    r = await client.get(url, headers=pm.headers, params={"format": "original"})
+    assert r.content.startswith(b"%PDF") and len(PdfReader(io.BytesIO(r.content)).pages) == 3
+    assert (await client.get(url, headers=pm.headers, params={"page": 9})).status_code == 404
+    assert (await client.get(url, headers=pm.headers, params={"format": "dwg"})).status_code == 422
+    assert (await client.get(url, headers=outsider.headers)).status_code == 404
+
+    # výkres, ktorý je obrázok, a strana bez značiek
+    _, ivid = await drawing(client, s3, pm, p["id"], png(), mime="image/png")
+    for fmt in ("pdf", "jpg", "png"):
+        r = await client.get(f"{API}/document-versions/{ivid}/export", headers=pm.headers, params={"format": fmt})
+        assert r.status_code == 200, r.text
+
+    # verejný odkaz na jednu stranu dá iba túto stranu, po zrušení nič
+    r = await client.post(f"{API}/document-versions/{vid}/markup-shares", headers=pm.headers,
+                          json={"label": "Statik", "valid_days": 7, "page": 2, "emails": [], "user_ids": []})
+    assert r.status_code == 201, r.text
+    share = r.json()
+    pub = f"{API}/public/markup-shares/{share['token']}/export"
+    text = [x.extract_text() for x in PdfReader(io.BytesIO((await client.get(pub)).content)).pages]
+    assert len(text) == 2 and "2.NP" in text[0]
+    assert (await client.get(pub, params={"page": 1})).status_code == 404
+    assert (await client.get(pub, params={"format": "original"})).status_code == 422
+    assert (await client.post(f"{API}/markup-shares/{share['id']}/revoke", headers=pm.headers)).status_code == 200
+    assert (await client.get(pub)).status_code == 404
+
+
+async def test_export_rotated_cropped_and_fallback(monkeypatch):
+    """Značka ostane na tom istom mieste aj na otočenej a orezanej strane; neupraviteľné PDF sa vloží ako obrázok."""
+    from pypdf import PdfReader, PdfWriter
+
+    from app import markup_export as mx
+
+    m = [{"page": 1, "kind": "rect", "geometry": {"x1": 0.2, "y1": 0.3, "x2": 0.6, "y2": 0.7}, "color": "#dc2626",
+          "text": None, "status": "open"}]
+
+    def red_box(data: bytes):
+        img = mx._raster(data, 1, 1000)
+        px = img.load()
+        pts = [(x, y) for x in range(0, img.width, 2) for y in range(0, img.height, 2) if px[x, y][0] > 200 and px[x, y][1] < 60]
+        return (min(p[0] for p in pts) / img.width, min(p[1] for p in pts) / img.height,
+                max(p[0] for p in pts) / img.width, max(p[1] for p in pts) / img.height)
+
+    for rotation in (0, 90, 180, 270):
+        w = PdfWriter()
+        w.append(io.BytesIO(ps.make_pdf([["Rez"]])))
+        page = w.pages[0]
+        page.cropbox.lower_left = (50, 30)
+        page.cropbox.upper_right = (500, 700)
+        page.rotate(rotation)
+        buf = io.BytesIO()
+        w.write(buf)
+        out = mx.export(buf.getvalue(), False, 1, m, "pdf", None, True, "Rez")
+        assert red_box(out) == pytest.approx((0.2, 0.3, 0.6, 0.7), abs=0.02), rotation
+
+    def broken(*_):
+        raise ValueError("neplatná štruktúra")
+
+    monkeypatch.setattr(mx, "_vector", broken)
+    out = mx.export(ps.make_pdf([["Rez"]]), False, 1, m, "pdf", None, True, "Rez")
+    assert len(PdfReader(io.BytesIO(out)).pages) == 2 and red_box(out) == pytest.approx((0.2, 0.3, 0.6, 0.7), abs=0.02)

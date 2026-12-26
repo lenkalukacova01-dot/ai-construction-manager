@@ -6,6 +6,7 @@ import type { DocumentDetail } from "@/lib/types-economy";
 import type { DrawingPages, Markup, MarkupShare } from "@/lib/types-markup";
 import { MarkupEditor } from "@/components/markup-editor";
 import { MarkupSharePanel } from "@/components/markup-share-panel";
+import { DrawingFile } from "@/components/drawing-file";
 import { MarkupToChat } from "@/components/markup-to-chat";
 import type { ConversationItem } from "@/lib/types-chat";
 import { loadProject } from "../../../context";
@@ -48,6 +49,7 @@ export default async function MarkupPage({ params, searchParams }: {
     api<ConversationItem[]>(`/organizations/${membership.organization_id}/chat/conversations`).catch(() => [] as ConversationItem[]),
   ]);
   const page = Math.min(Math.max(1, Number(sp.page) || 1), info.page_count);
+  const exportBase = `/projects/${id}/documents/${docId}/markup/export/${version.id}`;
   const members = team.filter((m) => m.user_id !== meId).map((m) => ({ user_id: m.user_id, name: m.full_name ?? m.email ?? "kolega" }));
   return (
     <div className="flex flex-col gap-4">
@@ -71,8 +73,9 @@ export default async function MarkupPage({ params, searchParams }: {
         pageCount={info.page_count} initialPage={page} markups={markups} members={members}
         olderVersions={ready.filter((v) => v.version_no < version.version_no).map((v) => ({ id: v.id, version_no: v.version_no }))}
         canIssue={may("quality.write")} canTask={may("tasks.manage")} />
-      <div className="grid gap-4 md:grid-cols-2 xl:ml-auto xl:w-[700px]">
-        <MarkupToChat versionId={version.id} page={page} conversations={convs} />
+      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <DrawingFile base={exportBase} page={page} pageCount={info.page_count} original canShare={info.can_share} />
+        <MarkupToChat versionId={version.id} page={page} base={exportBase} canFile={info.can_share} conversations={convs} />
         <MarkupSharePanel versionId={version.id} page={page} pageCount={info.page_count} members={members} shares={shares} canShare={info.can_share} />
       </div>
     </div>

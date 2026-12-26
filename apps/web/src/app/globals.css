@@ -250,3 +250,8 @@ html:has(.action-sheet:popover-open) { overflow: hidden; }
 @starting-style { .search-box[open] { opacity: 0; translate: 0 -2rem; } }
 .search-box::backdrop { background: rgb(10 12 16 / 0.5); }
 html:has(.search-box[open]) { overflow: hidden; }
+
+/* Široký obsah (ukážka kódu, výber, tabuľka) nesmie na telefóne roztiahnuť mriežku nad šírku obrazovky; posúva sa iba sám v sebe. */
+@layer base {
+  :where(.grid > *) { min-width: 0; }
+}
