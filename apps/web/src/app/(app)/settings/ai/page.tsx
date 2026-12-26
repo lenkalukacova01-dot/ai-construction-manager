@@ -1,4 +1,4 @@
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { api } from "@/lib/api";
 import { getActiveMembership } from "@/lib/session";
@@ -34,12 +34,12 @@ export default async function AiSettingsPage() {
             <Card title="Audit AI (posledných 200 behov)">
               {runs.length === 0 ? <p className="text-sm text-slate-500">Zatiaľ žiadne otázky.</p> : (
                 <div className="overflow-x-auto">
-                  <table className="cards w-full min-w-[640px] text-sm" style={cardLabels("Čas", "Používateľ", "Agent", "Poskytovateľ", "Údaje", "Stav")}>
+                  <table {...cardTable("w-full min-w-[640px] text-sm", "Čas", "Používateľ", "!Agent", "Poskytovateľ", "Údaje", "!Stav")}>
                     <thead><tr className="text-left text-xs uppercase text-slate-500">
                       <th className="py-2 pr-3">Čas</th><th className="py-2 pr-3">Používateľ</th><th className="py-2 pr-3">Agent</th>
                       <th className="py-2 pr-3">Poskytovateľ</th><th className="py-2 pr-3">Údaje</th><th className="py-2 pr-3">Stav</th>
                     </tr></thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <Rows className="divide-y divide-slate-100">
                       {runs.map((r) => (
                         <tr key={r.id}>
                           <td className="py-2 pr-3 whitespace-nowrap">{formatDateTime(r.created_at)}</td>
@@ -51,7 +51,7 @@ export default async function AiSettingsPage() {
                             {r.error && <div className="text-xs text-crit-600">{r.error}</div>}</td>
                         </tr>
                       ))}
-                    </tbody>
+                    </Rows>
                   </table>
                 </div>
               )}

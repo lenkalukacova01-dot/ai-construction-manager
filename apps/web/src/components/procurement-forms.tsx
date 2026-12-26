@@ -1,5 +1,5 @@
 "use client";
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import type { FormState } from "@/lib/api";
 import {
@@ -205,11 +205,11 @@ export function ReceiveForm({ order, warehouses }: { order: OrderDetail; warehou
     <Form action={receiveOrder} hidden={{ order_id: order.id }} submit="Prijať dodávku">
       {(e) => <>
         <div className="overflow-x-auto">
-          <table className="cards w-full min-w-[420px] text-sm" style={cardLabels("Položka", "Zostáva", "Prijaté teraz")}>
+          <table {...cardTable("w-full min-w-[420px] text-sm", "Položka", "+Zostáva", "!Prijaté teraz")}>
             <thead><tr className="text-left text-xs uppercase text-slate-500">
               <th className="py-1 pr-2">Položka</th><th className="py-1 pr-2 text-right">Zostáva</th><th className="py-1 w-28">Prijaté teraz</th>
             </tr></thead>
-            <tbody className="divide-y divide-slate-100">
+            <Rows className="divide-y divide-slate-100">
               {open.map((l) => {
                 const rest = (Number(l.quantity) - Number(l.received_qty)).toFixed(4).replace(/\.?0+$/, "");
                 return (
@@ -220,7 +220,7 @@ export function ReceiveForm({ order, warehouses }: { order: OrderDetail; warehou
                   </tr>
                 );
               })}
-            </tbody>
+            </Rows>
           </table>
         </div>
         <div className="grid grid-cols-2 gap-3">

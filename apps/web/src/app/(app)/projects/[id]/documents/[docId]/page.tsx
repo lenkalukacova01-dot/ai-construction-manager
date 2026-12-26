@@ -4,6 +4,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatBytes, formatDateTime } from "@/lib/i18n";
 import { DOC_CATEGORY_LABEL, type DocumentDetail } from "@/lib/types-economy";
 import { Badge, ButtonLink, Card } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { loadProject } from "../../context";
 import { setDocumentArchived } from "../../economy-actions";
@@ -70,7 +71,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
       </Card>
       {canWrite && (
         <div className="flex flex-col gap-6">
-          <Card title="Nová verzia"><UploadForm projectId={id} documentId={d.id} /></Card>
+          <ActionCard title="Nová verzia"><UploadForm projectId={id} documentId={d.id} /></ActionCard>
           <ActionButton action={setDocumentArchived} variant="danger" confirm="Archivovať dokument? Zmizne zo zoznamu, verzie zostanú zachované."
             fields={{ project_id: id, document_id: d.id, version: d.version, archived: "true" }}>Archivovať dokument</ActionButton>
         </div>

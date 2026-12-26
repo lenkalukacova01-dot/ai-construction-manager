@@ -7,6 +7,7 @@ import type { Economy, FleetCost } from "@/lib/types-fleet";
 import { MonthlyBars } from "@/components/monthly-bars";
 import { Table, Td } from "@/components/data-table";
 import { Card } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { fleetAccess, period, projectOptions, vehicleOptions } from "../data";
 import { Filters, FPeriod, FSelect } from "../filters";
 import { CostForm } from "../forms";
@@ -32,7 +33,7 @@ export default async function EconomicsPage({ searchParams }: { searchParams: Pr
         {eco && <>
           <Card title="Vozidlá a stroje">
             {eco.vehicles.length === 0 ? <p className="text-sm text-slate-500">Žiadne vozidlá.</p> : (
-              <Table head={["Vozidlo", ">Spolu", ">Palivo", ">Servis", ">Opravy", ">Pneu", ">Poplatky", ">Km", ">€/km", ">Mth", ">€/mth", ">Prestoje (h)", ">Využitie"]} min={1050}>
+              <Table head={["Vozidlo", "+>Spolu", ">Palivo", ">Servis", ">Opravy", ">Pneu", ">Poplatky", ">Km", "+>€/km", ">Mth", ">€/mth", ">Prestoje (h)", ">Využitie"]} min={1050}>
                 {eco.vehicles.map((v) => (
                   <tr key={v.vehicle_id}><Td><Link className="font-semibold text-accent-700" href={`/fleet/${v.vehicle_id}?tab=costs`}>{v.code} · {v.name}</Link></Td><Td r className="font-semibold">{formatMoney(v.total, v.currency)}</Td><Td r>{formatMoney(v.fuel, v.currency)}</Td><Td r>{formatMoney(v.service, v.currency)}</Td><Td r>{formatMoney(v.repair, v.currency)}</Td><Td r>{formatMoney(v.tires, v.currency)}</Td><Td r>{formatMoney(v.fees, v.currency)}</Td>
                     <Td r>{formatNumber(v.km, 0)}</Td><Td r>{formatNumber(v.cost_per_km, 2)}</Td><Td r>{formatNumber(v.hours, 1)}</Td><Td r>{formatNumber(v.cost_per_hour, 2)}</Td><Td r>{formatNumber(v.idle_hours, 1)}</Td><Td r>{v.utilization_pct ? `${formatNumber(v.utilization_pct, 0)} %` : "—"}</Td></tr>
@@ -44,7 +45,7 @@ export default async function EconomicsPage({ searchParams }: { searchParams: Pr
           {eco.months.length > 0 && <Card title="Náklady po mesiacoch"><MonthlyBars currency={cur} data={eco.months.filter((m) => m.currency === cur).map((m) => ({ month: m.month, amount: m.total }))} /></Card>}
         </>}
         <Card title="Zápisy nákladov"><CostTable rows={costs} manage={manage} projects={projects} /></Card>
-        {manage && <Card title="Nový náklad" className="max-w-2xl"><CostForm vehicles={vehicles} projects={projects} /></Card>}
+        {manage && <ActionCard title="Nový náklad" className="max-w-2xl"><CostForm vehicles={vehicles} projects={projects} /></ActionCard>}
       </div>
     </>
   );

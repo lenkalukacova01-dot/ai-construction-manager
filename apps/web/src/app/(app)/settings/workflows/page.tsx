@@ -6,6 +6,7 @@ import { can } from "@/lib/permissions";
 import { formatMoney } from "@/lib/i18n";
 import type { Workflows } from "@/lib/types-changes";
 import { Badge, Card, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { WorkflowForm } from "@/components/change-forms";
 import { toggleWorkflow } from "../../changes-actions";
@@ -49,7 +50,7 @@ export default async function WorkflowsPage() {
             </div>
           </Card>
         ))}
-        <Card title="Nový postup"><WorkflowForm roles={data.roles} /></Card>
+        <ActionCard title="Nový postup"><WorkflowForm roles={data.roles} /></ActionCard>
       </div>
     </>
   );

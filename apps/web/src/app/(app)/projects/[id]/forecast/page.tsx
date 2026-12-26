@@ -1,4 +1,4 @@
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
@@ -83,12 +83,12 @@ export default async function ForecastPage({ params }: { params: Promise<{ id: s
             {c.drivers.length > 0 && (
               <div className="overflow-x-auto">
                 <h3 className="mb-2 text-sm font-semibold text-slate-900">Položky s prekročením</h3>
-                <table className="cards w-full text-sm" style={cardLabels("Kód", "Plán", "Skutočnosť", "Objednané", "Postup", "Prognóza", "Prekročenie")}>
+                <table {...cardTable("w-full text-sm", "Kód", "Plán", "Skutočnosť", "Objednané", "Postup", "+Prognóza", "+Prekročenie")}>
                   <thead className="text-left text-xs uppercase text-slate-500">
                     <tr><th className="py-1 pr-3">Kód</th><th className="pr-3 text-right">Plán</th><th className="pr-3 text-right">Skutočnosť</th>
                       <th className="pr-3 text-right">Objednané</th><th className="pr-3 text-right">Postup</th><th className="pr-3 text-right">Prognóza</th><th className="text-right">Prekročenie</th></tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <Rows className="divide-y divide-slate-100">
                     {c.drivers.map((d) => (
                       <tr key={d.code}>
                         <td className="py-1.5 pr-3"><span className="font-medium">{d.code}</span> {d.name ?? "mimo rozpočtu"}<span className="block text-xs text-slate-500">{METHOD[d.method]}</span></td>
@@ -100,7 +100,7 @@ export default async function ForecastPage({ params }: { params: Promise<{ id: s
                         <td className="text-right font-medium text-crit-600">{formatMoney(d.overrun)}</td>
                       </tr>
                     ))}
-                  </tbody>
+                  </Rows>
                 </table>
               </div>
             )}

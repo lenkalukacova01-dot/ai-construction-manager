@@ -1,4 +1,4 @@
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +7,7 @@ import { getActiveMembership } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { SUPPLIER_KIND_LABEL, type ProcurementSettings, type Supplier } from "@/lib/types-procurement";
 import { Badge, Card, EmptyState, Input, PageHeader, Select } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { Stars } from "@/components/order-table";
 import { NewSupplierForm, SettingsForm } from "@/components/procurement-forms";
 import { ExportLink } from "@/components/export-link";
@@ -41,12 +42,12 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
           </form>
           {suppliers.length === 0 ? <EmptyState title="Žiadny dodávateľ" text={manage ? "Pridajte prvého dodávateľa vo formulári." : "Dodávateľov eviduje vedenie, nákup alebo účtovníctvo."} /> : (
             <div className="overflow-x-auto">
-              <table className="cards w-full min-w-[640px] text-sm" style={cardLabels("Názov", "IČO", "Profesie", "Hodnotenie", "Objednávky")}>
+              <table {...cardTable("w-full min-w-[640px] text-sm", "Názov", "IČO", "!Profesie", "+Hodnotenie", "Objednávky")}>
                 <thead><tr className="text-left text-xs uppercase text-slate-500">
                   <th className="py-2 pr-3">Názov</th><th className="py-2 pr-3">IČO</th><th className="py-2 pr-3">Profesie</th>
                   <th className="py-2 pr-3">Hodnotenie</th><th className="py-2 pr-3 text-right">Objednávky</th>
                 </tr></thead>
-                <tbody className="divide-y divide-slate-100">
+                <Rows className="divide-y divide-slate-100">
                   {suppliers.map((s) => (
                     <tr key={s.id} className={s.is_active ? undefined : "text-slate-400"}>
                       <td className="py-2 pr-3"><Link className="font-medium text-accent-700 hover:underline" href={`/suppliers/${s.id}`}>{s.name}</Link>
@@ -57,13 +58,13 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                       <td className="py-2 pr-3 text-right tabular-nums">{s.orders > 0 ? <Badge tone="info">{s.orders}</Badge> : "—"}</td>
                     </tr>
                   ))}
-                </tbody>
+                </Rows>
               </table>
             </div>
           )}
         </Card>
         <div className="flex flex-col gap-6">
-          {manage && <Card title="Nový dodávateľ"><NewSupplierForm orgId={org} /></Card>}
+          {manage && <ActionCard title="Nový dodávateľ"><NewSupplierForm orgId={org} /></ActionCard>}
           <Card title="Schvaľovanie objednávok">
             {settings.can_manage ? <SettingsForm orgId={org} settings={settings} /> : (
               <p className="text-sm text-slate-600">Limit schvaľovania: <strong>{settings.approval_limit ? `${settings.approval_limit.replace(".", ",")} bez DPH` : "bez limitu"}</strong>.

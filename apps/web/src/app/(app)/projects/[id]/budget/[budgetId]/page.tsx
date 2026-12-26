@@ -1,4 +1,4 @@
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -6,6 +6,7 @@ import { formatDateTime, formatMoney, formatNumber } from "@/lib/i18n";
 import { subMoney } from "@/lib/money";
 import { BUDGET_STATUS_LABEL, COST_TYPE_LABEL, type BudgetDetail } from "@/lib/types-economy";
 import { Alert, Badge, ButtonLink, Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { loadProject } from "../../context";
 import { approveBudget, deleteBudget, deleteBudgetItem } from "../../economy-actions";
@@ -63,14 +64,14 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
         actions={b.item_count > 0 ? <ButtonLink variant="secondary" href={`/projects/${id}/budget/${b.id}/prices`}>Cenové podklady z histórie</ButtonLink> : undefined}>
         {b.items.length === 0 ? <EmptyState title="Rozpočet nemá položky" text={canWrite ? "Pridajte položku nižšie alebo importujte súbor." : undefined} /> : (
           <div className="overflow-x-auto">
-            <table className="cards t3 w-full min-w-[900px] text-sm" style={cardLabels("Kód", "Oddiel", "Názov", "Typ", "Množstvo", "MJ", "J. náklad", "Náklad spolu", "J. cena", "Cena spolu", ...(canWrite ? [""] : []))}>
+            <table {...cardTable("t3 w-full min-w-[900px] text-sm", "Kód", "Oddiel", "Názov", "Typ", "!Množstvo", "!MJ", "J. náklad", "Náklad spolu", "J. cena", "!Cena spolu", ...(canWrite ? [""] : []))}>
               <thead><tr className="text-left text-xs uppercase text-slate-500">
                 <th className="py-2 pr-3">Kód</th><th className="py-2 pr-3">Oddiel</th><th className="py-2 pr-3">Názov</th>
                 <th className="py-2 pr-3">Typ</th><th className="py-2 pr-3 text-right">Množstvo</th><th className="py-2 pr-3">MJ</th>
                 <th className="py-2 pr-3 text-right">J. náklad</th><th className="py-2 pr-3 text-right">Náklad spolu</th>
                 <th className="py-2 pr-3 text-right">J. cena</th><th className="py-2 pr-3 text-right">Cena spolu</th>{canWrite && <th />}
               </tr></thead>
-              <tbody className="divide-y divide-slate-100">
+              <Rows className="divide-y divide-slate-100">
                 {b.items.map((it) => (
                   <tr key={it.id}>
                     <td className="py-2 pr-3 font-mono text-xs">{it.code}</td>
@@ -87,7 +88,7 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
                       fields={{ project_id: id, budget_id: b.id, item_id: it.id }}>Odstrániť</ActionButton></td>}
                   </tr>
                 ))}
-              </tbody>
+              </Rows>
               <tfoot><tr className="border-t-2 border-slate-200 font-semibold">
                 <td colSpan={7} className="py-2 pr-3 text-right">Spolu</td>
                 <td data-label="Náklad" className="py-2 pr-3 text-right tabular-nums">{formatMoney(b.total_cost, cur)}</td><td />
@@ -100,7 +101,7 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
 
       {canWrite && (
         <div className="grid gap-6 xl:grid-cols-2">
-          <Card title="Pridať položku"><ItemForm projectId={id} budgetId={b.id} /></Card>
+          <ActionCard title="Pridať položku"><ItemForm projectId={id} budgetId={b.id} /></ActionCard>
           <Card title="Import z Excelu alebo CSV"><ImportForm projectId={id} budgetId={b.id} hasItems={b.item_count > 0} /></Card>
         </div>
       )}

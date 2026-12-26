@@ -6,6 +6,7 @@ import { can } from "@/lib/permissions";
 import type { ProjectQuality, Template } from "@/lib/types-quality";
 import type { Supplier } from "@/lib/types-procurement";
 import { Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { InspectionList, IssueList, Tile } from "@/components/quality-lists";
 import { NewInspectionForm, NewIssueForm } from "@/components/quality-forms";
 import { loadProject } from "../context";
@@ -51,10 +52,10 @@ export default async function ProjectQualityPage({ params, searchParams }: {
       </div>
       {write && (
         <div className="flex flex-col gap-6">
-          <Card title="Nová kontrola"><NewInspectionForm projectId={id} templates={templates} /></Card>
-          <Card title="Zapísať nedostatok">
+          <ActionCard title="Nová kontrola"><NewInspectionForm projectId={id} templates={templates} /></ActionCard>
+          <ActionCard title="Zapísať nedostatok">
             <NewIssueForm projectId={id} members={members} suppliers={suppliers.filter((s) => s.is_active && s.kind !== "supplier").map((s) => ({ id: s.id, label: s.name }))} />
-          </Card>
+          </ActionCard>
         </div>
       )}
     </div>

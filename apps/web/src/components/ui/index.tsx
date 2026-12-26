@@ -1,3 +1,4 @@
+import { PageActions } from "../action-card";
 import { EmptyIcon } from "../empty-icon";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
@@ -68,6 +69,7 @@ export function Card({ title, actions, children, className }: { title?: ReactNod
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
+    <>
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem] text-slate-900">{title}</h1>
@@ -75,6 +77,8 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
+    <PageActions />
+    </>
   );
 }
 

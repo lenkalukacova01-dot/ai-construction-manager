@@ -7,6 +7,7 @@ import { can, canAny } from "@/lib/permissions";
 import type { Page, Project } from "@/lib/types";
 import type { Invoice } from "@/lib/types-finance";
 import { Button, Card, EmptyState, Field, Input, PageHeader, Select, chip } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { InvoiceTable } from "./invoice-table";
 import { NewInvoiceForm } from "./invoice-forms";
 
@@ -62,7 +63,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         </Card>
         <div className="flex flex-col gap-6">
           {canWrite && projectOptions.length > 0 && (
-            <Card title="Nová faktúra"><NewInvoiceForm projects={projectOptions} /></Card>
+            <ActionCard title="Nová faktúra"><NewInvoiceForm projects={projectOptions} /></ActionCard>
           )}
           {can(membership, "invoice.pay") && can(membership, "invoice.read.all") && (
             <Card title="Úhrady z banky">

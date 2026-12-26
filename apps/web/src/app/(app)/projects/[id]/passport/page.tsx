@@ -7,6 +7,7 @@ import { ASSET_KIND, dueTone, warrantyActive, type ProjectPassport } from "@/lib
 import { ActionButton } from "@/components/action-button";
 import { AssetForm, PassportForm, PassportLabels } from "@/components/passport-forms";
 import { Alert, Badge, Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { publishPassport, renewCode } from "../../../passport-actions";
 import { loadProject } from "../context";
 
@@ -62,7 +63,7 @@ export default async function ProjectPassportPage({ params }: { params: Promise<
           {archived.length > 0 && <details className="mt-4 text-sm"><summary className="cursor-pointer text-slate-600">Vyradené z pasu ({archived.length})</summary>
             <ul className="mt-2">{archived.map((a) => <li key={a.id}><Link className="text-accent-700 hover:underline" href={`/passports/assets/${a.id}`}>{a.name}</Link></li>)}</ul></details>}
         </Card>
-        {can_write && <Card title="Pridať zariadenie alebo miesto"><AssetForm projectId={id} /></Card>}
+        {can_write && <ActionCard title="Pridať zariadenie alebo miesto"><AssetForm projectId={id} /></ActionCard>}
       </div>
       <div className="flex min-w-0 flex-col gap-6">
         <Card title="QR kód budovy">

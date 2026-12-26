@@ -6,6 +6,7 @@ import type { Page } from "@/lib/types";
 import type { Budget, BudgetDetail } from "@/lib/types-economy";
 import type { Employee, TimeEntry } from "@/lib/types-workforce";
 import { Card, EmptyState, Input, Select } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { TimeEntryForm } from "@/components/time-entry-form";
 import { TimeEntryTable } from "@/components/time-entry-table";
 import { loadProject } from "../context";
@@ -66,7 +67,7 @@ export default async function ProjectAttendancePage({ params, searchParams }: { 
           ? <EmptyState title="V tomto mesiaci žiadne hodiny" text={canWrite ? "Zapíšte hodiny vo formulári. Schválené hodiny sa automaticky premietnu do nákladov stavby." : undefined} />
           : <TimeEntryTable entries={entries.items} showEmployee={team} />}
       </Card>
-      {canWrite && <Card title="Zapísať hodiny"><TimeEntryForm projects={[{ id, label: project.name }]} employees={employees} codes={codes} /></Card>}
+      {canWrite && <ActionCard title="Zapísať hodiny"><TimeEntryForm projects={[{ id, label: project.name }]} employees={employees} codes={codes} /></ActionCard>}
       {!canWrite && employees.length === 0 && can(membership, "attendance.write.own") && (
         <Card title="Zápis hodín" className="xl:col-span-3"><p className="text-sm text-slate-600">Váš účet zatiaľ nie je prepojený so záznamom zamestnanca. Požiadajte HR o prepojenie.</p></Card>
       )}

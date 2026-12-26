@@ -7,6 +7,7 @@ import { ASSET_KIND, dueTone, FILE_CATEGORY, REVISION_RESULT, REVISION_TONE, tod
 import { ActionButton } from "@/components/action-button";
 import { AssetForm, DiaryPicker, PassportLabels, PassportUpload, RevisionForm } from "@/components/passport-forms";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { archiveAsset, deleteFile, deleteRevision, renewCode, updateFile } from "../../../passport-actions";
 
 export const metadata: Metadata = { title: "Zariadenie v pase budovy" };
@@ -83,9 +84,9 @@ export default async function PassportAssetPage({ params }: { params: Promise<{ 
             </div>
             {!a.archived && <div className="mt-4"><PassportLabels projectId={a.project_id} assets={[a]} only /></div>}
           </Card>
-          {write && <Card title="Pridať fotky a dokumenty"><PassportUpload assetId={a.id} revisions={a.revisions} /></Card>}
+          {write && <ActionCard title="Pridať fotky a dokumenty"><PassportUpload assetId={a.id} revisions={a.revisions} /></ActionCard>}
           {write && a.can_use_diary && <Card title="Prevziať fotky z denníka"><DiaryPicker assetId={a.id} /></Card>}
-          {write && <Card title="Zapísať revíziu alebo servis"><RevisionForm assetId={a.id} today={today} /></Card>}
+          {write && <ActionCard title="Zapísať revíziu alebo servis"><RevisionForm assetId={a.id} today={today} /></ActionCard>}
           {(a.can_write || a.can_publish) && <Card title="Správa">
             <div className="flex flex-wrap gap-2">
               {a.can_write && <ActionButton action={archiveAsset} fields={{ asset_id: a.id, version: a.version, archived: String(!a.archived) }}

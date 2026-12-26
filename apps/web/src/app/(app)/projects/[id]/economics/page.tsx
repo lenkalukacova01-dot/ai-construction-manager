@@ -1,4 +1,4 @@
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
@@ -99,12 +99,12 @@ export default async function EconomicsPage({ params }: { params: Promise<{ id: 
       <Card title="Plán a skutočnosť po položkách">
         {ind.items.length === 0 ? <p className="text-sm text-slate-500">Zatiaľ nie sú dáta.</p> : (
           <div className="overflow-x-auto">
-            <table className="cards t2 w-full min-w-[640px] text-sm" style={cardLabels("Kód", "Názov", "Plán", "Skutočnosť", "Odchýlka", "Čerpanie")}>
+            <table {...cardTable("t2 w-full min-w-[640px] text-sm", "Kód", "Názov", "+Plán", "+Skutočnosť", "Odchýlka", "Čerpanie")}>
               <thead><tr className="text-left text-xs uppercase text-slate-500">
                 <th className="py-2 pr-3">Kód</th><th className="py-2 pr-3">Názov</th><th className="py-2 pr-3 text-right">Plán</th>
                 <th className="py-2 pr-3 text-right">Skutočnosť</th><th className="py-2 pr-3 text-right">Odchýlka</th><th className="py-2 text-right">Čerpanie</th>
               </tr></thead>
-              <tbody className="divide-y divide-slate-100">
+              <Rows className="divide-y divide-slate-100">
                 {ind.items.map((i) => (
                   <tr key={i.code}>
                     <td className="py-2 pr-3 font-mono text-xs">{i.code}</td>
@@ -115,7 +115,7 @@ export default async function EconomicsPage({ params }: { params: Promise<{ id: 
                     <td className="py-2 text-right tabular-nums">{formatPct(i.consumption_pct)}</td>
                   </tr>
                 ))}
-              </tbody>
+              </Rows>
             </table>
           </div>
         )}

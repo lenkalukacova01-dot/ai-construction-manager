@@ -1,5 +1,5 @@
 "use client";
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -181,7 +181,7 @@ export function BimElementTable({ projectId, modelId, items, canManage, canBudge
       {msg && <Alert tone={msg.ok ? "ok" : "crit"}>{msg.text}</Alert>}
 
       <div className="overflow-x-auto">
-        <table className="cards t2 w-full text-sm" style={cardLabels(...(canLink ? [""] : []), "Prvok", "Podlažie", "Materiál", "Množstvá z modelu", "Prepojenia")}>
+        <table {...cardTable("t2 w-full text-sm", ...(canLink ? ["!"] : []), "Prvok", "!Podlažie", "Materiál", "Množstvá z modelu", "Prepojenia")}>
           <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
               {canLink && (
@@ -197,7 +197,7 @@ export function BimElementTable({ projectId, modelId, items, canManage, canBudge
               <th className="py-2">Prepojenia</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <Rows className="divide-y divide-slate-100">
             {items.map((e) => (
               <tr key={e.id} className={cx(sel.has(e.id) && "bg-accent-50")}>
                 {canLink && (
@@ -232,7 +232,7 @@ export function BimElementTable({ projectId, modelId, items, canManage, canBudge
                 </td>
               </tr>
             ))}
-          </tbody>
+          </Rows>
         </table>
       </div>
     </div>

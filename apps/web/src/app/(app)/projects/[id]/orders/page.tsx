@@ -5,6 +5,7 @@ import { formatMoney } from "@/lib/i18n";
 import { can } from "@/lib/permissions";
 import type { ProjectProcurement, Supplier } from "@/lib/types-procurement";
 import { Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { OrderTable } from "@/components/order-table";
 import { NewOrderForm } from "@/components/procurement-forms";
 import { loadProject } from "../context";
@@ -45,10 +46,10 @@ export default async function ProjectOrdersPage({ params }: { params: Promise<{ 
         </Card>
       </div>
       {write && (
-        <Card title="Nová objednávka">
+        <ActionCard title="Nová objednávka">
           {suppliers.length > 0 ? <NewOrderForm projectId={id} suppliers={suppliers.map((s) => ({ id: s.id, label: s.ico ? `${s.name} (${s.ico})` : s.name }))} />
             : <p className="text-sm text-slate-500">V registri nie je žiadny aktívny dodávateľ. Pridajte ho v časti Dodávatelia.</p>}
-        </Card>
+        </ActionCard>
       )}
     </div>
   );

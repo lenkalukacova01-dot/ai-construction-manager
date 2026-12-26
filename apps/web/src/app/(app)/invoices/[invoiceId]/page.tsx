@@ -1,4 +1,4 @@
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,6 +9,7 @@ import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/i18
 import { COST_TYPE_LABEL, type Budget, type BudgetDetail } from "@/lib/types-economy";
 import { DIRECTION_LABEL, METHOD_LABEL, PAYMENT_STATE_LABEL, STATUS_LABEL, VAT_MODE_LABEL, type InvoiceDetail } from "@/lib/types-finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { SendHistory, SendPanel } from "@/components/send-panel";
 import type { SendOptions } from "@/lib/types-outbound";
@@ -83,13 +84,13 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
           <Card title={`Riadky (${inv.lines.length})`}>
             {inv.lines.length === 0 ? <EmptyState title="Bez riadkov" text="Pridajte aspoň jeden riadok, potom faktúru schváľte." /> : (
               <div className="overflow-x-auto">
-                <table className="cards w-full min-w-[680px] text-sm" style={cardLabels("Popis", ...(received ? ["Náklad"] : []), "Množstvo", "Cena/MJ", "DPH", "Bez DPH", ...(inv.can_edit ? [""] : []))}>
+                <table {...cardTable("w-full min-w-[680px] text-sm", "Popis", ...(received ? ["Náklad"] : []), "!Množstvo", "Cena/MJ", "DPH", "!Bez DPH", ...(inv.can_edit ? [""] : []))}>
                   <thead><tr className="text-left text-xs uppercase text-slate-500">
                     <th className="py-2 pr-3">Popis</th>{received && <th className="py-2 pr-3">Náklad</th>}
                     <th className="py-2 pr-3 text-right">Množstvo</th><th className="py-2 pr-3 text-right">Cena/MJ</th>
                     <th className="py-2 pr-3 text-right">DPH</th><th className="py-2 pr-3 text-right">Bez DPH</th>{inv.can_edit && <th />}
                   </tr></thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <Rows className="divide-y divide-slate-100">
                     {inv.lines.map((l) => (
                       <tr key={l.id}>
                         <td className="py-2 pr-3">{l.description}</td>
@@ -103,7 +104,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
                         </td>}
                       </tr>
                     ))}
-                  </tbody>
+                  </Rows>
                 </table>
               </div>
             )}
@@ -176,7 +177,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
           ) : inv.can_mark && (
             <Card title="Pečiatka a podpis"><MarksForm invoiceId={inv.id} stampAvailable={inv.stamp_available} orgId={membership.organization_id} /></Card>
           )}
-          {inv.can_edit && <Card title="Pridať riadok"><LineForm invoiceId={inv.id} currency={cur} vatMode={inv.vat_mode} codes={codes} received={received} /></Card>}
+          {inv.can_edit && <ActionCard title="Pridať riadok"><LineForm invoiceId={inv.id} currency={cur} vatMode={inv.vat_mode} codes={codes} received={received} /></ActionCard>}
           {draft && inv.can_approve && (
             <Card title={received ? "Schválenie" : "Vystavenie"}>
               <p className="mb-3 text-sm text-slate-600">
@@ -194,7 +195,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
               Zmazať návrh
             </ActionButton>
           )}
-          {canPay && inv.payment_state !== "paid" && <Card title="Zapísať úhradu"><PaymentForm invoiceId={inv.id} currency={cur} remaining={inv.remaining} /></Card>}
+          {canPay && inv.payment_state !== "paid" && <ActionCard title="Zapísať úhradu"><PaymentForm invoiceId={inv.id} currency={cur} remaining={inv.remaining} /></ActionCard>}
           {inv.status === "approved" && inv.can_approve && (
             <Card title="Storno">
               {inv.payments.length > 0 ? <p className="text-sm text-slate-600">Faktúra má úhrady. Pred stornom ich zrušte.</p>

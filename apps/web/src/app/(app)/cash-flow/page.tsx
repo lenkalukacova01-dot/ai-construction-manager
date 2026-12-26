@@ -1,4 +1,4 @@
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -82,12 +82,12 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
             <details className="mt-4 text-sm">
               <summary className="cursor-pointer text-accent-700">Tabuľka hodnôt</summary>
               <div className="overflow-x-auto">
-                <table className="cards mt-2 w-full min-w-[640px]" style={cardLabels("Mesiac", "Príjmy", "Výdavky", "Očak. príjmy", "Očak. výdavky", "Čistý tok")}>
+                <table {...cardTable("mt-2 w-full min-w-[640px]", "Mesiac", "Príjmy", "Výdavky", "Očak. príjmy", "Očak. výdavky", "+Čistý tok")}>
                   <thead><tr className="text-right text-xs uppercase text-slate-500">
                     <th className="py-1 text-left">Mesiac</th><th className="py-1">Príjmy</th><th className="py-1">Výdavky</th>
                     <th className="py-1">Očak. príjmy</th><th className="py-1">Očak. výdavky</th><th className="py-1">Čistý tok</th>
                   </tr></thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <Rows className="divide-y divide-slate-100">
                     {rows.map((r) => (
                       <tr key={r.month} className="text-right tabular-nums">
                         <td className="py-1 text-left">{r.month.slice(0, 7)}</td><td>{formatMoney(r.income_actual, c)}</td><td>{formatMoney(r.expense_actual, c)}</td>
@@ -95,7 +95,7 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
                         <td className="font-medium">{formatMoney(subMoney(sumMoney([r.income_actual, r.income_expected]), sumMoney([r.expense_actual, r.expense_expected])), c)}</td>
                       </tr>
                     ))}
-                  </tbody>
+                  </Rows>
                 </table>
               </div>
             </details>

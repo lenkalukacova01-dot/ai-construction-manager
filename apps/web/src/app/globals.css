@@ -156,7 +156,7 @@ html[data-theme="dark"] .panel-bubble { border-color: color-mix(in oklab, var(--
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; animation-delay: 0s !important; }
 }
 
-/* Tabuľka .cards: na telefóne karty namiesto vodorovného posúvania. Popisky dodá cardLabels() v data-table.tsx. */
+/* Tabuľka .cards: na telefóne karty namiesto vodorovného posúvania. Popisky dodá cardTable() v data-table.tsx. */
 @media screen and (max-width: 639px) {
   table.cards { display: block; min-width: 0 !important; }
   table.cards :is(tbody, tfoot, thead) { display: block; border: 0; }
@@ -194,4 +194,52 @@ html[data-theme="dark"] .panel-bubble { border-color: color-mix(in oklab, var(--
   table.cards tbody td:has(> input[type="checkbox"]:only-child) { position: absolute; top: 0.5rem; right: 0.75rem; padding: 0.25rem; }
   table.cards tbody td:has(> input[type="checkbox"]:only-child)::before { content: none; }
   table.cards tbody tr:has(> td > input[type="checkbox"]:only-child) td:nth-child(2) { padding-right: 2.5rem; }
+  /* Zbalená karta: nadpis, pod ním hlavné údaje (.kN, s popiskom .lN) a šípka. Ostatné bunky sa plynulo rozbalia; bez interpolate-size sa iba prelnú. */
+  table.fold { interpolate-size: allow-keywords; }
+  table.fold tbody tr:has(> .row-toggle) { flex-flow: row wrap; align-items: baseline; column-gap: 0.75rem; margin-block: 0.5rem; padding: 0.625rem 0.875rem; transition: border-color 0.25s, background-color 0.25s; }
+  table.fold tbody tr:has(> .row-toggle > [aria-expanded="true"]) { border-color: var(--color-slate-300); background: var(--color-surface); }
+  table.fold tbody tr:has(> .row-toggle) > td { flex: 0 0 100%; order: 1; }
+  table.fold tbody tr:has(> .row-toggle > [aria-expanded]) > td { transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1), padding 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s, visibility 0.34s; }
+  table.fold tbody tr:has(> .row-toggle > [aria-expanded="false"]) > td { height: 0; padding-block: 0; overflow: hidden; opacity: 0; visibility: hidden; }
+  :is(table.fold.k1 tbody tr:has(> .row-toggle) > td:nth-child(1), table.fold.k2 tbody tr:has(> .row-toggle) > td:nth-child(2), table.fold.k3 tbody tr:has(> .row-toggle) > td:nth-child(3), table.fold.k4 tbody tr:has(> .row-toggle) > td:nth-child(4), table.fold.k5 tbody tr:has(> .row-toggle) > td:nth-child(5), table.fold.k6 tbody tr:has(> .row-toggle) > td:nth-child(6), table.fold.k7 tbody tr:has(> .row-toggle) > td:nth-child(7), table.fold.k8 tbody tr:has(> .row-toggle) > td:nth-child(8), table.fold.k9 tbody tr:has(> .row-toggle) > td:nth-child(9), table.fold.k10 tbody tr:has(> .row-toggle) > td:nth-child(10), table.fold.k11 tbody tr:has(> .row-toggle) > td:nth-child(11), table.fold.k12 tbody tr:has(> .row-toggle) > td:nth-child(12)) { flex: 0 1 auto !important; order: 0 !important; min-width: 0; height: auto !important; padding: 0.125rem 0 !important; overflow: visible !important; opacity: 1 !important; visibility: visible !important; font-size: 0.8125rem; }
+  :is(table.fold.k1 tbody tr:has(> .row-toggle) > td:nth-child(1), table.fold.k2 tbody tr:has(> .row-toggle) > td:nth-child(2), table.fold.k3 tbody tr:has(> .row-toggle) > td:nth-child(3), table.fold.k4 tbody tr:has(> .row-toggle) > td:nth-child(4), table.fold.k5 tbody tr:has(> .row-toggle) > td:nth-child(5), table.fold.k6 tbody tr:has(> .row-toggle) > td:nth-child(6), table.fold.k7 tbody tr:has(> .row-toggle) > td:nth-child(7), table.fold.k8 tbody tr:has(> .row-toggle) > td:nth-child(8), table.fold.k9 tbody tr:has(> .row-toggle) > td:nth-child(9), table.fold.k10 tbody tr:has(> .row-toggle) > td:nth-child(10), table.fold.k11 tbody tr:has(> .row-toggle) > td:nth-child(11), table.fold.k12 tbody tr:has(> .row-toggle) > td:nth-child(12))::before { float: none; width: auto; margin: 0 0.3rem 0 0; }
+  :is(table.fold.k1:not(.l1) tbody tr:has(> .row-toggle) > td:nth-child(1), table.fold.k2:not(.l2) tbody tr:has(> .row-toggle) > td:nth-child(2), table.fold.k3:not(.l3) tbody tr:has(> .row-toggle) > td:nth-child(3), table.fold.k4:not(.l4) tbody tr:has(> .row-toggle) > td:nth-child(4), table.fold.k5:not(.l5) tbody tr:has(> .row-toggle) > td:nth-child(5), table.fold.k6:not(.l6) tbody tr:has(> .row-toggle) > td:nth-child(6), table.fold.k7:not(.l7) tbody tr:has(> .row-toggle) > td:nth-child(7), table.fold.k8:not(.l8) tbody tr:has(> .row-toggle) > td:nth-child(8), table.fold.k9:not(.l9) tbody tr:has(> .row-toggle) > td:nth-child(9), table.fold.k10:not(.l10) tbody tr:has(> .row-toggle) > td:nth-child(10), table.fold.k11:not(.l11) tbody tr:has(> .row-toggle) > td:nth-child(11), table.fold.k12:not(.l12) tbody tr:has(> .row-toggle) > td:nth-child(12))::before { content: none; }
+  :is(table.fold.k1 tbody tr:has(> .row-toggle) > td.text-right:nth-child(1), table.fold.k2 tbody tr:has(> .row-toggle) > td.text-right:nth-child(2), table.fold.k3 tbody tr:has(> .row-toggle) > td.text-right:nth-child(3), table.fold.k4 tbody tr:has(> .row-toggle) > td.text-right:nth-child(4), table.fold.k5 tbody tr:has(> .row-toggle) > td.text-right:nth-child(5), table.fold.k6 tbody tr:has(> .row-toggle) > td.text-right:nth-child(6), table.fold.k7 tbody tr:has(> .row-toggle) > td.text-right:nth-child(7), table.fold.k8 tbody tr:has(> .row-toggle) > td.text-right:nth-child(8), table.fold.k9 tbody tr:has(> .row-toggle) > td.text-right:nth-child(9), table.fold.k10 tbody tr:has(> .row-toggle) > td.text-right:nth-child(10), table.fold.k11 tbody tr:has(> .row-toggle) > td.text-right:nth-child(11), table.fold.k12 tbody tr:has(> .row-toggle) > td.text-right:nth-child(12)) { font-size: 0.875rem; font-weight: 600; }
+  :is(table.fold.e1 tbody tr:has(> .row-toggle) > td.text-right:nth-child(1), table.fold.e2 tbody tr:has(> .row-toggle) > td.text-right:nth-child(2), table.fold.e3 tbody tr:has(> .row-toggle) > td.text-right:nth-child(3), table.fold.e4 tbody tr:has(> .row-toggle) > td.text-right:nth-child(4), table.fold.e5 tbody tr:has(> .row-toggle) > td.text-right:nth-child(5), table.fold.e6 tbody tr:has(> .row-toggle) > td.text-right:nth-child(6), table.fold.e7 tbody tr:has(> .row-toggle) > td.text-right:nth-child(7), table.fold.e8 tbody tr:has(> .row-toggle) > td.text-right:nth-child(8), table.fold.e9 tbody tr:has(> .row-toggle) > td.text-right:nth-child(9), table.fold.e10 tbody tr:has(> .row-toggle) > td.text-right:nth-child(10), table.fold.e11 tbody tr:has(> .row-toggle) > td.text-right:nth-child(11), table.fold.e12 tbody tr:has(> .row-toggle) > td.text-right:nth-child(12)) { margin-left: auto; }
+  table.fold:not(.t2, .t3) tbody tr:has(> .row-toggle) > td:nth-child(1), table.fold.t2 tbody tr:has(> .row-toggle) > td:nth-child(2), table.fold.t3 tbody tr:has(> .row-toggle) > td:nth-child(3) { flex: 0 0 100% !important; order: -1 !important; height: auto; padding: 0 2rem 0 0 !important; opacity: 1; visibility: visible; font-size: 0.9375rem; }
+  table.fold tbody tr > td.row-toggle.row-toggle { position: absolute; inset: 0; flex: none; display: block; height: auto; padding: 0; opacity: 1; visibility: visible; pointer-events: none; }
+  /* Zbalenú kartu otvorí ťuknutie kamkoľvek, otvorenú zavrie jej horná časť; odkazy a polia sú nad tlačidlom. */
+  .row-toggle > button { position: absolute; inset: 0; display: flex; justify-content: flex-end; padding: 0.75rem 0.75rem 0 0; color: var(--color-slate-500); border-radius: var(--radius-lg); pointer-events: auto; }
+  .row-toggle > button[aria-expanded="true"] { bottom: auto; height: 3.25rem; }
+  .row-toggle svg { transition: rotate 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+  .row-toggle > [aria-expanded="true"] svg { rotate: 180deg; }
+  table.fold td:not(.row-toggle) :is(a, button, input, select, textarea, summary, label) { position: relative; z-index: 1; }
+  table.fold tbody tr:has(> .row-toggle) > td:has(> input[type="checkbox"]:only-child) { top: 0.5rem; right: 2.5rem; z-index: 1; }
+  table.fold tbody tr:has(> .row-toggle):has(> td > input[type="checkbox"]:only-child) > td:nth-child(2) { padding-right: 4.75rem !important; }
+}
+table:not(.fold) .row-toggle { display: none !important; }
+@media print, (min-width: 640px) { .row-toggle { display: none; } }
+
+/* Formulár hlavnej akcie (ActionCard): do 1279 px panel vysunutý zdola, inak obyčajná karta. */
+.action-open { background: var(--color-accent-600); color: var(--color-on-accent); }
+.action-open ~ .action-open { background: var(--color-surface); color: var(--color-slate-900); border: 1px solid var(--color-slate-300); }
+@media (min-width: 80rem) {
+  .action-sheet { display: block; position: static; inset: auto; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; }
+}
+@media (max-width: 79.99rem) {
+  .action-sheet {
+    position: fixed; inset: auto 0 0; width: 100%; max-width: 40rem; max-height: 90dvh; margin: 0 auto; padding: 0 0 env(safe-area-inset-bottom); overflow-y: auto; overscroll-behavior: contain;
+    border-radius: 1.75rem 1.75rem 0 0; translate: 0 100%;
+    transition: translate 0.36s cubic-bezier(0.22, 1, 0.36, 1), display 0.36s allow-discrete, overlay 0.36s allow-discrete;
+  }
+  .action-sheet:popover-open { translate: 0 0; }
+  .action-sheet::backdrop { background: rgb(10 12 16 / 0.5); opacity: 0; transition: opacity 0.3s, display 0.36s allow-discrete, overlay 0.36s allow-discrete; }
+  .action-sheet:popover-open::backdrop { opacity: 1; }
+  @starting-style { .action-sheet:popover-open { translate: 0 100%; } .action-sheet:popover-open::backdrop { opacity: 0; } }
+  html:has(.action-sheet:popover-open) { overflow: hidden; }
+}
+/* Odkazy v tabuľkách, zoznamoch a hlavičkách kariet: na telefóne väčšia plocha na ťuknutie bez zmeny vzhľadu. */
+@media (max-width: 63.99rem) {
+  main :is(td, li, dd, h2, h3, header) > a:not([class*="flex"], [class*="block"], [class*="grid"]), main :is(td, li, p, header, div) > a[class*="text-accent"]:not([class*="flex"], [class*="block"], [class*="grid"]), main summary:not([class*="flex"], [class*="block"], [class*="grid"]) { padding-block: 0.5rem; margin-block: -0.5rem; }
+  main :is(td, li, dd, h2, h3, header) > a:not([class*="flex"], [class*="block"], [class*="grid"]), main :is(td, li, p, header, div) > a[class*="text-accent"]:not([class*="flex"], [class*="block"], [class*="grid"]) { display: inline-block; }
 }

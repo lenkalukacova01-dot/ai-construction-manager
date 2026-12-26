@@ -1,4 +1,4 @@
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { formatDate, formatMoney } from "@/lib/i18n";
 import { CO_REASON_LABEL, CO_STATUS_LABEL, CO_STATUS_TONE, type ProjectChanges } from "@/lib/types-changes";
 import { Badge, Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { NewChangeForm } from "@/components/change-forms";
 import { loadProject } from "../context";
 
@@ -45,12 +46,12 @@ export default async function ProjectChangesPage({ params }: { params: Promise<{
         <Card title={`Zmenové listy (${data.items.length})`}>
           {data.items.length === 0 ? <EmptyState title="Zatiaľ žiadne zmeny" text="Práce naviac, menej práce a posun termínu evidujte zmenovým listom. Po schválení sa započíta do hodnoty zmluvy." /> : (
             <div className="overflow-x-auto">
-              <table className="cards t2 w-full min-w-[640px] text-sm" style={cardLabels("Číslo", "Názov", "Stav", "Zmena bez DPH", "Termín")}>
+              <table {...cardTable("t2 w-full min-w-[640px] text-sm", "Číslo", "Názov", "!Stav", "!Zmena bez DPH", "Termín")}>
                 <thead><tr className="text-left text-xs uppercase text-slate-500">
                   <th className="py-2 pr-3">Číslo</th><th className="py-2 pr-3">Názov</th><th className="py-2 pr-3">Stav</th>
                   <th className="py-2 pr-3 text-right">Zmena bez DPH</th><th className="py-2 pr-3 text-right">Termín</th>
                 </tr></thead>
-                <tbody className="divide-y divide-slate-100">
+                <Rows className="divide-y divide-slate-100">
                   {data.items.map((c) => (
                     <tr key={c.id}>
                       <td className="py-2 pr-3 font-medium"><Link className="text-accent-700 hover:underline" href={`/projects/${id}/changes/${c.id}`}>{c.code}</Link></td>
@@ -61,13 +62,13 @@ export default async function ProjectChangesPage({ params }: { params: Promise<{
                       <td className="py-2 pr-3 text-right tabular-nums">{c.days_extension ? `${c.days_extension > 0 ? "+" : ""}${c.days_extension} d` : "—"}</td>
                     </tr>
                   ))}
-                </tbody>
+                </Rows>
               </table>
             </div>
           )}
         </Card>
       </div>
-      {data.can_write && project.status !== "archived" && <Card title="Nový zmenový list"><NewChangeForm projectId={id} /></Card>}
+      {data.can_write && project.status !== "archived" && <ActionCard title="Nový zmenový list"><NewChangeForm projectId={id} /></ActionCard>}
     </div>
   );
 }

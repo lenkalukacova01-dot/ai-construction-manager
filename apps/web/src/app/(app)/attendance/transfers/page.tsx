@@ -46,7 +46,7 @@ export default async function TransfersPage() {
           </Card>
           <Card title="Pridelenie na stavby">
             {assigned.length === 0 ? <EmptyState title="Nikto nie je pridelený" text="Pridelený pracovník je na tablete stavby hore v zozname a aplikácia stráži, či prišiel." /> : (
-              <Table head={["Pracovník", "Stavba", "Od", "Do"]} min={480}>
+              <Table head={["Pracovník", "!Stavba", "+Od", "+Do"]} min={480}>
                 {assigned.map((a) => <tr key={a.employee_id + a.project_id + a.valid_from}><Td>{a.employee_name}</Td><Td>{a.project_name}</Td><Td>{formatDate(a.valid_from)}</Td><Td>{a.valid_to ? formatDate(a.valid_to) : "natrvalo"}</Td></tr>)}
               </Table>
             )}

@@ -5,6 +5,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/i18n";
 import { INSPECTION_KIND_LABEL, ITEM_RESULT_LABEL, ITEM_RESULT_TONE, type InspectionDetail } from "@/lib/types-quality";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { AddItemForm, EditInspectionForm, ItemEvaluation } from "@/components/quality-forms";
 import { completeInspection, deleteInspection, deleteItem } from "../../../quality-actions";
@@ -52,7 +53,7 @@ export default async function InspectionPage({ params }: { params: Promise<{ ins
               ))}
             </ol>
           </Card>
-          {ins.can_edit && <Card title="Pridať bod"><AddItemForm inspectionId={ins.id} /></Card>}
+          {ins.can_edit && <ActionCard title="Pridať bod"><AddItemForm inspectionId={ins.id} /></ActionCard>}
         </div>
         <div className="flex flex-col gap-6">
           <Card title="Uzavretie">

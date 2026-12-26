@@ -1,4 +1,4 @@
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -42,11 +42,11 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <Card>
         {log.items.length === 0 ? <EmptyState title="Žiadne záznamy" text="Zmeny v údajoch firmy sa zapisujú automaticky." /> : (
           <div className="overflow-x-auto">
-            <table className="cards t3 w-full text-left text-sm" style={cardLabels("Čas", "Používateľ", "Akcia", "Objekt", "Zmena")}>
+            <table {...cardTable("t3 w-full text-left text-sm", "!Čas", "!Používateľ", "Akcia", "!Objekt", "Zmena")}>
               <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
                 <tr><th className="py-2 pr-4">Čas</th><th className="py-2 pr-4">Používateľ</th><th className="py-2 pr-4">Akcia</th><th className="py-2 pr-4">Objekt</th><th className="py-2">Zmena</th></tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <Rows className="divide-y divide-slate-100">
                 {log.items.map((e) => (
                   <tr key={e.id} className="align-top">
                     <td className="py-2 pr-4 whitespace-nowrap">{formatDateTime(e.created_at)}</td>
@@ -56,7 +56,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                     <td className="max-w-xl py-2 font-mono text-xs break-words text-slate-600">{diff(e)}</td>
                   </tr>
                 ))}
-              </tbody>
+              </Rows>
             </table>
           </div>
         )}

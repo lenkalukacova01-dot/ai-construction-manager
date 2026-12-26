@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/i18n";
 import type { ProjectSafety } from "@/lib/types-quality";
 import type { Employee } from "@/lib/types-workforce";
 import { Alert, Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { IncidentList, Tile } from "@/components/quality-lists";
 import { IncidentForm, TrainingForm } from "@/components/quality-forms";
 import { loadProject } from "../context";
@@ -57,12 +58,12 @@ export default async function ProjectSafetyPage({ params }: { params: Promise<{ 
       </div>
       {active && (
         <div className="flex flex-col gap-6">
-          {data.can_report && <Card title="Nahlásiť udalosť"><IncidentForm projectId={id} employees={employees} /></Card>}
+          {data.can_report && <ActionCard title="Nahlásiť udalosť"><IncidentForm projectId={id} employees={employees} /></ActionCard>}
           {data.can_manage && (
-            <Card title="Zapísať školenie">
+            <ActionCard title="Zapísať školenie">
               {employees.length > 0 ? <TrainingForm projectId={id} employees={employees} />
                 : <Alert tone="info">Na výber účastníkov potrebujete prístup k zoznamu zamestnancov.</Alert>}
-            </Card>
+            </ActionCard>
           )}
         </div>
       )}

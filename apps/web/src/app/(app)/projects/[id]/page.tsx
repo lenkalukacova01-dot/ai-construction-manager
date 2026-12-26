@@ -4,6 +4,7 @@ import { can, canAny } from "@/lib/permissions";
 import { formatMoney, t } from "@/lib/i18n";
 import { PROJECT_STATUSES, type Member } from "@/lib/types";
 import { ButtonLink, Card } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ContactsCard } from "@/components/contacts-card";
 import { SendHistory, SendPanel } from "@/components/send-panel";
 import type { Contacts, SendOptions } from "@/lib/types-outbound";
@@ -66,7 +67,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               ))}
             </ul>
           </Card>
-          {canManageTeam && members && <Card title="Priradiť k stavbe"><MemberForm projectId={project.id} candidates={candidates} /></Card>}
+          {canManageTeam && members && <ActionCard title="Priradiť k stavbe"><MemberForm projectId={project.id} candidates={candidates} /></ActionCard>}
         </div>
       </div>
     </>

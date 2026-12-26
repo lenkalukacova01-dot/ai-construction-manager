@@ -1,4 +1,4 @@
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -28,12 +28,12 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
     <Card title="Cenové podklady z histórie firmy" actions={<ButtonLink variant="secondary" href={`/projects/${id}/budget/${budgetId}`}>Späť na rozpočet</ButtonLink>}>
       {h.items.length === 0 ? <EmptyState title="Rozpočet nemá položky" text="Vráťte sa na rozpočet a pridajte prvú položku." /> : (
         <div className="overflow-x-auto">
-          <table className="cards w-full text-sm" style={cardLabels("Položka", "MJ", "Náklad/MJ", "Medián", "Rozpätie", "Stav", "Zdroje")}>
+          <table {...cardTable("w-full text-sm", "Položka", "MJ", "Náklad/MJ", "+Medián", "Rozpätie", "!Stav", "Zdroje")}>
             <thead className="text-left text-xs uppercase text-slate-500">
               <tr><th className="py-2 pr-3">Položka</th><th className="pr-3">MJ</th><th className="pr-3 text-right">Náklad/MJ</th><th className="pr-3 text-right">Medián</th>
                 <th className="pr-3 text-right">Rozpätie</th><th className="pr-3">Stav</th><th>Zdroje</th></tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 align-top">
+            <Rows className="divide-y divide-slate-100 align-top">
               {h.items.map((x) => (
                 <tr key={x.item_id}>
                   <td className="py-2 pr-3"><span className="text-slate-500">{x.code}</span> {x.name}{x.matched_by && <span className="block text-xs text-slate-500">{x.matched_by === "code" ? "párované podľa kódu" : "párované podľa názvu"}</span>}</td>
@@ -50,7 +50,7 @@ export default async function PricesPage({ params }: { params: Promise<{ id: str
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </Rows>
           </table>
         </div>
       )}

@@ -1,4 +1,4 @@
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -222,13 +222,13 @@ function EconomySection({ economy, scopeKey }: { economy: CompanyOverview; scope
       {economy.projects.length > 0 && (
         <Card title={`Projekty (${economy.projects.length})${risky.length ? ` · rizikové ${risky.length}` : ""}`}>
           <div className="overflow-x-auto">
-            <table className="cards w-full min-w-[820px] text-sm" style={cardLabels("Projekt", "Stav", "Zmluvná cena", "Plán. náklady", "Skut. náklady", "Čerpanie", "Prognóza marže")}>
+            <table {...cardTable("w-full min-w-[820px] text-sm", "Projekt", "!Stav", "Zmluvná cena", "Plán. náklady", "Skut. náklady", "Čerpanie", "+Prognóza marže")}>
               <thead><tr className="text-left text-xs uppercase text-slate-500">
                 <th className="py-2 pr-3">Projekt</th><th className="py-2 pr-3">Stav</th><th className="py-2 pr-3 text-right">Zmluvná cena</th>
                 <th className="py-2 pr-3 text-right">Plán. náklady</th><th className="py-2 pr-3 text-right">Skut. náklady</th>
                 <th className="py-2 pr-3 text-right">Čerpanie</th><th className="py-2 pr-3 text-right">Prognóza marže</th>
               </tr></thead>
-              <tbody className="divide-y divide-slate-100">
+              <Rows className="divide-y divide-slate-100">
                 {economy.projects.map((p) => {
                   const over = p.budget_consumption_pct !== null && Number(p.budget_consumption_pct) > 100;
                   return (
@@ -246,7 +246,7 @@ function EconomySection({ economy, scopeKey }: { economy: CompanyOverview; scope
                     </tr>
                   );
                 })}
-              </tbody>
+              </Rows>
             </table>
           </div>
         </Card>

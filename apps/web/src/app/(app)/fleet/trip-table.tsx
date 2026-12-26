@@ -8,7 +8,7 @@ const place = (name: string | null, lat: number | null, lng: number | null) => n
 export function TripTable({ trips, vehicle = true }: { trips: Trip[]; vehicle?: boolean }) {
   if (trips.length === 0) return <p className="text-sm text-slate-500">V tomto období nie sú jazdy.</p>;
   return (
-    <Table head={["Začiatok", ...(vehicle ? ["Vozidlo"] : []), "Odkiaľ → kam", "Vodič", "Stavba / účel", ">Trvanie", ">Km", ""]} min={860}>
+    <Table head={["Začiatok", ...(vehicle ? ["Vozidlo"] : []), "!Odkiaľ → kam", "Vodič", "Stavba / účel", ">Trvanie", "+>Km", ""]} min={860}>
       {trips.map((t) => (
         <tr key={t.id}>
           <Td className="whitespace-nowrap"><Link className="font-semibold text-accent-700 hover:underline" href={`/fleet/trips/${t.id}`}>{formatDateTime(t.started_at)}</Link></Td>

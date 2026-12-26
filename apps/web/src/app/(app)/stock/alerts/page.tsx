@@ -31,7 +31,7 @@ export default async function AlertsPage() {
       <Card title="Návrh nákupu" actions={orders && <Link className="text-sm font-semibold text-accent-700" href="/orders">Otvoriť objednávky</Link>}>
         <p className="mb-4 text-sm text-slate-600">Výpočet vychádza z priemernej spotreby, minima, plánovanej potreby stavieb podľa harmonogramu a otvorených objednávok. Aplikácia nič neobjednáva: pripraví iba návrh, objednávku schváli človek.</p>
         {suggestions.length === 0 ? <p className="text-sm text-slate-500">Nič netreba doobjednať.</p> : (
-          <Table min={820} head={["Položka", "Dodávateľ", ">Na sklade", ">Spotreba/deň", ">Vystačí", ">Plán stavieb", ">Na ceste", ">Navrhované", ">Odhad ceny"]}>{suggestions.map((s) => (
+          <Table min={820} head={["Položka", "Dodávateľ", "+>Na sklade", ">Spotreba/deň", ">Vystačí", ">Plán stavieb", ">Na ceste", "+>Navrhované", ">Odhad ceny"]}>{suggestions.map((s) => (
             <tr key={s.material_id}><Td><Link className="font-medium text-accent-700" href={`/stock/items/${s.material_id}`}>{s.code} · {s.name}</Link></Td><Td>{s.supplier_name ?? "—"}</Td><Td r>{formatNumber(s.quantity)} {s.unit}</Td><Td r>{formatNumber(s.daily_avg, 2)}</Td>
               <Td r>{s.days_left === null ? "—" : `${formatNumber(s.days_left, 0)} dní`}</Td><Td r>{formatNumber(s.planned_need)}</Td><Td r>{formatNumber(s.on_order)}</Td><Td r className="font-bold">{formatNumber(s.suggested)} {s.unit}</Td><Td r>{s.unit_price ? formatMoney(Number(s.unit_price) * Number(s.suggested)) : "—"}</Td></tr>))}</Table>
         )}

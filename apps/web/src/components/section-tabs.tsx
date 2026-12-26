@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { PageActions } from "./action-card";
 import { cx } from "./ui";
 
 export type Tab = { href: string; label: string; count?: number };
@@ -13,6 +14,7 @@ export function SectionTabs({ label, tabs, active }: { label: string; tabs: Tab[
     if (box && on) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;   // nie scrollIntoView, to by pohlo aj stránkou
   }, [active]);
   return (
+    <>
     <nav ref={ref} aria-label={label} className="relative -mx-4 mb-5 flex gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:flex-wrap print:hidden">
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} aria-current={t.href === active ? "page" : undefined}
@@ -22,5 +24,7 @@ export function SectionTabs({ label, tabs, active }: { label: string; tabs: Tab[
         </Link>
       ))}
     </nav>
+    <PageActions />
+    </>
   );
 }

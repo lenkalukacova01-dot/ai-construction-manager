@@ -8,6 +8,7 @@ import { formatBytes, formatDate, formatNumber } from "@/lib/i18n";
 import { EMPLOYMENT_LABEL, type Employee } from "@/lib/types-workforce";
 import { DOC_TYPE_LABEL, EMPLOYMENT_STATUS_LABEL, type Balance, type CardView, type DocumentsView, type LeaveRequest } from "@/lib/types-hr";
 import { Badge, Card, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { BalanceForm, CardForm, DocumentForm } from "@/components/hr-forms";
 import { LeaveList } from "@/components/leave-list";
@@ -146,7 +147,7 @@ export default async function EmployeeDetail({ params, searchParams }: { params:
               {balance.can_manage && <BalanceForm employeeId={id} year={year} entitlement={balance.entitlement_days} carried={balance.carried_over_days} />}
             </Card>
           )}
-          {docs?.can_manage && <Card title="Nový doklad"><DocumentForm employeeId={id} /></Card>}
+          {docs?.can_manage && <ActionCard title="Nový doklad"><DocumentForm employeeId={id} /></ActionCard>}
         </div>
       </div>
     </>

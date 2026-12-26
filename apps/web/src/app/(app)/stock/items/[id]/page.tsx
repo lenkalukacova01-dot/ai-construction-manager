@@ -9,6 +9,7 @@ import { ITEM_TYPE, type Catalog, type Holder, type Material, type Movement, typ
 import { ActionButton } from "@/components/action-button";
 import { Dl, Table, Td } from "@/components/data-table";
 import { Badge, Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { archiveStockFile } from "../../actions";
 import { locations, projOptions, stockAccess, stockOptions } from "../../data";
 import { MaterialForm, StockFileUpload, WebOperation } from "../../forms";
@@ -58,7 +59,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         <Card title="História pohybov"><MovesTable moves={moves} item={false} /></Card>
       </div>
       <div className="flex flex-col gap-6">
-        {entry && catalog.warehouses.length > 0 && <Card title="Zapísať pohyb"><WebOperation catalog={catalog} material={entry} /></Card>}
+        {entry && catalog.warehouses.length > 0 && <ActionCard title="Zapísať pohyb"><WebOperation catalog={catalog} material={entry} /></ActionCard>}
         {qr && <Card title="QR kód" actions={<Link className="text-sm font-semibold text-accent-700" href={`/stock/labels?ids=${id}`}>Tlačiť etiketu</Link>}>
           {/* eslint-disable-next-line @next/next/no-img-element -- vygenerovaný SVG obrázok */}
           <img src={qr} alt={`QR kód položky ${m.code}`} className="mx-auto h-44 w-44 bg-white" />

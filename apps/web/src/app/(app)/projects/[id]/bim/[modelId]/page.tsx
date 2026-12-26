@@ -1,4 +1,4 @@
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,12 +17,12 @@ type SP = { storey?: string; cls?: string; q?: string; linked?: string; page?: s
 
 function GroupTable({ rows, label, base, param }: { rows: BimGroup[]; label: string; base: string; param: "storey" | "cls" }) {
   return (
-    <table className="cards w-full text-sm" style={cardLabels(label, "Prvky", "m²", "m³", "Prepojené")}>
+    <table {...cardTable("w-full text-sm", label, "+Prvky", "m²", "m³", "+Prepojené")}>
       <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
         <tr><th className="py-1.5 pr-2">{label}</th><th className="py-1.5 pr-2 text-right">Prvky</th><th className="py-1.5 pr-2 text-right">m²</th>
           <th className="py-1.5 pr-2 text-right">m³</th><th className="py-1.5 text-right">Prepojené</th></tr>
       </thead>
-      <tbody className="divide-y divide-slate-100">
+      <Rows className="divide-y divide-slate-100">
         {rows.map((g) => (
           <tr key={g.key}>
             <td className="py-1.5 pr-2">
@@ -36,7 +36,7 @@ function GroupTable({ rows, label, base, param }: { rows: BimGroup[]; label: str
             <td className="py-1.5 text-right tabular-nums">{formatNumber(g.linked, 0)}</td>
           </tr>
         ))}
-      </tbody>
+      </Rows>
     </table>
   );
 }
@@ -131,12 +131,12 @@ export default async function BimModelPage({ params, searchParams }: { params: P
           <p className="mb-3 text-xs text-slate-500">Prepojené s rozpočtom: {formatNumber(report.elements_linked, 0)} z {formatNumber(report.elements_total, 0)} prvkov · tolerancia ±{formatNumber(report.tolerance_pct, 1)} %</p>
           {report.rows.length === 0 ? <p className="text-sm text-slate-500">Zatiaľ nie sú prvky prepojené s položkami rozpočtu.</p> : (
             <div className="overflow-x-auto">
-              <table className="cards w-full text-sm" style={cardLabels("Položka", "Rozpočet", "Model", "Rozdiel", "Prvky", "Stav")}>
+              <table {...cardTable("w-full text-sm", "Položka", "Rozpočet", "Model", "+Rozdiel", "Prvky", "!Stav")}>
                 <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <tr><th className="py-2 pr-3">Položka</th><th className="py-2 pr-3 text-right">Rozpočet</th><th className="py-2 pr-3 text-right">Model</th>
                     <th className="py-2 pr-3 text-right">Rozdiel</th><th className="py-2 pr-3">Prvky</th><th className="py-2">Stav</th></tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <Rows className="divide-y divide-slate-100">
                   {report.rows.map((r) => (
                     <tr key={r.budget_item_id}>
                       <td className="py-2 pr-3"><span className="font-mono text-xs text-slate-500">{r.code}</span> {r.name}
@@ -150,7 +150,7 @@ export default async function BimModelPage({ params, searchParams }: { params: P
                       <td className="py-2"><Badge tone={STATE_LABEL[r.state][1]}>{STATE_LABEL[r.state][0]}</Badge></td>
                     </tr>
                   ))}
-                </tbody>
+                </Rows>
               </table>
             </div>
           )}

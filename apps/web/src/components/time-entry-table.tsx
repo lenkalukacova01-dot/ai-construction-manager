@@ -1,5 +1,5 @@
 "use client";
-import { cardLabels } from "@/components/data-table";
+import { cardTable, Rows } from "@/components/data-table";
 import { useActionState, useState } from "react";
 import { entriesAction } from "@/app/(app)/attendance-actions";
 import { formatDate, formatNumber } from "@/lib/i18n";
@@ -25,7 +25,7 @@ export function TimeEntryTable({ entries, showProject = false, showEmployee = tr
     <form action={(fd) => { action(fd); setSel(new Set()); setRejecting(false); }} className="flex flex-col gap-3">
       <FormMessage state={state} />
       <div className="overflow-x-auto">
-        <table className="cards t2 w-full min-w-[680px] text-sm" style={cardLabels("", "Dátum", ...(showEmployee ? ["Pracovník"] : []), ...(showProject ? ["Stavba"] : []), "Druh", "Položka", "Poznámka", "Hodiny", "Stav")}>
+        <table {...cardTable("t2 w-full min-w-[680px] text-sm", "!", "Dátum", ...(showEmployee ? ["!Pracovník"] : []), ...(showProject ? ["!Stavba"] : []), "Druh", "Položka", "Poznámka", "!Hodiny", "!Stav")}>
           <thead><tr className="text-left text-xs uppercase text-slate-500">
             <th className="w-8 py-2 pr-2">
               <input type="checkbox" aria-label="Označiť všetko" className="h-4 w-4"
@@ -38,7 +38,7 @@ export function TimeEntryTable({ entries, showProject = false, showEmployee = tr
             <th className="py-2 pr-3">Druh</th><th className="py-2 pr-3">Položka</th><th className="py-2 pr-3">Poznámka</th>
             <th className="py-2 pr-3 text-right">Hodiny</th><th className="py-2">Stav</th>
           </tr></thead>
-          <tbody className="divide-y divide-slate-100">
+          <Rows className="divide-y divide-slate-100">
             {entries.map((e) => (
               <tr key={e.id} className={e.status === "rejected" ? "text-slate-500" : undefined}>
                 <td className="py-2 pr-2">
@@ -55,7 +55,7 @@ export function TimeEntryTable({ entries, showProject = false, showEmployee = tr
                 <td className="py-2"><Badge tone={ENTRY_STATUS_TONE[e.status]}>{ENTRY_STATUS_LABEL[e.status]}</Badge></td>
               </tr>
             ))}
-          </tbody>
+          </Rows>
           <tfoot><tr className="border-t border-slate-200 font-semibold">
             <td colSpan={2 + (showEmployee ? 1 : 0) + (showProject ? 1 : 0) + 3} className="py-2 pr-3 text-right text-slate-600">Spolu (bez zamietnutých)</td>
             <td className="py-2 pr-3 text-right tabular-nums">{formatNumber(total, 2)} h</td><td />
