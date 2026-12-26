@@ -14,14 +14,14 @@ const Answered = ({ a, order }: { a: LastAnswer; order: boolean }) => (
   <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm [overflow-wrap:anywhere]">Vaša posledná odpoveď: <b>{answerText(a, order)}</b> ({a.name}, {formatDateTime(a.created_at)}){a.note && <>. {a.note}</>}</p>
 );
 const Reply = ({ children }: { children: React.ReactNode }) => (
-  <details className="group"><summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-accent-600 px-4 text-sm font-semibold text-white hover:bg-accent-700 group-open:mb-3">Odpovedať</summary>{children}</details>
+  <details className="group"><summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-accent-600 px-4 text-sm font-semibold text-on-accent hover:bg-accent-500 group-open:mb-3">Odpovedať</summary>{children}</details>
 );
 
 function Issue({ i, token }: { i: PublicIssue; token: string }) {
   return (
     <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
       <div>
-        <div className="flex flex-wrap items-start gap-2"><h3 className="min-w-40 flex-1 font-semibold text-navy-900 [overflow-wrap:anywhere]">{i.title}</h3>
+        <div className="flex flex-wrap items-start gap-2"><h3 className="min-w-40 flex-1 font-semibold text-slate-900 [overflow-wrap:anywhere]">{i.title}</h3>
           {i.status === "resolved" ? <Badge tone="info">Čaká na kontrolu</Badge> : <Badge tone={SEVERITY_TONE[i.severity]}>Závažnosť: {SEVERITY_LABEL[i.severity].toLowerCase()}</Badge>}</div>
         <p className="mt-1 text-sm text-slate-600 [overflow-wrap:anywhere]">{[i.location, i.due_date && `odstrániť do ${formatDate(i.due_date)}`].filter(Boolean).join(" · ")}</p>
       </div>
@@ -44,7 +44,7 @@ function Issue({ i, token }: { i: PublicIssue; token: string }) {
 function Order({ o, token }: { o: PublicOrder; token: string }) {
   return (
     <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
-      <div><h3 className="font-semibold text-navy-900 [overflow-wrap:anywhere]">{o.number} {o.title}</h3>
+      <div><h3 className="font-semibold text-slate-900 [overflow-wrap:anywhere]">{o.number} {o.title}</h3>
         <p className="mt-1 text-sm text-slate-600 [overflow-wrap:anywhere]">{formatMoney(o.total_net, o.currency)} bez DPH{o.delivery_date && ` · dodanie ${formatDate(o.delivery_date)}`}{o.delivery_address && ` · ${o.delivery_address}`}</p></div>
       <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 px-3 text-sm">
         {o.lines.map((l, n) => <li key={n} className="flex flex-wrap justify-between gap-x-3 py-2"><span className="min-w-40 flex-1 [overflow-wrap:anywhere]">{l.description}</span>
@@ -76,7 +76,7 @@ export default async function SupplierSharePage({ params }: { params: Promise<{ 
     <main className="mx-auto flex max-w-3xl flex-col gap-5 p-4 pb-10 sm:p-8">
       <header>
         <p className="text-sm text-slate-500">{p.organization} pre {p.supplier}</p>
-        <h1 className="text-2xl font-bold text-navy-900 [overflow-wrap:anywhere]">{p.name}</h1>
+        <h1 className="text-2xl font-bold text-slate-900 [overflow-wrap:anywhere]">{p.name}</h1>
         {p.address && <p className="mt-1 text-sm text-slate-600">{p.address}</p>}
       </header>
       {empty && <Card title="Zatiaľ tu nič nie je"><p className="text-sm text-slate-600">Keď vám firma niečo pridelí, nájdete to na tejto stránke.</p></Card>}
@@ -98,7 +98,7 @@ export default async function SupplierSharePage({ params }: { params: Promise<{ 
       {(p.contact_name || p.contact_phone || p.contact_email) && <Card title="Kontakt">
         {p.contact_name && <p className="font-semibold">{p.contact_name}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
-          {p.contact_phone && <a className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-600 px-4 text-sm font-semibold text-white" href={`tel:${p.contact_phone.replace(/[^+0-9]/g, "")}`}><Phone size={16} aria-hidden />{p.contact_phone}</a>}
+          {p.contact_phone && <a className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-600 px-4 text-sm font-semibold text-on-accent" href={`tel:${p.contact_phone.replace(/[^+0-9]/g, "")}`}><Phone size={16} aria-hidden />{p.contact_phone}</a>}
           {p.contact_email && <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-semibold [overflow-wrap:anywhere]" href={`mailto:${p.contact_email}?subject=${encodeURIComponent(p.name)}`}><Mail size={16} aria-hidden />{p.contact_email}</a>}
         </div>
       </Card>}

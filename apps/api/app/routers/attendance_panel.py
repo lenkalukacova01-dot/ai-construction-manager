@@ -5,12 +5,12 @@ import secrets
 from datetime import date, timedelta
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
 from .. import attendance_report, pin_share, storage
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas_panel import (
     Absent,
     Assignment,
@@ -85,7 +85,7 @@ async def _one(conn: AsyncConnection, sql: str, params) -> dict:
 
 # ------------------------------------------------------------ prehľad
 @router.get("/organizations/{org_id}/attendance/panel/today", response_model=Overview, summary="Kto je práve na stavbách")
-async def today(org_id: UUID, project_id: UUID | None = None, conn: AsyncConnection = Depends(user_db)) -> Overview:
+async def today(org_id: UUID, project_id: UUID | None = None, conn: AsyncConnection = USER_DB) -> Overview:
     await _org_member(conn, org_id)
     p = {"o": org_id, "p": project_id}
     present = await _all(
@@ -181,7 +181,7 @@ async def list_shifts(
     project_id: UUID | None = None,
     employee_id: UUID | None = None,
     attention: bool = False,
-    conn: AsyncConnection = Depends(user_db),
+    conn: AsyncConnection = USER_DB,
 ) -> list[Shift]:
     await _org_member(conn, org_id)
     end = date_to or date.today() + timedelta(days=1)
@@ -190,7 +190,7 @@ async def list_shifts(
 
 
 @router.get("/attendance/panel/shifts/{shift_id}", response_model=ShiftDetail, summary="Smena s udalosťami a opravami")
-async def get_shift(shift_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ShiftDetail:
+async def get_shift(shift_id: UUID, conn: AsyncConnection = USER_DB) -> ShiftDetail:
     row = await _one(conn, SHIFT + " WHERE s.id = %s", [shift_id])
     if row is None:
         raise HTTPException(404, "Smena neexistuje alebo k nej nemáte prístup.")
@@ -231,7 +231,7 @@ async def get_shift(shift_id: UUID, conn: AsyncConnection = Depends(user_db)) ->
 
 
 @router.get("/organizations/{org_id}/attendance/panel/review", response_model=list[ReviewEvent], summary="Záznamy na kontrolu")
-async def review(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[ReviewEvent]:
+async def review(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[ReviewEvent]:
     await _org_member(conn, org_id)
     rows = await _all(
         conn,
@@ -248,7 +248,7 @@ async def review(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list
     response_model=list[SyncIssue],
     summary="Nezaradené záznamy z režimu bez signálu",
 )
-async def sync_issues(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[SyncIssue]:
+async def sync_issues(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[SyncIssue]:
     await _org_member(conn, org_id)
     rows = await _all(
         conn,
@@ -263,30 +263,30 @@ async def sync_issues(org_id: UUID, conn: AsyncConnection = Depends(user_db)) ->
 
 
 @router.post("/attendance/panel/sync-issues/{issue_id}/resolve", status_code=204, summary="Označiť nezaradený záznam za vybavený")
-async def resolve_issue(issue_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def resolve_issue(issue_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT attendance.resolve_sync_issue(%s)", [issue_id])
 
 
 @router.post("/attendance/panel/corrections", status_code=201, summary="Opraviť záznam (pôvodný ostáva uložený)")
-async def correct(body: CorrectionIn, conn: AsyncConnection = Depends(user_db)) -> dict:
+async def correct(body: CorrectionIn, conn: AsyncConnection = USER_DB) -> dict:
     row = await _one(conn, "SELECT attendance.correct(%s) AS id", [Jsonb(body.model_dump(mode="json", exclude_none=True))])
     return {"event_id": row["id"]}
 
 
 @router.post("/attendance/panel/shifts/{shift_id}/recalculate", status_code=204, summary="Prepočítať hodiny zo smeny")
-async def recalculate(shift_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def recalculate(shift_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT attendance.recalculate(%s)", [shift_id])
 
 
 # ------------------------------------------------------------ fotografie
 @router.get("/attendance/panel/photos/{event_id}", summary="Fotografia k udalosti (každé zobrazenie sa zapíše)")
-async def photo(event_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def photo(event_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     row = await _one(conn, "SELECT attendance.open_photo(%s) AS k", [event_id])
     return Response(await asyncio.to_thread(storage.read_bytes, row["k"], 2_097_152), media_type="image/jpeg")
 
 
 @router.get("/attendance/panel/photos/{event_id}/views", response_model=list[PhotoView], summary="Kto si fotografiu zobrazil")
-async def photo_views(event_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[PhotoView]:
+async def photo_views(event_id: UUID, conn: AsyncConnection = USER_DB) -> list[PhotoView]:
     return [
         PhotoView(**r)
         for r in await _all(
@@ -307,7 +307,7 @@ async def list_photos(
     employee_id: UUID | None = None,
     limit: int = Query(100, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    conn: AsyncConnection = Depends(user_db),
+    conn: AsyncConnection = USER_DB,
 ) -> PhotoList:
     await _org_member(conn, org_id)
     rows = await _all(
@@ -330,7 +330,7 @@ async def list_photos(
     response_model=PhotoDeleteOut,
     summary="Zmazať označené fotografie (záznamy dochádzky ostávajú)",
 )
-async def delete_photos(org_id: UUID, body: PhotoDeleteIn, conn: AsyncConnection = Depends(user_db)) -> PhotoDeleteOut:
+async def delete_photos(org_id: UUID, body: PhotoDeleteIn, conn: AsyncConnection = USER_DB) -> PhotoDeleteOut:
     await _org_member(conn, org_id)
     rows = await _all(conn, "SELECT * FROM attendance.photos_to_delete(%s, %s)", [org_id, body.event_ids])
     done = await delete_files(rows)
@@ -341,7 +341,7 @@ async def delete_photos(org_id: UUID, body: PhotoDeleteIn, conn: AsyncConnection
 
 # ------------------------------------------------------------ preloženia
 @router.get("/organizations/{org_id}/attendance/panel/transfers", response_model=list[Transfer], summary="Preloženia medzi stavbami")
-async def list_transfers(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Transfer]:
+async def list_transfers(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Transfer]:
     await _org_member(conn, org_id)
     rows = await _all(
         conn,
@@ -366,7 +366,7 @@ async def list_transfers(org_id: UUID, conn: AsyncConnection = Depends(user_db))
     "/organizations/{org_id}/attendance/panel/transfers", status_code=201,
       summary="Preložiť pracovníka alebo o to požiadať cieľovú stavbu"
 )
-async def create_transfer(org_id: UUID, body: TransferIn, conn: AsyncConnection = Depends(user_db)) -> dict:
+async def create_transfer(org_id: UUID, body: TransferIn, conn: AsyncConnection = USER_DB) -> dict:
     await _org_member(conn, org_id)
     row = await _one(
         conn,
@@ -378,14 +378,14 @@ async def create_transfer(org_id: UUID, body: TransferIn, conn: AsyncConnection 
 
 
 @router.post("/attendance/panel/transfers/{transfer_id}/decide", status_code=204, summary="Schváliť alebo zamietnuť preloženie")
-async def decide_transfer(transfer_id: UUID, body: TransferDecision, conn: AsyncConnection = Depends(user_db)) -> None:
+async def decide_transfer(transfer_id: UUID, body: TransferDecision, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT attendance.decide_transfer(%s, %s, %s)", [transfer_id, body.approve, body.reason])
 
 
 @router.get(
     "/organizations/{org_id}/attendance/panel/assignments", response_model=list[Assignment], summary="Kto je pridelený na ktorú stavbu"
 )
-async def assignments(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Assignment]:
+async def assignments(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Assignment]:
     await _org_member(conn, org_id)
     rows = await _all(
         conn,
@@ -414,7 +414,7 @@ def _key_pair() -> tuple[str, str]:
 
 
 @router.get("/organizations/{org_id}/attendance/panel/devices", response_model=list[Device], summary="Tablety na stavbách")
-async def list_devices(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Device]:
+async def list_devices(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Device]:
     await _org_member(conn, org_id)
     rows = await _all(
         conn,
@@ -434,7 +434,7 @@ async def list_devices(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -
     status_code=201,
     summary="Pridať tablet a získať párovací kód",
 )
-async def create_device(org_id: UUID, body: DeviceCreate, conn: AsyncConnection = Depends(user_db)) -> PairingCode:
+async def create_device(org_id: UUID, body: DeviceCreate, conn: AsyncConnection = USER_DB) -> PairingCode:
     await _org_member(conn, org_id)
     code = _new_code()
     public, private = await asyncio.to_thread(_key_pair)
@@ -445,19 +445,19 @@ async def create_device(org_id: UUID, body: DeviceCreate, conn: AsyncConnection 
 
 
 @router.post("/attendance/panel/devices/{device_id}/code", response_model=PairingCode, summary="Nový párovací kód")
-async def new_code(device_id: UUID, conn: AsyncConnection = Depends(user_db)) -> PairingCode:
+async def new_code(device_id: UUID, conn: AsyncConnection = USER_DB) -> PairingCode:
     code = _new_code()
     await conn.execute("SELECT attendance.update_device(%s, %s)", [device_id, Jsonb({"code_hash": code_hash(code)})])
     return PairingCode(device_id=device_id, code=code)
 
 
 @router.patch("/attendance/panel/devices/{device_id}", status_code=204, summary="Premenovať, presunúť alebo odpojiť tablet")
-async def update_device(device_id: UUID, body: DeviceUpdate, conn: AsyncConnection = Depends(user_db)) -> None:
+async def update_device(device_id: UUID, body: DeviceUpdate, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT attendance.update_device(%s, %s)", [device_id, Jsonb(body.model_dump(mode="json", exclude_none=True))])
 
 
 @router.get("/organizations/{org_id}/attendance/panel/pins", response_model=list[PinRow], summary="Kto má PIN kód")
-async def pins(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[PinRow]:
+async def pins(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[PinRow]:
     await _org_member(conn, org_id)
     rows = await _all(
         conn,
@@ -482,14 +482,14 @@ def _new_pin() -> str:
 
 
 @router.post("/employees/{employee_id}/attendance-pin", response_model=PinOut, summary="Vydať nový PIN")
-async def issue_pin(employee_id: UUID, conn: AsyncConnection = Depends(user_db)) -> PinOut:
+async def issue_pin(employee_id: UUID, conn: AsyncConnection = USER_DB) -> PinOut:
     pin = _new_pin()
     await conn.execute("SELECT attendance.set_pin(%s, %s)", [employee_id, pin])
     return PinOut(employee_id=employee_id, pin=pin)
 
 
 @router.post("/organizations/{org_id}/attendance/panel/pins/issue-missing", response_model=PinsIssued, summary="Vydať chýbajúce PIN kódy")
-async def issue_missing(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> PinsIssued:
+async def issue_missing(org_id: UUID, conn: AsyncConnection = USER_DB) -> PinsIssued:
     missing = [r.employee_id for r in await pins(org_id, conn) if r.set_at is None]
     for employee_id in missing:
         await conn.execute("SELECT attendance.set_pin(%s, %s)", [employee_id, _new_pin()])
@@ -497,7 +497,7 @@ async def issue_missing(org_id: UUID, conn: AsyncConnection = Depends(user_db)) 
 
 
 @router.post("/organizations/{org_id}/attendance/panel/pins/reveal", response_model=list[PinOut], summary="Zobraziť PIN kódy (vlastník)")
-async def reveal_pins(org_id: UUID, response: Response, conn: AsyncConnection = Depends(user_db)) -> list[PinOut]:
+async def reveal_pins(org_id: UUID, response: Response, conn: AsyncConnection = USER_DB) -> list[PinOut]:
     await _org_member(conn, org_id)
     response.headers["Cache-Control"] = "no-store"
     return [PinOut(**r) for r in await _all(conn, "SELECT * FROM attendance.reveal_pins(%s, false)", [org_id]) if r["pin"]]
@@ -505,7 +505,7 @@ async def reveal_pins(org_id: UUID, response: Response, conn: AsyncConnection = 
 
 @router.post("/organizations/{org_id}/attendance/panel/pins/export", summary="Zoznam PIN kódov v PDF alebo Exceli (iba vlastník)")
 async def export_pins(
-    org_id: UUID, format: str = Query("pdf", pattern="^(pdf|xlsx)$"), conn: AsyncConnection = Depends(user_db)
+    org_id: UUID, format: str = Query("pdf", pattern="^(pdf|xlsx)$"), conn: AsyncConnection = USER_DB
 ) -> Response:
     await _org_member(conn, org_id)
     rows = await _all(conn, "SELECT * FROM attendance.reveal_pins(%s, true)", [org_id])
@@ -518,7 +518,7 @@ async def export_pins(
 
 
 @router.post("/employees/{employee_id}/attendance-pin/share", response_model=PinShareOut, summary="Pripraviť SMS alebo e-mail s PIN kódom")
-async def share_pin(employee_id: UUID, body: PinShareIn, response: Response, conn: AsyncConnection = Depends(user_db)) -> PinShareOut:
+async def share_pin(employee_id: UUID, body: PinShareIn, response: Response, conn: AsyncConnection = USER_DB) -> PinShareOut:
     to = pin_share.phone_e164(body.to) if body.channel == "sms" else body.to
     card = await _one(conn, "SELECT phone, email FROM workforce.employee_cards WHERE employee_id = %s", [employee_id])
     changed = card is None or card["phone" if body.channel == "sms" else "email"] != body.to  # nový kontakt sa uloží do karty zamestnanca
@@ -535,7 +535,7 @@ async def share_pin(employee_id: UUID, body: PinShareIn, response: Response, con
 
 
 @router.post("/employees/{employee_id}/attendance-pin/reveal", response_model=PinOut, summary="Zobraziť PIN (iba vlastník, s auditom)")
-async def reveal_pin(employee_id: UUID, response: Response, conn: AsyncConnection = Depends(user_db)) -> PinOut:
+async def reveal_pin(employee_id: UUID, response: Response, conn: AsyncConnection = USER_DB) -> PinOut:
     row = await _one(conn, "SELECT attendance.reveal_pin(%s) AS pin", [employee_id])
     response.headers["Cache-Control"] = "no-store"
     return PinOut(employee_id=employee_id, pin=row["pin"])
@@ -543,7 +543,7 @@ async def reveal_pin(employee_id: UUID, response: Response, conn: AsyncConnectio
 
 # ------------------------------------------------------------ nastavenie
 @router.get("/organizations/{org_id}/attendance/panel/settings", response_model=PanelSettings, summary="Nastavenie dochádzkového panela")
-async def get_settings(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> PanelSettings:
+async def get_settings(org_id: UUID, conn: AsyncConnection = USER_DB) -> PanelSettings:
     row = await _one(
         conn,
         """SELECT s.*, core.colleague_name(s.organization_id, s.photo_confirmed_by) AS photo_confirmed_by_name,
@@ -556,7 +556,7 @@ async def get_settings(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 @router.put(
     "/organizations/{org_id}/attendance/panel/settings", response_model=PanelSettings, summary="Uložiť nastavenie dochádzkového panela"
 )
-async def put_settings(org_id: UUID, body: PanelSettingsIn, conn: AsyncConnection = Depends(user_db)) -> PanelSettings:
+async def put_settings(org_id: UUID, body: PanelSettingsIn, conn: AsyncConnection = USER_DB) -> PanelSettings:
     if body.photo_enabled:
         storage.ensure_configured()
     await conn.execute("SELECT attendance.save_settings(%s, %s)", [org_id, Jsonb(body.model_dump(mode="json"))])
@@ -571,7 +571,7 @@ async def report(
     format: str = Query("pdf", pattern="^(pdf|xlsx)$"),
     project_id: UUID | None = None,
     employee_id: UUID | None = None,
-    conn: AsyncConnection = Depends(user_db),
+    conn: AsyncConnection = USER_DB,
 ) -> Response:
     await _org_member(conn, org_id)
     first = date(int(month[:4]), int(month[5:]), 1)

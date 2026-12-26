@@ -122,7 +122,7 @@ export function ChatWindow({ meId, initialDetail, initialMessages, candidates }:
   const seenBy = lastMine ? others.filter((o) => o.last_read_at >= lastMine.created_at) : [];
 
   return (
-    <section className="flex h-[calc(100dvh-11rem)] min-h-[420px] flex-col rounded-xl border border-slate-200 bg-white">
+    <section className="flex h-[calc(100dvh-11rem)] min-h-[420px] flex-col rounded-xl border border-slate-200 bg-surface">
       <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-3">
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-semibold">{detail.title}</h1>
@@ -171,7 +171,7 @@ export function ChatWindow({ meId, initialDetail, initialMessages, candidates }:
               <li key={m.id} className={cx("group flex flex-col", m.mine ? "items-end" : "items-start")}>
                 {showName && <span className="mb-0.5 ml-2 text-xs text-slate-500">{m.sender_name}</span>}
                 <div className={cx("max-w-[85%] rounded-2xl px-3 py-2 text-sm sm:max-w-[70%]", m.deleted_at ? "bg-slate-50 italic text-slate-400"
-                  : m.mine ? "bg-accent-600 text-white" : "bg-slate-100 text-slate-900")}>
+                  : m.mine ? "bg-accent-600 text-on-accent" : "bg-slate-100 text-slate-900")}>
                   {m.deleted_at ? "Správa bola odstránená" : (
                     <>
                       {m.attachment_mime?.startsWith("image/") && m.attachment_url && (
@@ -185,7 +185,7 @@ export function ChatWindow({ meId, initialDetail, initialMessages, candidates }:
                       )}
                       {m.pending && <p className="text-xs opacity-80">Príloha sa nahráva…</p>}
                       {m.markup && (m.markup.accessible ? (
-                        <a className="mb-1 block rounded-lg bg-white/90 px-2 py-1.5 text-slate-900 underline"
+                        <a className="mb-1 block rounded-lg bg-surface/90 px-2 py-1.5 text-slate-900 underline"
                           href={`/projects/${m.markup.project_id}/documents/${m.markup.document_id}/markup?version=${m.markup.version_id}${m.markup.page ? `&page=${m.markup.page}` : ""}`}>
                           📐 {m.markup.title} · v{m.markup.version_no}{m.markup.page ? `, strana ${m.markup.page}` : ""}
                         </a>

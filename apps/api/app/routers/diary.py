@@ -4,7 +4,7 @@ import json
 from datetime import date
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection, sql
@@ -12,7 +12,7 @@ from psycopg.types.json import Jsonb
 
 from .. import storage
 from ..config import get_settings
-from ..deps import user_db
+from ..deps import USER_DB
 from ..diary_pdf import build_pdf
 from ..images import b64, clean_signature
 from ..schemas_diary import (
@@ -23,6 +23,7 @@ from ..schemas_diary import (
     DiaryCreate,
     DiaryEntry,
     DiaryEntryDetail,
+    DiaryProject,
     DiaryUpdate,
     Photo,
     PhotoUploadStart,
@@ -99,9 +100,18 @@ def _values(model, fields) -> dict:
 
 
 # ------------------------------------------------------------ stavebný denník
+@router.get("/organizations/{org_id}/diary/projects", response_model=list[DiaryProject],
+            summary="Stavby, do ktorých denníka smiem zapisovať")
+async def writable_projects(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[DiaryProject]:
+    rows = await (await conn.execute(
+        "SELECT id, project_number, name FROM projects.projects WHERE organization_id = %s AND record_status = 'active'"
+        " AND core.has_project_permission(id, 'diary.write') ORDER BY project_number DESC LIMIT 500", [org_id])).fetchall()
+    return [DiaryProject(**r) for r in rows]
+
+
 @router.get("/projects/{project_id}/diary", response_model=list[DiaryEntry], summary="Denné záznamy stavby")
 async def list_entries(project_id: UUID, date_from: date | None = None, date_to: date | None = None,
-                       limit: int = Query(100, ge=1, le=400), conn: AsyncConnection = Depends(user_db)) -> list[DiaryEntry]:
+                       limit: int = Query(100, ge=1, le=400), conn: AsyncConnection = USER_DB) -> list[DiaryEntry]:
     await _project_org(conn, project_id)
     ok = await (await conn.execute("SELECT core.has_project_permission(%s, 'diary.read') AS ok", [project_id])).fetchone()
     if not ok["ok"]:
@@ -119,7 +129,7 @@ async def list_entries(project_id: UUID, date_from: date | None = None, date_to:
 
 
 @router.get("/diary/{entry_id}", response_model=DiaryEntryDetail, summary="Denný záznam s doplnkami")
-async def get_entry(entry_id: UUID, conn: AsyncConnection = Depends(user_db)) -> DiaryEntryDetail:
+async def get_entry(entry_id: UUID, conn: AsyncConnection = USER_DB) -> DiaryEntryDetail:
     e = await _entry(conn, entry_id)
     rows = await (await conn.execute(
         "SELECT a.id, a.text, a.created_at, core.colleague_name(a.organization_id, a.created_by) AS author_name"
@@ -135,10 +145,14 @@ async def get_entry(entry_id: UUID, conn: AsyncConnection = Depends(user_db)) ->
 
 
 @router.post("/projects/{project_id}/diary", response_model=DiaryEntry, status_code=201, summary="Nový denný záznam")
-async def create_entry(project_id: UUID, body: DiaryCreate, conn: AsyncConnection = Depends(user_db)) -> DiaryEntry:
+async def create_entry(project_id: UUID, body: DiaryCreate, conn: AsyncConnection = USER_DB) -> DiaryEntry:
     org = await _project_org(conn, project_id)
     vals = _values(body, DIARY_FIELDS)
-    new_id = uuid4()
+    new_id = body.id or uuid4()
+    # Telefón bez signálu nevie, či prvý pokus prešiel. Ten istý záznam sa preto pri opakovaní iba vráti.
+    if body.id and await (await conn.execute(
+            "SELECT 1 FROM diary.entries WHERE id = %s AND project_id = %s", [body.id, project_id])).fetchone():
+        return await _entry(conn, body.id)
     cols = ["id", "organization_id", "project_id", *vals.keys()]
     q = sql.SQL("INSERT INTO diary.entries ({}) VALUES ({})").format(
         sql.SQL(", ").join(map(sql.Identifier, cols)), sql.SQL(", ").join(sql.Placeholder() * len(cols)))
@@ -147,7 +161,7 @@ async def create_entry(project_id: UUID, body: DiaryCreate, conn: AsyncConnectio
 
 
 @router.patch("/diary/{entry_id}", response_model=DiaryEntry, summary="Upraviť nepodpísaný záznam")
-async def update_entry(entry_id: UUID, body: DiaryUpdate, conn: AsyncConnection = Depends(user_db)) -> DiaryEntry:
+async def update_entry(entry_id: UUID, body: DiaryUpdate, conn: AsyncConnection = USER_DB) -> DiaryEntry:
     await _entry(conn, entry_id)
     changes = _values(body, DIARY_FIELDS)
     for required in ("entry_date", "work_description"):
@@ -158,7 +172,7 @@ async def update_entry(entry_id: UUID, body: DiaryUpdate, conn: AsyncConnection 
 
 
 @router.delete("/diary/{entry_id}", status_code=204, summary="Zmazať nepodpísaný záznam")
-async def delete_entry(entry_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_entry(entry_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await _entry(conn, entry_id)
     cur = await conn.execute("DELETE FROM diary.entries WHERE id = %s", [entry_id])
     if cur.rowcount != 1:
@@ -167,7 +181,7 @@ async def delete_entry(entry_id: UUID, conn: AsyncConnection = Depends(user_db))
 
 
 @router.post("/diary/{entry_id}/sign", response_model=DiaryEntry, summary="Podpísať vlastnou rukou a uzamknúť denný záznam")
-async def sign_entry(entry_id: UUID, body: SignBody, conn: AsyncConnection = Depends(user_db)) -> DiaryEntry:
+async def sign_entry(entry_id: UUID, body: SignBody, conn: AsyncConnection = USER_DB) -> DiaryEntry:
     image = await run_in_threadpool(clean_signature, body.signature)
     await conn.execute("SELECT diary.sign_entry(%s, %s, %s)", [entry_id, body.version, image])
     return await _entry(conn, entry_id)
@@ -175,7 +189,7 @@ async def sign_entry(entry_id: UUID, body: SignBody, conn: AsyncConnection = Dep
 
 @router.post("/diary/{entry_id}/correct", response_model=DiaryEntry,
              summary="Opraviť podpísaný záznam do 7 dní od podpisu (s dôvodom a novým podpisom)")
-async def correct_entry(entry_id: UUID, body: DiaryCorrection, conn: AsyncConnection = Depends(user_db)) -> DiaryEntry:
+async def correct_entry(entry_id: UUID, body: DiaryCorrection, conn: AsyncConnection = USER_DB) -> DiaryEntry:
     changes = body.model_dump(mode="json", exclude_unset=True, exclude={"version", "reason", "signature"})
     for required in ("entry_date", "work_description"):
         if required in changes and changes[required] is None:
@@ -187,7 +201,7 @@ async def correct_entry(entry_id: UUID, body: DiaryCorrection, conn: AsyncConnec
 
 
 @router.post("/diary/{entry_id}/addenda", response_model=Addendum, status_code=201, summary="Doplnok k podpísanému záznamu")
-async def add_addendum(entry_id: UUID, body: AddendumCreate, conn: AsyncConnection = Depends(user_db)) -> Addendum:
+async def add_addendum(entry_id: UUID, body: AddendumCreate, conn: AsyncConnection = USER_DB) -> Addendum:
     row = await (await conn.execute("SELECT diary.add_addendum(%s, %s) AS id", [entry_id, body.text])).fetchone()
     a = await (await conn.execute(
         "SELECT a.id, a.text, a.created_at, core.colleague_name(a.organization_id, a.created_by) AS author_name"
@@ -198,7 +212,7 @@ async def add_addendum(entry_id: UUID, body: AddendumCreate, conn: AsyncConnecti
 # ------------------------------------------------------------ úlohy
 @router.get("/projects/{project_id}/tasks", response_model=list[Task], summary="Úlohy stavby")
 async def list_tasks(project_id: UUID, status: TaskStatus | None = None, include_closed: bool = False,
-                     conn: AsyncConnection = Depends(user_db)) -> list[Task]:
+                     conn: AsyncConnection = USER_DB) -> list[Task]:
     await _project_org(conn, project_id)
     where = [sql.SQL("t.project_id = %s")]
     params: list = [project_id]
@@ -213,7 +227,7 @@ async def list_tasks(project_id: UUID, status: TaskStatus | None = None, include
 
 
 @router.get("/organizations/{org_id}/my-tasks", response_model=list[Task], summary="Moje otvorené úlohy")
-async def my_tasks(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Task]:
+async def my_tasks(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Task]:
     rows = await (await conn.execute(
         TASK_SELECT + " WHERE t.organization_id = %s AND t.assignee_id = auth.uid() AND t.status IN ('open', 'in_progress')"
         " ORDER BY t.due_date NULLS LAST, t.priority DESC", [org_id])).fetchall()
@@ -221,14 +235,14 @@ async def my_tasks(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> li
 
 
 @router.get("/projects/{project_id}/tasks/assignable", response_model=list[Assignable], summary="Možní riešitelia")
-async def assignable(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Assignable]:
+async def assignable(project_id: UUID, conn: AsyncConnection = USER_DB) -> list[Assignable]:
     await _project_org(conn, project_id)
     rows = await (await conn.execute("SELECT * FROM tasks.assignable_users(%s)", [project_id])).fetchall()
     return [Assignable(**r) for r in rows]
 
 
 @router.post("/projects/{project_id}/tasks", response_model=Task, status_code=201, summary="Zadať úlohu")
-async def create_task(project_id: UUID, body: TaskCreate, conn: AsyncConnection = Depends(user_db)) -> Task:
+async def create_task(project_id: UUID, body: TaskCreate, conn: AsyncConnection = USER_DB) -> Task:
     org = await _project_org(conn, project_id)
     new_id = uuid4()
     await conn.execute(
@@ -240,7 +254,7 @@ async def create_task(project_id: UUID, body: TaskCreate, conn: AsyncConnection 
 
 
 @router.patch("/tasks/{task_id}", response_model=Task, summary="Upraviť úlohu alebo zmeniť jej stav")
-async def update_task(task_id: UUID, body: TaskUpdate, conn: AsyncConnection = Depends(user_db)) -> Task:
+async def update_task(task_id: UUID, body: TaskUpdate, conn: AsyncConnection = USER_DB) -> Task:
     await _task(conn, task_id)
     changes = _values(body, TASK_UPDATABLE)
     for required in ("title", "priority", "status"):
@@ -251,7 +265,7 @@ async def update_task(task_id: UUID, body: TaskUpdate, conn: AsyncConnection = D
 
 
 @router.delete("/tasks/{task_id}", status_code=204, summary="Zmazať úlohu")
-async def delete_task(task_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_task(task_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await _task(conn, task_id)
     cur = await conn.execute("DELETE FROM tasks.tasks WHERE id = %s", [task_id])
     if cur.rowcount != 1:
@@ -281,7 +295,7 @@ async def _photos(conn: AsyncConnection, entry_id: UUID) -> list[Photo]:
 
 @router.post("/diary/{entry_id}/photos/uploads", response_model=PhotoUploadTicket, status_code=201,
              summary="Začať nahrávanie fotky k dennému záznamu")
-async def start_photo(entry_id: UUID, body: PhotoUploadStart, conn: AsyncConnection = Depends(user_db)) -> PhotoUploadTicket:
+async def start_photo(entry_id: UUID, body: PhotoUploadStart, conn: AsyncConnection = USER_DB) -> PhotoUploadTicket:
     storage.ensure_configured()
     row = await (await conn.execute("SELECT * FROM diary.begin_photo(%s, %s, %s, %s, %s)",
                                     [entry_id, body.file_name, body.mime_type.value, body.size_bytes, body.caption])).fetchone()
@@ -291,7 +305,7 @@ async def start_photo(entry_id: UUID, body: PhotoUploadStart, conn: AsyncConnect
 
 
 @router.post("/diary-photos/{photo_id}/complete", response_model=Photo, summary="Dokončiť nahrávanie fotky (overí súbor)")
-async def complete_photo(photo_id: UUID, conn: AsyncConnection = Depends(user_db)):
+async def complete_photo(photo_id: UUID, conn: AsyncConnection = USER_DB):
     storage.ensure_configured()
     ph = await (await conn.execute("SELECT id, entry_id, storage_key, mime_type, size_bytes, status FROM diary.photos WHERE id = %s",
                                    [photo_id])).fetchone()
@@ -314,7 +328,7 @@ async def complete_photo(photo_id: UUID, conn: AsyncConnection = Depends(user_db
 
 
 @router.delete("/diary-photos/{photo_id}", status_code=204, summary="Zmazať fotku nepodpísaného záznamu")
-async def delete_photo(photo_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_photo(photo_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     exists = await (await conn.execute("SELECT 1 FROM diary.photos WHERE id = %s", [photo_id])).fetchone()
     if exists is None:
         raise HTTPException(404, "Fotka neexistuje alebo k nej nemáte prístup.")
@@ -346,7 +360,7 @@ async def pdf_response(data: dict, file_stub: str) -> Response:
 
 @router.get("/projects/{project_id}/diary/export.pdf", summary="Export stavebného denníka do PDF")
 async def export_pdf(project_id: UUID, date_from: date | None = None, date_to: date | None = None, signed_only: bool = False,
-                     conn: AsyncConnection = Depends(user_db)) -> Response:
+                     conn: AsyncConnection = USER_DB) -> Response:
     await _project_org(conn, project_id)
     if date_from and date_to and date_from > date_to:
         raise HTTPException(422, "Dátum od musí byť pred dátumom do.")
@@ -367,7 +381,7 @@ FROM diary.share_links s
 
 
 @router.get("/projects/{project_id}/diary/shares", response_model=list[Share], summary="Zdieľacie odkazy denníka")
-async def list_shares(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Share]:
+async def list_shares(project_id: UUID, conn: AsyncConnection = USER_DB) -> list[Share]:
     await _project_org(conn, project_id)
     rows = await (await conn.execute(SHARE_SELECT + " WHERE s.project_id = %s ORDER BY s.created_at DESC", [project_id])).fetchall()
     return [Share(**r) for r in rows]
@@ -375,7 +389,7 @@ async def list_shares(project_id: UUID, conn: AsyncConnection = Depends(user_db)
 
 @router.post("/projects/{project_id}/diary/shares", response_model=ShareCreated, status_code=201,
              summary="Vytvoriť zdieľací odkaz (iba podpísané záznamy)")
-async def create_share(project_id: UUID, body: ShareCreate, conn: AsyncConnection = Depends(user_db)) -> ShareCreated:
+async def create_share(project_id: UUID, body: ShareCreate, conn: AsyncConnection = USER_DB) -> ShareCreated:
     await _project_org(conn, project_id)
     if body.date_from and body.date_to and body.date_from > body.date_to:
         raise HTTPException(422, "Dátum od musí byť pred dátumom do.")
@@ -387,7 +401,7 @@ async def create_share(project_id: UUID, body: ShareCreate, conn: AsyncConnectio
 
 
 @router.post("/diary-shares/{share_id}/revoke", response_model=Share, summary="Zrušiť zdieľací odkaz")
-async def revoke_share(share_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Share:
+async def revoke_share(share_id: UUID, conn: AsyncConnection = USER_DB) -> Share:
     await conn.execute("SELECT diary.revoke_share(%s)", [share_id])
     s = await (await conn.execute(SHARE_SELECT + " WHERE s.id = %s", [share_id])).fetchone()
     return Share(**s)

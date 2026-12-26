@@ -248,7 +248,7 @@ export function BimViewer({ projectId, modelId, index, activities, initialSelect
         )}
       </div>
       <aside className="flex flex-col gap-4 text-sm">
-        <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-surface p-4">
           <label className="font-medium" htmlFor="mode">Zobrazenie</label>
           <Select id="mode" name="mode" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
             <option value="material">farby z modelu</option>
@@ -281,7 +281,7 @@ export function BimViewer({ projectId, modelId, index, activities, initialSelect
           )}
           {phase === "ready" && missing > 0 && <p className="text-xs text-slate-500">{missing} prvkov nemá v modeli tvar (geometriu), preto ich nevidno.</p>}
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="rounded-xl border border-slate-200 bg-surface p-4">
           <h2 className="font-semibold">Vybraný prvok</h2>
           {!selected ? <p className="mt-1 text-slate-500">Kliknite na prvok v modeli.</p> : (
             <dl className="mt-2 flex flex-col gap-1">

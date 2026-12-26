@@ -14,11 +14,11 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from psycopg import AsyncConnection
 from pydantic import BaseModel
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schedule_calc import Act, Dep, compute
 
 router = APIRouter(tags=["AI predikcie"])
@@ -298,7 +298,7 @@ def code_progress(acts: list[dict]) -> dict[str, Decimal]:
 
 # ------------------------------------------------------------ endpoint
 @router.get("/projects/{project_id}/ai-forecast", response_model=Forecast, summary="AI predikcia oneskorenia a prekročenia nákladov")
-async def forecast(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Forecast:
+async def forecast(project_id: UUID, conn: AsyncConnection = USER_DB) -> Forecast:
     p = await (await conn.execute(
         "SELECT coalesce((SELECT d.revised_end FROM changes.revised_deadline(p.id) d), p.end_date) AS end_date,"
         " core.has_project_permission(p.id, 'schedule.read') OR core.has_project_permission(p.id, 'schedule.manage')"

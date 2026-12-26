@@ -72,8 +72,8 @@ export function LiveMap({ initial, selectedId }: { initial: LiveVehicle[]; selec
       </div>
       <div className="flex flex-col gap-3">
         {cur && (
-          <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
-            <div className="flex items-start justify-between gap-2"><h2 className="font-bold text-navy-900">{cur.code} · {cur.name}</h2><Badge tone={STATE_TONE[cur.state]}>{STATE[cur.state]}</Badge></div>
+          <section className="rounded-xl border border-slate-200 bg-surface p-4 text-sm shadow-sm">
+            <div className="flex items-start justify-between gap-2"><h2 className="font-bold text-slate-900">{cur.code} · {cur.name}</h2><Badge tone={STATE_TONE[cur.state]}>{STATE[cur.state]}</Badge></div>
             <dl className="mt-2 grid grid-cols-2 gap-1 text-slate-600">
               <dt>Rýchlosť</dt><dd className="text-right">{cur.speed_kmh === null ? "—" : `${formatNumber(cur.speed_kmh, 0)} km/h`}</dd>
               <dt>Posledný údaj</dt><dd className="text-right">{cur.recorded_at ? formatDateTime(cur.recorded_at) : "žiadny"}</dd>
@@ -91,9 +91,9 @@ export function LiveMap({ initial, selectedId }: { initial: LiveVehicle[]; selec
             </div>}
           </section>
         )}
-        <ul className="max-h-[60dvh] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white text-sm shadow-sm">
+        <ul className="max-h-[60dvh] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-surface text-sm shadow-sm">
           {shown.map((r) => (
-            <li key={r.vehicle_id}><button type="button" onClick={() => choose(r.vehicle_id)} className={cx("flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-slate-50", r.vehicle_id === sel && "bg-blue-50")}>
+            <li key={r.vehicle_id}><button type="button" onClick={() => choose(r.vehicle_id)} className={cx("flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-slate-50", r.vehicle_id === sel && "bg-accent-50")}>
               <span aria-hidden className="h-3 w-3 shrink-0 rounded-full" style={{ background: STATE_COLOR[r.state] }} />
               <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.code} · {r.name}</span><span className="block truncate text-xs text-slate-500">{STATE[r.state]}{r.state === "moving" ? ` ${formatNumber(r.speed_kmh, 0)} km/h` : ""} · {r.recorded_at ? formatDateTime(r.recorded_at) : "bez údajov"}</span></span>
             </button></li>

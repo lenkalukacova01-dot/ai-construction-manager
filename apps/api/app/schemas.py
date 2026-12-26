@@ -86,10 +86,21 @@ class Organization(BaseModel):
 
 
 # --------------------------------------------------------------- používatelia
+class LogoAnimation(StrEnum):
+    zoom_out = "zoom-out"
+    bounce = "bounce"
+    none = "none"
+
+
+class LogoSettings(StrictModel):
+    animation: LogoAnimation
+
+
 class Membership(BaseModel):
     organization_id: UUID
     organization_name: str
     logo_path: str | None = None   # značka verzie loga (napr. db:1766...), None = bez loga
+    logo_animation: LogoAnimation = LogoAnimation.zoom_out
     roles: list[str]
     permissions: list[str]
     mfa_blocked: bool = False   # firma vyžaduje 2FA a relácia ešte nie je overená druhým faktorom

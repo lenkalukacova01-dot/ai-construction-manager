@@ -20,7 +20,7 @@ export default async function ReviewPage() {
       <PanelNav m={m} active="review" counts={navCounts(o)} />
       <div className="grid gap-6">
         <Card title={`Sporné záznamy (${events.length})`}>
-          {events.length === 0 ? <EmptyState title="Nič nečaká na kontrolu" /> : (
+          {events.length === 0 ? <EmptyState title="Nič nečaká na kontrolu" text="Sporné príchody a odchody z tabletov sa ukážu tu." /> : (
             <ul className="divide-y divide-slate-100">
               {events.map((e) => (
                 <li key={e.id} className="flex flex-wrap items-start gap-4 py-3 text-sm">

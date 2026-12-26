@@ -81,10 +81,10 @@ export function Scanner({ paused, onCode }: { paused: boolean; onCode: (text: st
     <div className="relative overflow-hidden rounded-2xl bg-navy-900">
       <video ref={video} muted playsInline aria-label="Obraz z kamery" className="aspect-[4/3] w-full object-cover sm:aspect-video" />
       <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center"><span className="h-2/3 max-h-56 aspect-square rounded-2xl border-4 border-white/80" /></div>
-      {error && <p role="alert" className="absolute inset-x-3 top-3 rounded-lg bg-white/95 px-3 py-2 text-sm text-crit-600">{error}</p>}
+      {error && <p role="alert" className="absolute inset-x-3 top-3 rounded-lg bg-surface/95 px-3 py-2 text-sm text-crit-600">{error}</p>}
       <div className="absolute inset-x-3 bottom-3 flex justify-between">
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-white/90 px-4 text-sm font-semibold"><ImageUp size={18} />Z fotky<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { fromPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
-        {torch !== null && <button type="button" aria-pressed={torch} onClick={() => { window.dispatchEvent(new CustomEvent("acm-torch", { detail: !torch })); setTorch(!torch); }} className="flex min-h-11 items-center gap-2 rounded-full bg-white/90 px-4 text-sm font-semibold"><Flashlight size={18} />Svetlo</button>}
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-surface/90 px-4 text-sm font-semibold"><ImageUp size={18} />Z fotky<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { fromPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        {torch !== null && <button type="button" aria-pressed={torch} onClick={() => { window.dispatchEvent(new CustomEvent("acm-torch", { detail: !torch })); setTorch(!torch); }} className="flex min-h-11 items-center gap-2 rounded-full bg-surface/90 px-4 text-sm font-semibold"><Flashlight size={18} />Svetlo</button>}
       </div>
     </div>
   );

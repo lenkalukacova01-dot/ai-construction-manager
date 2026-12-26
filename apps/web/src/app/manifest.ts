@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { APP_ICONS } from "@/lib/app-icons";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -7,9 +8,9 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Inteligentné riadenie stavebnej spoločnosti",
     start_url: "/dashboard",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#0f2a4a",
+    background_color: "#111519",
+    theme_color: "#faf8f5",
     lang: "sk",
-    icons: [{ src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+    icons: APP_ICONS,
   };
 }

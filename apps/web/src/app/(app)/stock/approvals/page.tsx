@@ -26,7 +26,7 @@ export default async function ApprovalsPage() {
             <div className="mt-3">{approve && !r.mine ? <DecisionForm requestId={r.id} /> : r.mine ? <ActionButton action={cancelRequest} fields={{ request_id: r.id }}>Stiahnuť žiadosť</ActionButton> : <Badge tone="warn">čaká na schvaľovateľa</Badge>}</div>
           </Card>))}</div>
       )}
-      {done.length > 0 && <Card title="Rozhodnuté"><Table head={["Kedy", "Operácia", "Položka", ">Množstvo", "Žiadal", "Rozhodol", "Výsledok"]}>{done.map((r) => (
+      {done.length > 0 && <Card title="Rozhodnuté"><Table head={["!Kedy", "!Operácia", "Položka", "!>Množstvo", "Žiadal", "Rozhodol", "!Výsledok"]} title={2}>{done.map((r) => (
         <tr key={r.id}><Td className="whitespace-nowrap">{r.decided_at && formatDateTime(r.decided_at)}</Td><Td>{OPERATION[r.kind]}</Td><Td>{r.material_name}</Td><Td r>{formatNumber(r.quantity)} {r.unit}</Td><Td>{r.author_name}</Td><Td>{r.decided_by_name}</Td>
           <Td><Badge tone={r.status === "done" ? "ok" : "neutral"}>{r.status === "done" ? `schválené ${r.doc_no ?? ""}` : r.status === "rejected" ? "zamietnuté" : "stiahnuté"}</Badge>{r.decision_note && <span className="block text-xs text-slate-500">{r.decision_note}</span>}</Td></tr>))}</Table></Card>}
     </div>

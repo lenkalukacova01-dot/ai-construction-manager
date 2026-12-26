@@ -24,14 +24,14 @@ export default async function AlertsPage() {
   return (
     <div className="flex flex-col gap-6">
       <Card title={`Upozornenia (${alerts.length})`}>
-        {alerts.length === 0 ? <EmptyState title="Všetko je v poriadku" /> : <ul className="divide-y divide-slate-100 text-sm">{alerts.map((a, i) => (
+        {alerts.length === 0 ? <EmptyState title="Všetko je v poriadku" text="Žiadny materiál nie je pod minimom." /> : <ul className="divide-y divide-slate-100 text-sm">{alerts.map((a, i) => (
           <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5"><Badge tone={a.severity === "critical" ? "crit" : a.severity === "warning" ? "warn" : "neutral"}>{ALERT_KIND[a.kind] ?? a.kind}</Badge>
             <Link className="font-medium text-accent-700" href={a.link}>{a.title}</Link><span className="flex-1 text-slate-600">{a.detail}</span>{a.value !== null && <span className="tabular-nums">{formatMoney(a.value)}</span>}</li>))}</ul>}
       </Card>
       <Card title="Návrh nákupu" actions={orders && <Link className="text-sm font-semibold text-accent-700" href="/orders">Otvoriť objednávky</Link>}>
         <p className="mb-4 text-sm text-slate-600">Výpočet vychádza z priemernej spotreby, minima, plánovanej potreby stavieb podľa harmonogramu a otvorených objednávok. Aplikácia nič neobjednáva: pripraví iba návrh, objednávku schváli človek.</p>
         {suggestions.length === 0 ? <p className="text-sm text-slate-500">Nič netreba doobjednať.</p> : (
-          <Table min={820} head={["Položka", "Dodávateľ", ">Na sklade", ">Spotreba/deň", ">Vystačí", ">Plán stavieb", ">Na ceste", ">Navrhované", ">Odhad ceny"]}>{suggestions.map((s) => (
+          <Table min={820} head={["Položka", "Dodávateľ", "+>Na sklade", ">Spotreba/deň", ">Vystačí", ">Plán stavieb", ">Na ceste", "+>Navrhované", ">Odhad ceny"]}>{suggestions.map((s) => (
             <tr key={s.material_id}><Td><Link className="font-medium text-accent-700" href={`/stock/items/${s.material_id}`}>{s.code} · {s.name}</Link></Td><Td>{s.supplier_name ?? "—"}</Td><Td r>{formatNumber(s.quantity)} {s.unit}</Td><Td r>{formatNumber(s.daily_avg, 2)}</Td>
               <Td r>{s.days_left === null ? "—" : `${formatNumber(s.days_left, 0)} dní`}</Td><Td r>{formatNumber(s.planned_need)}</Td><Td r>{formatNumber(s.on_order)}</Td><Td r className="font-bold">{formatNumber(s.suggested)} {s.unit}</Td><Td r>{s.unit_price ? formatMoney(Number(s.unit_price) * Number(s.suggested)) : "—"}</Td></tr>))}</Table>
         )}

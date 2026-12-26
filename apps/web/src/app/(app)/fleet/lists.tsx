@@ -10,7 +10,7 @@ import { FleetFileUpload } from "./file-upload";
 export function FuelTable({ rows, manage, vehicle = true, upload }: { rows: Fuel[]; manage: boolean; vehicle?: boolean; upload?: boolean }) {
   if (rows.length === 0) return <p className="text-sm text-slate-500">Zatiaľ bez tankovaní.</p>;
   return (
-    <Table head={["Dátum", ...(vehicle ? ["Vozidlo"] : []), "Stanica / doklad", "Vodič", ">Litre", ">Cena/l", ">Spolu", ">Stav km", ">Spotreba", ""]} min={900}>
+    <Table head={["Dátum", ...(vehicle ? ["Vozidlo"] : []), "!Stanica / doklad", "Vodič", "+>Litre", ">Cena/l", "!>Spolu", ">Stav km", ">Spotreba", ""]} min={900}>
       {rows.map((f) => (
         <tr key={f.id} className={f.status === "active" ? undefined : "text-slate-400 line-through"}>
           <Td className="whitespace-nowrap">{formatDateTime(f.fueled_at)}</Td>{vehicle && <Td>{f.vehicle_code}</Td>}<Td>{[f.station, f.document_number, f.project_number].filter(Boolean).join(" · ") || "—"}</Td><Td>{f.driver_name ?? "—"}</Td>
@@ -27,7 +27,7 @@ export function FuelTable({ rows, manage, vehicle = true, upload }: { rows: Fuel
 export function CostTable({ rows, manage, projects, vehicle = true }: { rows: FleetCost[]; manage: boolean; projects: Option[]; vehicle?: boolean }) {
   if (rows.length === 0) return <p className="text-sm text-slate-500">Žiadne náklady.</p>;
   return (
-    <Table head={["Dátum", ...(vehicle ? ["Vozidlo"] : []), "Druh a popis", "Stavby", ">Suma", ""]} min={820}>
+    <Table head={["Dátum", ...(vehicle ? ["Vozidlo"] : []), "!Druh a popis", "Stavby", "!>Suma", ""]} min={820}>
       {rows.map((c) => (
         <tr key={c.id} className={c.status === "active" ? undefined : "text-slate-400 line-through"}>
           <Td className="whitespace-nowrap">{formatDate(c.cost_date)}</Td>{vehicle && <Td>{c.vehicle_code}</Td>}
@@ -45,7 +45,7 @@ const DUE: Record<string, { l: string; t: "crit" | "warn" | "ok" | "neutral" }> 
 export function MaintenanceTable({ rows, manage, projects, vehicle = true }: { rows: Maintenance[]; manage: boolean; projects: Option[]; vehicle?: boolean }) {
   if (rows.length === 0) return <p className="text-sm text-slate-500">Žiadne záznamy.</p>;
   return (
-    <Table head={["Stav", ...(vehicle ? ["Vozidlo"] : []), "Úkon", "Termín / vykonané", ">Cena", ""]} min={820}>
+    <Table head={["!Stav", ...(vehicle ? ["Vozidlo"] : []), "Úkon", "!Termín / vykonané", ">Cena", ""]} min={820} title={vehicle ? 2 : 1}>
       {rows.map((m) => (
         <tr key={m.id}>
           <Td><Badge tone={DUE[m.due_state]?.t}>{DUE[m.due_state]?.l}</Badge></Td>{vehicle && <Td>{m.vehicle_code} · {m.vehicle_name}</Td>}

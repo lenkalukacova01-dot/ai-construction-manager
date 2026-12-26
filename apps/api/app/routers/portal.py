@@ -7,14 +7,14 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from fastapi import APIRouter, HTTPException, Path, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from psycopg import AsyncConnection
 from pydantic import BaseModel, EmailStr, Field
 
 from .. import storage
 from ..config import get_settings
-from ..deps import anon_db, user_db
+from ..deps import ANON_DB, USER_DB
 from ..images import clean_signature
 from ..protocol_pdf import build_change_pdf
 from ..schemas import StrictModel
@@ -169,7 +169,7 @@ def _photos(rows: list[dict]) -> list[Photo]:
 
 
 @router.get("/projects/{project_id}/portal", response_model=Portal, summary="Portál investora: obsah, odkazy a čo sa dá pridať")
-async def get_portal(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Portal:
+async def get_portal(project_id: UUID, conn: AsyncConnection = USER_DB) -> Portal:
     may = await _guard(conn, project_id)
     p = [project_id]
     s = await (
@@ -237,7 +237,7 @@ async def get_portal(project_id: UUID, conn: AsyncConnection = Depends(user_db))
 
 
 @router.put("/projects/{project_id}/portal", status_code=204, summary="Správa, kontakt a podrobnosť harmonogramu v portáli")
-async def save_settings(project_id: UUID, body: SettingsIn, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def save_settings(project_id: UUID, body: SettingsIn, conn: AsyncConnection = USER_DB) -> Response:
     await conn.execute(
         "SELECT portal.save_settings(%s, %s, %s, %s, %s, %s, %s)",
         [project_id, body.message, body.contact_name, body.contact_phone, body.contact_email, body.show_activities, body.version],
@@ -246,19 +246,19 @@ async def save_settings(project_id: UUID, body: SettingsIn, conn: AsyncConnectio
 
 
 @router.post("/projects/{project_id}/portal/photos", status_code=204, summary="Pridať fotky z denníka")
-async def add_photos(project_id: UUID, body: PhotosIn, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def add_photos(project_id: UUID, body: PhotosIn, conn: AsyncConnection = USER_DB) -> Response:
     await conn.execute("SELECT portal.add_photos(%s, %s)", [project_id, body.photo_ids])
     return Response(status_code=204)
 
 
 @router.post("/projects/{project_id}/portal/documents", status_code=204, summary="Pridať dokument alebo ho nahradiť aktuálnou verziou")
-async def add_document(project_id: UUID, body: DocumentIn, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def add_document(project_id: UUID, body: DocumentIn, conn: AsyncConnection = USER_DB) -> Response:
     await conn.execute("SELECT portal.add_document(%s, %s)", [project_id, body.document_id])
     return Response(status_code=204)
 
 
 @router.post("/projects/{project_id}/portal/changes", status_code=204, summary="Dať zmenový list investorovi na podpis")
-async def add_change(project_id: UUID, body: ChangeRef, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def add_change(project_id: UUID, body: ChangeRef, conn: AsyncConnection = USER_DB) -> Response:
     await _guard(conn, project_id)
     await conn.execute("SELECT outbound.check_target('change_order', %s)", [body.change_id])
     co = await _change(conn, body.change_id)
@@ -274,13 +274,13 @@ async def add_change(project_id: UUID, body: ChangeRef, conn: AsyncConnection = 
 
 
 @router.delete("/portal-items/{item_id}", status_code=204, summary="Odobrať fotku, dokument alebo zmenový list z portálu")
-async def remove_item(item_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def remove_item(item_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await conn.execute("SELECT portal.remove_item(%s)", [item_id])
     return Response(status_code=204)
 
 
 @router.post("/projects/{project_id}/portal/links", response_model=NewLink, status_code=201, summary="Nový odkaz na portál")
-async def create_link(project_id: UUID, body: LinkIn, conn: AsyncConnection = Depends(user_db)) -> NewLink:
+async def create_link(project_id: UUID, body: LinkIn, conn: AsyncConnection = USER_DB) -> NewLink:
     row = await (
         await conn.execute("SELECT * FROM portal.create_link(%s, %s, %s, %s)", [project_id, body.label, body.can_sign, body.valid_days])
     ).fetchone()
@@ -288,7 +288,7 @@ async def create_link(project_id: UUID, body: LinkIn, conn: AsyncConnection = De
 
 
 @router.post("/portal-links/{link_id}/revoke", status_code=204, summary="Zrušiť odkaz")
-async def revoke_link(link_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def revoke_link(link_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await conn.execute("SELECT portal.revoke_link(%s)", [link_id])
     return Response(status_code=204)
 
@@ -375,14 +375,14 @@ async def _file(conn: AsyncConnection, token: str, item_id: UUID) -> dict:
 
 
 @router.get("/public/portals/{token}", response_model=PublicPortal, summary="Portál investora cez odkaz")
-async def public_portal(token: str = TOKEN, conn: AsyncConnection = Depends(anon_db)) -> PublicPortal:
+async def public_portal(token: str = TOKEN, conn: AsyncConnection = ANON_DB) -> PublicPortal:
     row = await (await conn.execute("SELECT portal.view(%s) AS j", [token])).fetchone()
     return PublicPortal(**row["j"])
 
 
 @router.get("/public/portals/{token}/files/{item_id}", summary="Zmenšená fotka, PDF zmenového listu alebo krátkodobý odkaz na dokument")
 async def public_file(
-    item_id: UUID, token: str = TOKEN, size: str = Query("full", pattern="^(thumb|full)$"), conn: AsyncConnection = Depends(anon_db)
+    item_id: UUID, token: str = TOKEN, size: str = Query("full", pattern="^(thumb|full)$"), conn: AsyncConnection = ANON_DB
 ):
     f = await _file(conn, token, item_id)
     if f["kind"] == "change":
@@ -399,7 +399,7 @@ async def public_file(
 
 
 @router.post("/public/portals/{token}/changes/{item_id}/answer", status_code=204, summary="Investor zmenu podpíše alebo zamietne")
-async def answer_change(item_id: UUID, body: ChangeAnswer, token: str = TOKEN, conn: AsyncConnection = Depends(anon_db)) -> Response:
+async def answer_change(item_id: UUID, body: ChangeAnswer, token: str = TOKEN, conn: AsyncConnection = ANON_DB) -> Response:
     # Platnosť odkazu sa overí skôr, než sa začne spracúvať obrázok od neprihláseného človeka.
     await _file(conn, token, item_id)
     image = await run_in_threadpool(clean_signature, body.signature) if body.signature and body.response == "approved" else None

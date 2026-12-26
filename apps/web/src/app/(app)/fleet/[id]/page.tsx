@@ -9,6 +9,7 @@ import { CATEGORY, FUEL, OWNERSHIP, TECH, TECH_TONE, type Economy, type Fault, t
 import { ActionButton } from "@/components/action-button";
 import { Dl, Stat, Table, Td } from "@/components/data-table";
 import { Badge, Card, cx } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { archiveFleetFile, archiveWork, setVehicleActive } from "../actions";
 import { employeeOptions, fleetAccess, projectOptions } from "../data";
 import { FleetFileUpload } from "../file-upload";
@@ -40,14 +41,14 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Link href="/fleet/vehicles" className="text-sm text-accent-700">← Vozidlá</Link><h2 className="text-xl font-bold text-navy-900">{v.code} · {v.name}</h2>
+        <Link href="/fleet/vehicles" className="text-sm text-accent-700">← Vozidlá</Link><h2 className="text-xl font-bold text-slate-900">{v.code} · {v.name}</h2>
         <Badge tone={TECH_TONE[v.tech_state]}>{TECH[v.tech_state]}</Badge>{!v.is_active && <Badge>Vyradené</Badge>}{v.can_locate && <Link href={`/fleet/map?v=${id}`} className="ml-auto text-sm font-semibold text-accent-700">Na mape</Link>}
       </div>
-      <nav aria-label="Časti karty vozidla" className="mb-5 flex flex-wrap gap-2">{tabs.map(([k, l]) => <Link key={k} href={`?tab=${k}`} aria-current={k === tab ? "page" : undefined} className={cx("rounded-full px-3 py-1.5 text-sm", k === tab ? "bg-accent-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200")}>{l}</Link>)}</nav>
+      <nav aria-label="Časti karty vozidla" className="mb-5 flex flex-wrap gap-2">{tabs.map(([k, l]) => <Link key={k} href={`?tab=${k}`} aria-current={k === tab ? "page" : undefined} className={cx("rounded-full px-3 py-1.5 text-sm", k === tab ? "bg-accent-600 text-on-accent" : "bg-slate-100 text-slate-700 hover:bg-slate-200")}>{l}</Link>)}</nav>
       {tab === "card" && <CardTab v={v} manage={manage} projects={projects} employees={employees} />}
-      {tab === "trips" && <Two main={<Card title="Jazdy za 90 dní"><TripTable vehicle={false} trips={await api<Trip[]>(`/organizations/${orgId}/fleet/trips`, { query: { ...q, date_from: ago(90) } })} /></Card>} side={write && <Card title="Zapísať jazdu"><TripForm vehicleId={id} projects={projects} /></Card>} />}
+      {tab === "trips" && <Two main={<Card title="Jazdy za 90 dní"><TripTable vehicle={false} trips={await api<Trip[]>(`/organizations/${orgId}/fleet/trips`, { query: { ...q, date_from: ago(90) } })} /></Card>} side={write && <ActionCard title="Zapísať jazdu"><TripForm vehicleId={id} projects={projects} /></ActionCard>} />}
       {tab === "fuel" && <Two main={<><Card title="Tankovania"><FuelTable vehicle={false} rows={await api<Fuel[]>(`/organizations/${orgId}/fleet/fuel`, { query: q })} manage={manage} upload={write} /></Card>
-        {v.can_locate && <Card title="Hladina paliva zo senzora (14 dní)"><FuelChart tank={v.tank_liters} level={await api<FuelLevel>(`/fleet/vehicles/${id}/fuel-level`)} /></Card>}</>} side={write && <Card title="Zapísať tankovanie"><FuelForm vehicleId={id} projects={projects} /></Card>} />}
+        {v.can_locate && <Card title="Hladina paliva zo senzora (14 dní)"><FuelChart tank={v.tank_liters} level={await api<FuelLevel>(`/fleet/vehicles/${id}/fuel-level`)} /></Card>}</>} side={write && <ActionCard title="Zapísať tankovanie"><FuelForm vehicleId={id} projects={projects} /></ActionCard>} />}
       {tab === "service" && <ServiceTab id={id} orgId={orgId} manage={manage} projects={projects} />}
       {tab === "work" && <WorkTab id={id} orgId={orgId} projects={projects} employees={employees} />}
       {tab === "costs" && <CostsTab id={id} orgId={orgId} manage={manage} projects={projects} all={can(membership, "fleet.costs.read.all")} />}
@@ -78,22 +79,22 @@ function CardTab({ v, manage, projects, employees }: { v: VehicleDetail; manage:
         ["Nádrž", v.tank_liters && `${formatNumber(v.tank_liters)} l`], ["Bežná spotreba", v.avg_consumption_km ? `${formatNumber(v.avg_consumption_km)} l/100 km` : v.avg_consumption_hour ? `${formatNumber(v.avg_consumption_hour)} l/mth` : "—"], ["Stav km", formatNumber(v.odometer_km, 1)], ["Motohodiny", formatNumber(v.engine_hours, 1)],
         ["Vlastníctvo", OWNERSHIP[v.ownership]], ["Zodpovedná osoba", v.responsible_name], ["Vodič", v.driver_name], ["Stavba", v.project_number ? `${v.project_number} · ${v.project_name}` : "—"], ["Stanovisko", v.location_text],
         ...(v.purchase_price ? [["Obstarávacia cena", formatMoney(v.purchase_price, v.currency)] as [string, string]] : []), ["Obstarané", formatDate(v.purchase_date)], ["Poznámka", v.note]]} /></Card>
-      <Card title="História pridelení">{v.assignments.length === 0 ? <p className="text-sm text-slate-500">Vozidlo zatiaľ nebolo pridelené.</p> : <Table head={["Od", "Do", "Stavba", "Vodič", "Poznámka"]} min={560}>{v.assignments.map((x) => <tr key={x.id}><Td>{formatDateTime(x.valid_from)}</Td><Td>{x.valid_to ? formatDateTime(x.valid_to) : "trvá"}</Td><Td>{x.project_number ? `${x.project_number} · ${x.project_name}` : "—"}</Td><Td>{x.driver_name ?? "—"}</Td><Td>{x.note ?? ""}</Td></tr>)}</Table>}</Card>
+      <Card title="História pridelení">{v.assignments.length === 0 ? <p className="text-sm text-slate-500">Vozidlo zatiaľ nebolo pridelené.</p> : <Table head={["Od", "Do", "!Stavba", "!Vodič", "Poznámka"]} min={560}>{v.assignments.map((x) => <tr key={x.id}><Td>{formatDateTime(x.valid_from)}</Td><Td>{x.valid_to ? formatDateTime(x.valid_to) : "trvá"}</Td><Td>{x.project_number ? `${x.project_number} · ${x.project_name}` : "—"}</Td><Td>{x.driver_name ?? "—"}</Td><Td>{x.note ?? ""}</Td></tr>)}</Table>}</Card>
       {manage && <Card title="Upraviť kartu"><details><summary className="cursor-pointer text-sm font-semibold text-accent-700">Zobraziť formulár</summary><div className="mt-4"><VehicleForm employees={employees} v={v} /></div></details></Card>}
     </>} side={manage && <>
-      <Card title="Prideliť stavbe a vodičovi"><AssignForm vehicleId={v.id} projects={projects} employees={employees} projectId={v.project_id} driverId={v.driver_employee_id} /></Card>
+      <ActionCard title="Prideliť stavbe a vodičovi"><AssignForm vehicleId={v.id} projects={projects} employees={employees} projectId={v.project_id} driverId={v.driver_employee_id} /></ActionCard>
       <ActionButton action={setVehicleActive} variant="secondary" fields={{ vehicle_id: v.id, version: v.version, active: String(!v.is_active) }} confirm={v.is_active ? "Vyradiť vozidlo z evidencie? História ostane zachovaná." : undefined}>{v.is_active ? "Vyradiť z evidencie" : "Vrátiť do evidencie"}</ActionButton>
     </>} />
   );
 }
 async function ServiceTab({ id, orgId, manage, projects }: { id: string; orgId: string; manage: boolean; projects: Opt }) {
   const [rows, faults] = await Promise.all([api<Maintenance[]>(`/organizations/${orgId}/fleet/maintenance`, { query: { vehicle_id: id } }), api<Fault[]>(`/organizations/${orgId}/fleet/faults`, { query: { vehicle_id: id } })]);
-  return <Two main={<><Card title="Plán a servisná história"><MaintenanceTable vehicle={false} rows={rows} manage={manage} projects={projects} /></Card><Card title="Poruchy"><FaultList rows={faults} manage={manage} /></Card></>} side={<>{manage && <Card title="Naplánovať termín"><MaintenanceForm vehicleId={id} /></Card>}<Card title="Nahlásiť poruchu"><FaultForm vehicleId={id} /></Card></>} />;
+  return <Two main={<><Card title="Plán a servisná história"><MaintenanceTable vehicle={false} rows={rows} manage={manage} projects={projects} /></Card><Card title="Poruchy"><FaultList rows={faults} manage={manage} /></Card></>} side={<>{manage && <ActionCard title="Naplánovať termín"><MaintenanceForm vehicleId={id} /></ActionCard>}<ActionCard title="Nahlásiť poruchu"><FaultForm vehicleId={id} /></ActionCard></>} />;
 }
 async function WorkTab({ id, orgId, projects, employees }: { id: string; orgId: string; projects: Opt; employees: Opt }) {
   const rows = await api<WorkLog[]>(`/organizations/${orgId}/fleet/work-logs`, { query: { vehicle_id: id } });
-  return <Two main={<Card title="Práca na stavbách">{rows.length === 0 ? <p className="text-sm text-slate-500">Zatiaľ bez zápisov.</p> : <Table head={["Dátum", "Stavba", "Obsluha", "Práca", ">Mth", ">Prestoje", ""]}>{rows.map((w) => <tr key={w.id}><Td>{formatDate(w.work_date)}</Td><Td>{w.project_number} · {w.project_name}</Td><Td>{w.operator_name ?? "—"}</Td><Td>{w.description ?? ""}</Td><Td r>{formatNumber(w.hours, 2)}</Td><Td r>{formatNumber(w.idle_hours, 2)}</Td>
-    <Td><ActionButton action={archiveWork} variant="ghost" fields={{ log_id: w.id, version: w.version }} confirm="Zrušiť tento zápis?">Zrušiť</ActionButton></Td></tr>)}</Table>}</Card>} side={<Card title="Zapísať motohodiny"><WorkForm vehicleId={id} projects={projects} employees={employees} /></Card>} />;
+  return <Two main={<Card title="Práca na stavbách">{rows.length === 0 ? <p className="text-sm text-slate-500">Zatiaľ bez zápisov.</p> : <Table head={["Dátum", "!Stavba", "Obsluha", "Práca", "+>Mth", ">Prestoje", ""]}>{rows.map((w) => <tr key={w.id}><Td>{formatDate(w.work_date)}</Td><Td>{w.project_number} · {w.project_name}</Td><Td>{w.operator_name ?? "—"}</Td><Td>{w.description ?? ""}</Td><Td r>{formatNumber(w.hours, 2)}</Td><Td r>{formatNumber(w.idle_hours, 2)}</Td>
+    <Td><ActionButton action={archiveWork} variant="ghost" fields={{ log_id: w.id, version: w.version }} confirm="Zrušiť tento zápis?">Zrušiť</ActionButton></Td></tr>)}</Table>}</Card>} side={<ActionCard title="Zapísať motohodiny"><WorkForm vehicleId={id} projects={projects} employees={employees} /></ActionCard>} />;
 }
 async function CostsTab({ id, orgId, manage, projects, all }: { id: string; orgId: string; manage: boolean; projects: Opt; all: boolean }) {
   const q = { vehicle_id: id, date_from: ago(365) };
@@ -101,5 +102,5 @@ async function CostsTab({ id, orgId, manage, projects, all }: { id: string; orgI
   const e = eco?.vehicles[0];
   return <Two main={<>
     {e && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><Stat label="Náklady za rok" value={formatMoney(e.total, e.currency)} /><Stat label="Cena za km" value={e.cost_per_km ? formatMoney(e.cost_per_km, e.currency) : "—"} note={`${formatNumber(e.km, 0)} km`} /><Stat label="Cena za motohodinu" value={e.cost_per_hour ? formatMoney(e.cost_per_hour, e.currency) : "—"} note={`${formatNumber(e.hours, 1)} mth`} /><Stat label="Využitie" value={e.utilization_pct ? `${formatNumber(e.utilization_pct, 0)} %` : "—"} /></div>}
-    <Card title="Náklady za posledný rok"><CostTable vehicle={false} rows={costs} manage={manage} projects={projects} /></Card></>} side={manage && <Card title="Nový náklad"><CostForm vehicleId={id} projects={projects} /></Card>} />;
+    <Card title="Náklady za posledný rok"><CostTable vehicle={false} rows={costs} manage={manage} projects={projects} /></Card></>} side={manage && <ActionCard title="Nový náklad"><CostForm vehicleId={id} projects={projects} /></ActionCard>} />;
 }

@@ -75,7 +75,7 @@ export function BulkUpload({ projectId }: { projectId: string }) {
       <label className="flex flex-col gap-1 text-sm">
         <span className="font-medium text-slate-900">Vyberte všetky podklady naraz</span>
         <input type="file" multiple disabled={busy} onChange={(e) => pick(e.target.files)}
-          className="text-sm file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-semibold" />
+          className="text-sm file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-surface file:px-3 file:py-2 file:text-sm file:font-semibold" />
         <span className="text-xs text-slate-500">Rozpočet (XLSX alebo CSV), technické správy, výkresy (PDF, DWG, DXF), zmluvy, povolenia, fotky. Každý súbor najviac 100 MB.</span>
       </label>
       {rows.length > 0 && (
@@ -89,7 +89,7 @@ export function BulkUpload({ projectId }: { projectId: string }) {
                     onChange={(e) => update(i, { category: e.target.value as DocCategory })} className="min-h-9 py-1">
                     {DOC_CATEGORIES.map((c) => <option key={c} value={c}>{DOC_CATEGORY_LABEL[c]}</option>)}
                   </Select>
-                  <span className={r.state === "error" ? "text-crit-600" : r.state === "ok" ? "text-emerald-700" : "text-slate-500"}>
+                  <span className={r.state === "error" ? "text-crit-600" : r.state === "ok" ? "text-ok-600" : "text-slate-500"}>
                     {r.state === "ok" ? "nahraté" : r.state === "busy" ? "nahrávam…" : r.state === "error" ? `chyba: ${r.message}` : ""}
                   </span>
                 </span>

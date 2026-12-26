@@ -1,4 +1,5 @@
 "use client";
+import { cardTable, Rows } from "@/components/data-table";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -145,7 +146,7 @@ export function BimElementTable({ projectId, modelId, items, canManage, canBudge
           </div>
           {targets && (
             targets.length === 0 ? <p className="mt-2 text-sm text-slate-500">Nič sa nenašlo.</p> : (
-              <ul className="mt-2 max-h-48 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-white text-sm">
+              <ul className="mt-2 max-h-48 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-surface text-sm">
                 {targets.map((t) => (
                   <li key={t.id}>
                     <button type="button" onClick={() => { setTarget(t); setBasis(""); }}
@@ -180,7 +181,7 @@ export function BimElementTable({ projectId, modelId, items, canManage, canBudge
       {msg && <Alert tone={msg.ok ? "ok" : "crit"}>{msg.text}</Alert>}
 
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table {...cardTable("t2 w-full text-sm", ...(canLink ? ["!"] : []), "Prvok", "!Podlažie", "Materiál", "Množstvá z modelu", "Prepojenia")}>
           <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
               {canLink && (
@@ -196,7 +197,7 @@ export function BimElementTable({ projectId, modelId, items, canManage, canBudge
               <th className="py-2">Prepojenia</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <Rows className="divide-y divide-slate-100">
             {items.map((e) => (
               <tr key={e.id} className={cx(sel.has(e.id) && "bg-accent-50")}>
                 {canLink && (
@@ -231,7 +232,7 @@ export function BimElementTable({ projectId, modelId, items, canManage, canBudge
                 </td>
               </tr>
             ))}
-          </tbody>
+          </Rows>
         </table>
       </div>
     </div>

@@ -5,11 +5,11 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Query, Response
 from psycopg import AsyncConnection
 
 from .. import project_report
-from ..deps import user_db
+from ..deps import USER_DB
 from .controlling import indicators
 from .diary import list_entries
 from .finance import list_invoices
@@ -54,7 +54,7 @@ async def collect(conn: AsyncConnection, project_id: UUID) -> dict:
 
 @router.get("/projects/{project_id}/report", summary="Report stavby do XLSX alebo PDF (iba časti, ktoré smiete vidieť)")
 async def project_report_file(project_id: UUID, format: Literal["xlsx", "pdf"] = Query("pdf"),
-                              conn: AsyncConnection = Depends(user_db)) -> Response:
+                              conn: AsyncConnection = USER_DB) -> Response:
     r = await collect(conn, project_id)
     base = re.sub(r"[^A-Za-z0-9_-]+", "-", f"report-{r['project']['project_number']}-{date.today():%Y-%m-%d}").strip("-")
     if format == "xlsx":

@@ -12,9 +12,9 @@ export function FuelChart({ level, tank }: { level: FuelLevel; tank: string | nu
     <figure>
       <svg viewBox="0 0 640 185" className="w-full" role="img" aria-label={`Hladina paliva, posledná hodnota ${formatNumber(pts[pts.length - 1].l, 0)} litrov`}>
         <g transform="translate(36,5)">
-          {[0, 0.5, 1].map((k) => <g key={k}><line x1="0" x2="600" y1={y(max * k)} y2={y(max * k)} stroke="#e2e8f0" /><text x="-6" y={y(max * k) + 4} textAnchor="end" fontSize="11" fill="#64748b">{Math.round(max * k)}</text></g>)}
-          <polyline fill="none" stroke="#1e5eff" strokeWidth="2" strokeLinejoin="round" points={pts.map((p) => `${x(p.t).toFixed(1)},${y(p.l).toFixed(1)}`).join(" ")} />
-          <text x="0" y="178" fontSize="11" fill="#64748b">{formatDateTime(new Date(t0).toISOString())}</text><text x="600" y="178" fontSize="11" textAnchor="end" fill="#64748b">{formatDateTime(new Date(t1).toISOString())}</text>
+          {[0, 0.5, 1].map((k) => <g key={k}><line x1="0" x2="600" y1={y(max * k)} y2={y(max * k)} stroke="var(--color-slate-200)" /><text x="-6" y={y(max * k) + 4} textAnchor="end" fontSize="11" fill="var(--color-slate-500)">{Math.round(max * k)}</text></g>)}
+          <polyline fill="none" stroke="var(--color-chart-1)" strokeWidth="2" strokeLinejoin="round" points={pts.map((p) => `${x(p.t).toFixed(1)},${y(p.l).toFixed(1)}`).join(" ")} />
+          <text x="0" y="178" fontSize="11" fill="var(--color-slate-500)">{formatDateTime(new Date(t0).toISOString())}</text><text x="600" y="178" fontSize="11" textAnchor="end" fill="var(--color-slate-500)">{formatDateTime(new Date(t1).toISOString())}</text>
         </g>
       </svg>
       <ul className="mt-2 text-sm">{level.events.map((e) => <li key={e.id} className="flex justify-between border-b border-slate-100 py-1"><span>{formatDateTime(e.ended_at)} · {e.kind === "rise" ? "nárast" : "pokles"}{e.kind === "rise" && !e.fuel_record_id ? " bez zapísaného tankovania" : ""}</span><strong className="tabular-nums">{e.kind === "rise" ? "+" : "−"}{formatNumber(e.liters, 0)} l</strong></li>)}</ul>

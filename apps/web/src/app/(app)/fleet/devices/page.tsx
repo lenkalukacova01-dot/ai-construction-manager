@@ -6,6 +6,7 @@ import type { Device, Gateway } from "@/lib/types-fleet";
 import { ActionButton } from "@/components/action-button";
 import { Table, Td } from "@/components/data-table";
 import { Badge, Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { fleetAccess, vehicleOptions } from "../data";
 import { setGatewayActive } from "../actions";
 import { DeviceForm, DeviceTokenForm, GatewayForm, ImportForm } from "../forms";
@@ -32,7 +33,7 @@ export default async function DevicesPage() {
             ))}</ul>
           )}
         </Card>
-        <Card title="Odmietnuté údaje za 7 dní">{rejections.length === 0 ? <p className="text-sm text-slate-500">Žiadne chybné údaje.</p> : <Table head={["Zariadenie", "Dôvod", ">Počet", "Naposledy"]} min={480}>{rejections.map((r) => <tr key={r.external_id + r.reason}><Td className="font-mono text-xs">{r.external_id}</Td><Td>{r.reason}</Td><Td r>{r.count}</Td><Td>{formatDateTime(r.last_at)}</Td></tr>)}</Table>}</Card>
+        <Card title="Odmietnuté údaje za 7 dní">{rejections.length === 0 ? <p className="text-sm text-slate-500">Žiadne chybné údaje.</p> : <Table head={["Zariadenie", "!Dôvod", "+>Počet", "Naposledy"]} min={480}>{rejections.map((r) => <tr key={r.external_id + r.reason}><Td className="font-mono text-xs">{r.external_id}</Td><Td>{r.reason}</Td><Td r>{r.count}</Td><Td>{formatDateTime(r.last_at)}</Td></tr>)}</Table>}</Card>
         <Card title="Ako pripojiť zariadenie">
           <div className="flex flex-col gap-3 text-sm">
             <p>Adresa pre príjem polôh (HTTPS, metóda POST, telo JSON):</p><code className="break-all rounded bg-slate-100 p-2 text-xs">https://{host}/api/gps/ingest</code>
@@ -46,7 +47,7 @@ export default async function DevicesPage() {
         </Card>
       </div>
       <div className="flex flex-col gap-6">
-        <Card title="Nové zariadenie"><DeviceForm vehicles={vehicles} /></Card>
+        <ActionCard title="Nové zariadenie"><DeviceForm vehicles={vehicles} /></ActionCard>
         <Card title="Brány (viac zariadení naraz)"><GatewayForm />
           <ul className="mt-4 divide-y divide-slate-100 text-sm">{gateways.map((g) => <li key={g.id} className="flex items-center gap-2 py-2"><span className="flex-1"><strong>{g.name}</strong> <span className="text-slate-500">{g.kind} · {g.last_seen_at ? formatDateTime(g.last_seen_at) : "zatiaľ bez údajov"}</span></span>
             <ActionButton action={setGatewayActive} variant="ghost" fields={{ gateway_id: g.id, version: g.version, active: String(!g.is_active) }}>{g.is_active ? "Vypnúť" : "Zapnúť"}</ActionButton></li>)}</ul></Card>

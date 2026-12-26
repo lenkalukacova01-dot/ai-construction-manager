@@ -1,3 +1,4 @@
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,6 +6,7 @@ import { api } from "@/lib/api";
 import { formatDate, formatMoney } from "@/lib/i18n";
 import { CO_REASON_LABEL, CO_STATUS_LABEL, CO_STATUS_TONE, type ProjectChanges } from "@/lib/types-changes";
 import { Badge, Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { NewChangeForm } from "@/components/change-forms";
 import { loadProject } from "../context";
 
@@ -32,11 +34,11 @@ export default async function ProjectChangesPage({ params }: { params: Promise<{
   return (
     <div className="grid gap-6 xl:grid-cols-3">
       <div className="flex flex-col gap-6 xl:col-span-2">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {tiles.map(([label, v, hint]) => (
-            <div key={label} className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-              <div className="text-xs uppercase text-slate-500">{label}</div>
-              <div className="mt-1 text-xl font-semibold tabular-nums">{v}</div>
+            <div key={label} className="rounded-xl bg-surface p-4 shadow-sm ring-1 ring-slate-200">
+              <div className="text-xs text-slate-500">{label}</div>
+              <div className="mt-1 text-base font-semibold tabular-nums sm:text-xl">{v}</div>
               <div className="text-xs text-slate-500">{hint}</div>
             </div>
           ))}
@@ -44,12 +46,12 @@ export default async function ProjectChangesPage({ params }: { params: Promise<{
         <Card title={`Zmenové listy (${data.items.length})`}>
           {data.items.length === 0 ? <EmptyState title="Zatiaľ žiadne zmeny" text="Práce naviac, menej práce a posun termínu evidujte zmenovým listom. Po schválení sa započíta do hodnoty zmluvy." /> : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+              <table {...cardTable("t2 w-full min-w-[640px] text-sm", "Číslo", "Názov", "!Stav", "!Zmena bez DPH", "Termín")}>
                 <thead><tr className="text-left text-xs uppercase text-slate-500">
                   <th className="py-2 pr-3">Číslo</th><th className="py-2 pr-3">Názov</th><th className="py-2 pr-3">Stav</th>
                   <th className="py-2 pr-3 text-right">Zmena bez DPH</th><th className="py-2 pr-3 text-right">Termín</th>
                 </tr></thead>
-                <tbody className="divide-y divide-slate-100">
+                <Rows className="divide-y divide-slate-100">
                   {data.items.map((c) => (
                     <tr key={c.id}>
                       <td className="py-2 pr-3 font-medium"><Link className="text-accent-700 hover:underline" href={`/projects/${id}/changes/${c.id}`}>{c.code}</Link></td>
@@ -60,13 +62,13 @@ export default async function ProjectChangesPage({ params }: { params: Promise<{
                       <td className="py-2 pr-3 text-right tabular-nums">{c.days_extension ? `${c.days_extension > 0 ? "+" : ""}${c.days_extension} d` : "—"}</td>
                     </tr>
                   ))}
-                </tbody>
+                </Rows>
               </table>
             </div>
           )}
         </Card>
       </div>
-      {data.can_write && project.status !== "archived" && <Card title="Nový zmenový list"><NewChangeForm projectId={id} /></Card>}
+      {data.can_write && project.status !== "archived" && <ActionCard title="Nový zmenový list"><NewChangeForm projectId={id} /></ActionCard>}
     </div>
   );
 }

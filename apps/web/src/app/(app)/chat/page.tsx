@@ -43,7 +43,7 @@ export default async function ChatPage() {
                     </span>
                     <span className="flex flex-col items-end gap-1 text-xs text-slate-500">
                       {c.last_message_at && formatDateTime(c.last_message_at)}
-                      {c.unread > 0 && <span className="rounded-full bg-accent-600 px-2 py-0.5 font-semibold text-white">{c.unread}</span>}
+                      {c.unread > 0 && <span className="rounded-full bg-accent-600 px-2 py-0.5 font-semibold text-on-accent">{c.unread}</span>}
                     </span>
                   </Link>
                 </li>

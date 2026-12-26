@@ -4,11 +4,11 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from psycopg import AsyncConnection, sql
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..images import b64, clean_signature
 from ..invoice_pdf import build_invoice_pdf
 from ..schemas_finance import (
@@ -107,7 +107,7 @@ async def _draft_invoice_for_lines(conn: AsyncConnection, invoice_id: UUID) -> d
 
 # ------------------------------------------------------------ faktúry
 @router.get("/organizations/{org_id}/invoices", response_model=list[Invoice], summary="Faktúry (podľa oprávnení)")
-async def list_invoices(org_id: UUID, conn: AsyncConnection = Depends(user_db), project_id: UUID | None = None,
+async def list_invoices(org_id: UUID, conn: AsyncConnection = USER_DB, project_id: UUID | None = None,
                         direction: Direction | None = None, status: InvoiceStatus | None = None,
                         unpaid: bool = False, overdue: bool = False, q: str | None = Query(None, max_length=100),
                         limit: int = Query(200, ge=1, le=1000), offset: int = Query(0, ge=0)) -> list[Invoice]:
@@ -132,7 +132,7 @@ async def list_invoices(org_id: UUID, conn: AsyncConnection = Depends(user_db), 
 
 
 @router.post("/projects/{project_id}/invoices", response_model=InvoiceDetail, status_code=201, summary="Nová faktúra (návrh)")
-async def create_invoice(project_id: UUID, body: InvoiceCreate, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+async def create_invoice(project_id: UUID, body: InvoiceCreate, conn: AsyncConnection = USER_DB) -> InvoiceDetail:
     proj = await (await conn.execute("SELECT organization_id, currency FROM projects.projects WHERE id = %s AND record_status = 'active'",
                                      [project_id])).fetchone()
     if proj is None:
@@ -151,12 +151,12 @@ async def create_invoice(project_id: UUID, body: InvoiceCreate, conn: AsyncConne
 
 
 @router.get("/invoices/{invoice_id}", response_model=InvoiceDetail, summary="Detail faktúry s riadkami a úhradami")
-async def get_invoice(invoice_id: UUID, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+async def get_invoice(invoice_id: UUID, conn: AsyncConnection = USER_DB) -> InvoiceDetail:
     return await _detail(conn, invoice_id)
 
 
 @router.patch("/invoices/{invoice_id}", response_model=InvoiceDetail, summary="Upraviť návrh faktúry")
-async def update_invoice(invoice_id: UUID, body: InvoiceUpdate, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+async def update_invoice(invoice_id: UUID, body: InvoiceUpdate, conn: AsyncConnection = USER_DB) -> InvoiceDetail:
     inv = await _invoice(conn, invoice_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for required in ("partner_name", "issue_date", "tax_point_date", "due_date", "vat_mode"):
@@ -176,7 +176,7 @@ async def update_invoice(invoice_id: UUID, body: InvoiceUpdate, conn: AsyncConne
 
 
 @router.delete("/invoices/{invoice_id}", status_code=204, summary="Zmazať návrh faktúry")
-async def delete_invoice(invoice_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_invoice(invoice_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await _invoice(conn, invoice_id)
     cur = await conn.execute("DELETE FROM finance.invoices WHERE id = %s", [invoice_id])
     if cur.rowcount != 1:
@@ -185,7 +185,7 @@ async def delete_invoice(invoice_id: UUID, conn: AsyncConnection = Depends(user_
 
 
 @router.post("/invoices/{invoice_id}/lines", response_model=InvoiceDetail, status_code=201, summary="Pridať riadok")
-async def add_line(invoice_id: UUID, body: LineIn, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+async def add_line(invoice_id: UUID, body: LineIn, conn: AsyncConnection = USER_DB) -> InvoiceDetail:
     inv = await _draft_invoice_for_lines(conn, invoice_id)
     pos = await (await conn.execute("SELECT coalesce(max(position), 0) + 10 AS p FROM finance.invoice_lines WHERE invoice_id = %s",
                                     [invoice_id])).fetchone()
@@ -198,7 +198,7 @@ async def add_line(invoice_id: UUID, body: LineIn, conn: AsyncConnection = Depen
 
 
 @router.delete("/invoice-lines/{line_id}", response_model=InvoiceDetail, summary="Zmazať riadok")
-async def delete_line(line_id: UUID, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+async def delete_line(line_id: UUID, conn: AsyncConnection = USER_DB) -> InvoiceDetail:
     row = await (await conn.execute("SELECT invoice_id FROM finance.invoice_lines WHERE id = %s", [line_id])).fetchone()
     if row is None:
         raise HTTPException(404, "Riadok neexistuje alebo k nemu nemáte prístup.")
@@ -210,13 +210,13 @@ async def delete_line(line_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 @router.post("/invoices/{invoice_id}/approve", response_model=InvoiceDetail,
              summary="Schváliť prijatú (náklad do stavby) alebo vystaviť vydanú faktúru (pridelí číslo)")
-async def approve_invoice(invoice_id: UUID, body: ApproveBody, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+async def approve_invoice(invoice_id: UUID, body: ApproveBody, conn: AsyncConnection = USER_DB) -> InvoiceDetail:
     await conn.execute("SELECT finance.approve_invoice(%s, %s)", [invoice_id, body.version])
     return await _detail(conn, invoice_id)
 
 
 @router.post("/invoices/{invoice_id}/cancel", response_model=InvoiceDetail, summary="Stornovať faktúru")
-async def cancel_invoice(invoice_id: UUID, body: CancelBody, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+async def cancel_invoice(invoice_id: UUID, body: CancelBody, conn: AsyncConnection = USER_DB) -> InvoiceDetail:
     await conn.execute("SELECT finance.cancel_invoice(%s, %s)", [invoice_id, body.reason])
     return await _detail(conn, invoice_id)
 
@@ -224,14 +224,14 @@ async def cancel_invoice(invoice_id: UUID, body: CancelBody, conn: AsyncConnecti
 # ------------------------------------------------------------ pečiatka, podpis a PDF vydanej faktúry
 @router.post("/invoices/{invoice_id}/marks", response_model=InvoiceDetail, status_code=201,
              summary="Pridať pečiatku firmy a vlastnoručný podpis na vystavenú faktúru")
-async def add_marks(invoice_id: UUID, body: MarksIn, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+async def add_marks(invoice_id: UUID, body: MarksIn, conn: AsyncConnection = USER_DB) -> InvoiceDetail:
     image = await run_in_threadpool(clean_signature, body.signature) if body.signature else None
     await conn.execute("SELECT finance.mark_invoice(%s, %s::bytea, %s)", [invoice_id, image, body.use_stamp])
     return await _detail(conn, invoice_id)
 
 
 @router.delete("/invoices/{invoice_id}/marks", response_model=InvoiceDetail, summary="Odstrániť pečiatku a podpis z faktúry")
-async def delete_marks(invoice_id: UUID, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+async def delete_marks(invoice_id: UUID, conn: AsyncConnection = USER_DB) -> InvoiceDetail:
     await conn.execute("SELECT finance.unmark_invoice(%s)", [invoice_id])
     return await _detail(conn, invoice_id)
 
@@ -251,14 +251,14 @@ async def render_invoice(conn: AsyncConnection, inv: InvoiceDetail) -> tuple[str
 
 @router.get("/invoices/{invoice_id}/pdf", summary="PDF vydanej faktúry s pečiatkou a podpisom", response_class=Response,
             responses={200: {"content": {"application/pdf": {}}}})
-async def invoice_pdf(invoice_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def invoice_pdf(invoice_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     name, body = await render_invoice(conn, await _detail(conn, invoice_id))
     return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 # ------------------------------------------------------------ úhrady
 @router.post("/invoices/{invoice_id}/payments", response_model=InvoiceDetail, status_code=201, summary="Zapísať úhradu")
-async def add_payment(invoice_id: UUID, body: PaymentIn, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+async def add_payment(invoice_id: UUID, body: PaymentIn, conn: AsyncConnection = USER_DB) -> InvoiceDetail:
     inv = await _draft_invoice_for_lines(conn, invoice_id)
     await conn.execute(
         "INSERT INTO finance.payments (organization_id, invoice_id, paid_on, amount, method, note) VALUES (%s, %s, %s, %s, %s, %s)",
@@ -267,7 +267,7 @@ async def add_payment(invoice_id: UUID, body: PaymentIn, conn: AsyncConnection =
 
 
 @router.delete("/payments/{payment_id}", response_model=InvoiceDetail, summary="Zrušiť úhradu")
-async def delete_payment(payment_id: UUID, conn: AsyncConnection = Depends(user_db)) -> InvoiceDetail:
+async def delete_payment(payment_id: UUID, conn: AsyncConnection = USER_DB) -> InvoiceDetail:
     row = await (await conn.execute("SELECT invoice_id FROM finance.payments WHERE id = %s", [payment_id])).fetchone()
     if row is None:
         raise HTTPException(404, "Úhrada neexistuje alebo k nej nemáte prístup.")
@@ -280,7 +280,7 @@ async def delete_payment(payment_id: UUID, conn: AsyncConnection = Depends(user_
 # ------------------------------------------------------------ cash flow
 @router.get("/organizations/{org_id}/cash-flow", response_model=CashFlow, summary="Cash flow firmy alebo stavby po mesiacoch")
 async def cash_flow(org_id: UUID, date_from: date, date_to: date, project_id: UUID | None = None,
-                    conn: AsyncConnection = Depends(user_db)) -> CashFlow:
+                    conn: AsyncConnection = USER_DB) -> CashFlow:
     rows = await (await conn.execute("SELECT * FROM finance.cash_flow(%s, %s, %s, %s)",
                                      [org_id, project_id, date_from, date_to])).fetchall()
     where = "i.organization_id = %s AND i.status = 'approved' AND i.paid_amount < i.total_gross AND i.due_date < current_date"

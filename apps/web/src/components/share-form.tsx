@@ -15,7 +15,7 @@ export function ShareForm({ projectId }: { projectId: string }) {
     <div className="flex flex-col gap-4">
       {state?.ok && <FormMessage state={state} />}
       {url && (
-        <div className="flex flex-col gap-2 rounded-lg border border-accent-600 bg-blue-50 p-3">
+        <div className="flex flex-col gap-2 rounded-lg border border-accent-600 bg-accent-50 p-3">
           <label htmlFor="share_url" className="text-sm font-semibold text-slate-800">Odkaz na stiahnutie PDF</label>
           <div className="flex gap-2">
             <Input id="share_url" readOnly value={url} onFocus={(ev) => ev.currentTarget.select()} />

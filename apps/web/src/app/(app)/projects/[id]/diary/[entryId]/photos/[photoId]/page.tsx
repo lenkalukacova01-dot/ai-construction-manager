@@ -23,7 +23,7 @@ export default async function PhotoAiPage({ params }: { params: Promise<{ id: st
   if (info.project_id !== id || info.entry_id !== entryId) notFound();
   return (
     <div className="flex flex-col gap-4">
-      <Link href={`/projects/${id}/diary/${entryId}`} className="text-sm text-accent-600 underline">← Denný záznam {formatDate(info.entry_date)}</Link>
+      <Link href={`/projects/${id}/diary/${entryId}`} className="text-sm text-accent-700 underline">← Denný záznam {formatDate(info.entry_date)}</Link>
       <PhotoAiPanel info={info} projectId={id} members={team.map((m) => ({ user_id: m.user_id, name: m.full_name ?? m.email ?? "kolega" }))} />
     </div>
   );

@@ -88,8 +88,8 @@ export function AttachmentList({ files }: { files: Attachment[] }) {
 
 export function Tile({ label, value, hint, tone }: { label: string; value: number; hint?: string; tone?: "crit" | "warn" }) {
   return (
-    <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-      <div className="text-xs uppercase text-slate-500">{label}</div>
+    <div className="rounded-xl bg-surface p-4 shadow-sm ring-1 ring-slate-200">
+      <div className="text-xs text-slate-500">{label}</div>
       <div className={`mt-1 text-2xl font-semibold tabular-nums ${value > 0 && tone === "crit" ? "text-crit-600" : value > 0 && tone === "warn" ? "text-warn-600" : ""}`}>{value}</div>
       {hint && <div className="text-xs text-slate-500">{hint}</div>}
     </div>

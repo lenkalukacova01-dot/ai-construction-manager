@@ -29,6 +29,10 @@ class StateIn(StrictModel):
     pending: int = Field(0, ge=0, le=100000)
 
 
+class PanelLogoIn(StrictModel):
+    known: str | None = Field(None, max_length=100)  # značka verzie loga, ktoré má tablet uložené
+
+
 class PanelEventIn(StrictModel):
     id: UUID
     employee_id: UUID

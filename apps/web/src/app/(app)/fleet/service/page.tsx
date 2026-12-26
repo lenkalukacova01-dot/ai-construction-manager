@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { api } from "@/lib/api";
 import type { Fault, Maintenance } from "@/lib/types-fleet";
 import { Card } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { fleetAccess, projectOptions, vehicleOptions } from "../data";
 import { Filters, FSelect } from "../filters";
 import { FaultForm, MaintenanceForm } from "../forms";
@@ -24,7 +25,7 @@ export default async function ServicePage({ searchParams }: { searchParams: Prom
       <Filters><FSelect name="status" label="Záznamy" value={status} options={{ planned: "naplánované", done: "vykonané" }} /><FSelect name="vehicle" label="Vozidlo" value={sp.vehicle} options={vehicles} all="všetky" /></Filters>
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="flex flex-col gap-6 xl:col-span-2"><Card title={status === "planned" ? "Naplánované servisy, kontroly a zmluvy" : "Servisná história"}><MaintenanceTable rows={rows} manage={manage} projects={projects} /></Card><Card title="Otvorené poruchy"><FaultList rows={faults} manage={manage} /></Card></div>
-        <div className="flex flex-col gap-6">{manage && <Card title="Naplánovať termín"><MaintenanceForm vehicles={vehicles} /></Card>}<Card title="Nahlásiť poruchu"><FaultForm vehicles={vehicles} /></Card></div>
+        <div className="flex flex-col gap-6">{manage && <ActionCard title="Naplánovať termín"><MaintenanceForm vehicles={vehicles} /></ActionCard>}<ActionCard title="Nahlásiť poruchu"><FaultForm vehicles={vehicles} /></ActionCard></div>
       </div>
     </>
   );

@@ -9,6 +9,7 @@ import { ITEM_TYPE, type Catalog, type Holder, type Material, type Movement, typ
 import { ActionButton } from "@/components/action-button";
 import { Dl, Table, Td } from "@/components/data-table";
 import { Badge, Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { archiveStockFile } from "../../actions";
 import { locations, projOptions, stockAccess, stockOptions } from "../../data";
 import { MaterialForm, StockFileUpload, WebOperation } from "../../forms";
@@ -48,7 +49,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           {m.note && <p className="mt-2 text-sm text-slate-600">{m.note}</p>}
         </Card>
         <Card title="Kde sa nachádza">
-          {where.places.length + where.holders.length === 0 ? <EmptyState title="Nikde nie je na sklade" /> : (
+          {where.places.length + where.holders.length === 0 ? <EmptyState title="Nikde nie je na sklade" text="Položka sa tu objaví po prvom príjme." /> : (
             <Table head={["Sklad", "Pozícia", ">Množstvo"]} min={340}>
               {where.places.filter((p) => p.warehouse_kind !== "custody").map((p) => <tr key={p.warehouse_id + p.location_id}><Td>{p.warehouse_code} · {p.warehouse_name}</Td><Td>{p.location_code ?? <span className="text-warn-600">bez pozície</span>}</Td><Td r>{formatNumber(p.quantity)} {m.unit}</Td></tr>)}
               {where.holders.map((h) => <tr key={h.employee_id}><Td>Vypožičané</Td><Td>{h.name ?? "—"}, od {formatDate(h.since)}</Td><Td r>{formatNumber(h.quantity)} {m.unit}</Td></tr>)}
@@ -58,10 +59,10 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         <Card title="História pohybov"><MovesTable moves={moves} item={false} /></Card>
       </div>
       <div className="flex flex-col gap-6">
-        {entry && catalog.warehouses.length > 0 && <Card title="Zapísať pohyb"><WebOperation catalog={catalog} material={entry} /></Card>}
+        {entry && catalog.warehouses.length > 0 && <ActionCard title="Zapísať pohyb"><WebOperation catalog={catalog} material={entry} /></ActionCard>}
         {qr && <Card title="QR kód" actions={<Link className="text-sm font-semibold text-accent-700" href={`/stock/labels?ids=${id}`}>Tlačiť etiketu</Link>}>
           {/* eslint-disable-next-line @next/next/no-img-element -- vygenerovaný SVG obrázok */}
-          <img src={qr} alt={`QR kód položky ${m.code}`} className="mx-auto h-44 w-44" />
+          <img src={qr} alt={`QR kód položky ${m.code}`} className="mx-auto h-44 w-44 bg-white" />
           <p className="mt-2 text-center text-xs text-slate-500">Kód obsahuje iba náhodný identifikátor. Pri premenovaní ani presune sa nemení.</p>
         </Card>}
         <Card title="Fotografie a dokumenty" actions={manage && <span className="flex gap-3"><StockFileUpload materialId={id} kind="photo" label="+ Fotka" /><StockFileUpload materialId={id} kind="document" label="+ Dokument" /></span>}>

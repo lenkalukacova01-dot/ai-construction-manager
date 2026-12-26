@@ -46,7 +46,7 @@ requires-dist = [
     { name = "boto3", specifier = ">=1.45.5" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "email-validator", specifier = ">=2.2" },
-    { name = "fastapi", specifier = ">=0.115" },
+    { name = "fastapi", specifier = ">=0.121" },
     { name = "fpdf2", specifier = ">=2.9.0" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "ifcopenshell", specifier = ">=0.9.0.post1" },

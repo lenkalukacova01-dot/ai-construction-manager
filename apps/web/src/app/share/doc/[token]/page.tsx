@@ -29,10 +29,10 @@ export default async function SharedDocumentPage({ params }: { params: Promise<{
     <main className="mx-auto flex max-w-xl flex-col gap-5 p-4 sm:p-8">
       <header>
         <p className="text-sm text-slate-500">{d.organization}</p>
-        <h1 className="text-2xl font-bold text-navy-900">{d.title}</h1>
+        <h1 className="text-2xl font-bold text-slate-900">{d.title}</h1>
       </header>
       {d.cancelled && <Alert tone="warn">Tento dokument bol medzitým stornovaný. Spojte sa s odosielateľom.</Alert>}
-      <a href={`/share/doc/${token}/pdf`} className="inline-flex min-h-12 items-center justify-center rounded-lg bg-accent-600 px-4 font-semibold text-white hover:bg-accent-700">Otvoriť PDF</a>
+      <a href={`/share/doc/${token}/pdf`} className="inline-flex min-h-12 items-center justify-center rounded-lg bg-accent-600 px-4 font-semibold text-on-accent hover:bg-accent-500">Otvoriť PDF</a>
       {d.response && <Alert tone="ok">Odpoveď je odoslaná: <Answer d={d} /> ({formatDateTime(d.responded_at)}). Zmenu dohodnite priamo s odosielateľom.</Alert>}
       {d.can_respond && !d.cancelled && (
         <Card title={TITLE[d.type] ?? "Potvrdenie termínu"}>

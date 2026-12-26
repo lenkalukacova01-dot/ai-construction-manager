@@ -3,7 +3,7 @@ import { ACTIVITY_STATUS_LABEL, type Activity, type Schedule } from "@/lib/types
 import { cx } from "./ui";
 
 // Bežná činnosť = slot 1 (modrá); kritická cesta = výrazná červená, navyše označená "K" v názve (nie iba farbou).
-const NORMAL = "#257de0";
+const NORMAL = "var(--color-chart-1)";
 const CRITICAL = "#dc2626";
 const DAY = 86_400_000;
 const toDay = (iso: string) => Math.floor(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY);
@@ -43,7 +43,7 @@ export function GanttChart({ schedule, today }: { schedule: Schedule; today: str
       <div className="mb-3 flex flex-wrap gap-4 text-xs text-slate-600">
         <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm" style={{ background: NORMAL }} />Činnosť</span>
         <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm" style={{ background: CRITICAL }} />Kritická cesta (K)</span>
-        <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm" style={{ background: `${NORMAL}55` }}><span className="block h-full w-1/2 rounded-l-sm" style={{ background: NORMAL }} /></span>Plnenie</span>
+        <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm" style={{ background: `color-mix(in srgb, ${NORMAL} 35%, transparent)` }}><span className="block h-full w-1/2 rounded-l-sm" style={{ background: NORMAL }} /></span>Plnenie</span>
         <span className="flex items-center gap-1.5"><span className="h-[3px] w-5 bg-slate-400" />Základný plán</span>
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 rotate-45 rounded-[2px]" style={{ background: NORMAL }} />Míľnik</span>
         {todayPos !== null && <span className="flex items-center gap-1.5"><span className="h-3 w-0 border-l-2 border-dashed border-warn-600" />Dnes</span>}
@@ -94,7 +94,7 @@ function Row({ a, pos, width, ticks, todayPos }: {
             style={{ left: `${pos(a.start_date) + width(a.start_date, a.end_date) / 2}%`, background: color }} />
         ) : (
           <div className="absolute top-2 h-4 overflow-hidden rounded-[4px] ring-2 ring-white"
-            style={{ left: `${pos(a.start_date)}%`, width: `max(4px, ${width(a.start_date, a.end_date)}%)`, background: `${color}55` }}>
+            style={{ left: `${pos(a.start_date)}%`, width: `max(4px, ${width(a.start_date, a.end_date)}%)`, background: `color-mix(in srgb, ${color} 35%, transparent)` }}>
             <div className="h-full" style={{ width: `${pct}%`, background: color }} />
           </div>
         )}

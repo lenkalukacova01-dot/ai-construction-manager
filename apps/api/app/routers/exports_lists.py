@@ -9,12 +9,12 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from psycopg import AsyncConnection, sql
 
 from ..attendance_report import _safe
-from ..deps import user_db
+from ..deps import USER_DB
 from ..diary_pdf import TZ
 from ..protocol_pdf import build_change_pdf, build_inspection_pdf, build_schedule_ics, build_schedule_pdf
 from ..schemas_procurement import PoStatus
@@ -226,7 +226,7 @@ async def list_xlsx(
     what: What,
     project_id: UUID | None = None,
     status: str | None = Query(None, max_length=30),
-    conn: AsyncConnection = Depends(user_db),
+    conn: AsyncConnection = USER_DB,
 ) -> Response:
     await _org_member(conn, org_id)
     load, name, perms = LISTS[what]
@@ -241,7 +241,7 @@ async def list_xlsx(
 
 
 @router.get("/stock/inventories/{inv_id}/export", summary="Inventúrny súpis v Exceli", response_class=Response)
-async def inventory_xlsx(inv_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def inventory_xlsx(inv_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     inv = await get_inventory(inv_id, conn)
     org = await _org_name(conn, inv["organization_id"])
     sheet: Sheet = (
@@ -269,7 +269,7 @@ async def _head(conn: AsyncConnection, project_id: UUID) -> dict:
 
 
 @router.get("/inspections/{inspection_id}/pdf", summary="Protokol kontroly v PDF", response_class=Response)
-async def inspection_pdf(inspection_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def inspection_pdf(inspection_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     i = await _inspection(conn, inspection_id)
     h = await _head(conn, i.project_id)
     body = await run_in_threadpool(build_inspection_pdf, i, h["org"], h["project"], h["logo"])
@@ -277,7 +277,7 @@ async def inspection_pdf(inspection_id: UUID, conn: AsyncConnection = Depends(us
 
 
 @router.get("/change-orders/{co_id}/pdf", summary="Zmenový list v PDF pre investora", response_class=Response)
-async def change_pdf(co_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def change_pdf(co_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     c = await _change(conn, co_id)
     h = await _head(conn, c.project_id)
     consent = await (await conn.execute("SELECT * FROM outbound.change_consent(%s)", [co_id])).fetchone()
@@ -287,7 +287,7 @@ async def change_pdf(co_id: UUID, conn: AsyncConnection = Depends(user_db)) -> R
 
 @router.get("/projects/{project_id}/schedule/export", summary="Harmonogram v PDF alebo do kalendára", response_class=Response)
 async def schedule_export(
-    project_id: UUID, format: Literal["pdf", "ics"] = "pdf", conn: AsyncConnection = Depends(user_db)
+    project_id: UUID, format: Literal["pdf", "ics"] = "pdf", conn: AsyncConnection = USER_DB
 ) -> Response:
     s = await _schedule(conn, project_id)
     if not s.activities:
@@ -333,7 +333,7 @@ def _csv(cols: list[str], rows: list[dict]) -> bytes:
 
 
 @router.get("/organizations/{org_id}/backup", summary="Záloha údajov firmy (ZIP, iba vlastník)", response_class=Response)
-async def backup(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def backup(org_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await _org_member(conn, org_id)
     if not (await (await conn.execute("SELECT attendance.is_owner(%s) AS ok", [org_id])).fetchone())["ok"]:
         raise HTTPException(403, "Zálohu údajov môže stiahnuť iba vlastník firmy.")

@@ -95,7 +95,7 @@ export function PushDeviceToggle({ publicKey, devices }: { publicKey: string | n
         <div className="flex flex-wrap items-center gap-2">
           {endpoint ? (
             <>
-              <span className="font-medium text-emerald-700">Na tomto zariadení zapnuté</span>
+              <span className="font-medium text-ok-600">Na tomto zariadení zapnuté</span>
               <Button type="button" variant="secondary" disabled={pending} onClick={disable}>Vypnúť na tomto zariadení</Button>
               <Button type="button" variant="secondary" disabled={pending} onClick={() => start(async () => setState(await sendTestPush()))}>
                 Poslať skúšobnú
@@ -104,7 +104,7 @@ export function PushDeviceToggle({ publicKey, devices }: { publicKey: string | n
           ) : (
             <Button type="button" disabled={pending || permission === "denied"} onClick={enable}>Zapnúť na tomto zariadení</Button>
           )}
-          {permission === "denied" && <span className="text-red-700">Notifikácie sú v prehliadači zablokované pre túto stránku.</span>}
+          {permission === "denied" && <span className="text-crit-600">Notifikácie sú v prehliadači zablokované pre túto stránku.</span>}
         </div>
       )}
       {devices.length > 0 && (

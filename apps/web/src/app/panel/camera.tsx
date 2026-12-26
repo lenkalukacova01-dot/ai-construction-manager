@@ -47,7 +47,7 @@ export function Camera({ title, onDone, onCancel }: { title: string; onDone: (ph
         <div className="flex flex-col items-center gap-6 text-center">
           <CameraOff size={72} className="text-slate-400" aria-hidden />
           <p className="max-w-md text-xl text-slate-600">Kamera nefunguje alebo nie je povolená. Záznam sa uloží bez fotografie.</p>
-          <BigButton tone="navy" onClick={() => onDone(null)}>Pokračovať bez fotky</BigButton>
+          <BigButton tone="dark" onClick={() => onDone(null)}>Pokračovať bez fotky</BigButton>
         </div>
       ) : (
         <div className="relative overflow-hidden rounded-3xl bg-navy-950 shadow-lg">

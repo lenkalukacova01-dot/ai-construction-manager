@@ -1,3 +1,4 @@
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
@@ -10,9 +11,9 @@ export const metadata: Metadata = { title: "Ekonomika projektu" };
 
 function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "ok" | "warn" | "crit" }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
       <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className={cx("mt-1 text-xl font-bold tabular-nums", tone === "crit" ? "text-crit-600" : tone === "warn" ? "text-warn-600" : "text-navy-900")}>{value}</p>
+      <p className={cx("mt-1 text-base font-bold tabular-nums sm:text-xl", tone === "crit" ? "text-crit-600" : tone === "warn" ? "text-warn-600" : "text-slate-900")}>{value}</p>
       {sub && <p className="mt-0.5 text-xs text-slate-500">{sub}</p>}
     </div>
   );
@@ -34,7 +35,7 @@ export default async function EconomicsPage({ params }: { params: Promise<{ id: 
       {ind.contract_value === null && <Alert tone="warn">Projekt nemá zadanú zmluvnú cenu, preto nie je možné vypočítať maržu.</Alert>}
       {ind.changes && ind.changes.approved_count > 0 && (
         <Card title={`Schválené zmenové listy (${ind.changes.approved_count})`}>
-          <div className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 text-sm xl:grid-cols-4">
             <div><div className="text-slate-500">Zmluvná cena so zmenami</div><div className="text-lg font-semibold tabular-nums">{formatMoney(ind.revised_contract_value ?? null, cur)}</div>
               <div className="text-xs text-slate-500">zmeny {formatMoney(ind.changes.approved_price, cur)}</div></div>
             <div><div className="text-slate-500">Plánované náklady so zmenami</div><div className="text-lg font-semibold tabular-nums">{formatMoney(ind.revised_planned_cost ?? null, cur)}</div>
@@ -49,7 +50,7 @@ export default async function EconomicsPage({ params }: { params: Promise<{ id: 
           )}
         </Card>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi label="Zmluvná cena" value={formatMoney(ind.contract_value, cur)}
           sub={ind.contract_vs_budget_price !== null ? `Rozdiel oproti cene rozpočtu: ${formatMoney(ind.contract_vs_budget_price, cur)}` : undefined} />
         <Kpi label={`Plánované náklady${ind.approved_budget_version ? ` (rozpočet v${ind.approved_budget_version})` : ""}`} value={formatMoney(ind.planned_cost, cur)} />
@@ -75,8 +76,8 @@ export default async function EconomicsPage({ params }: { params: Promise<{ id: 
             <tbody className="divide-y divide-slate-100">
               {COST_TYPES.map((t) => (
                 <tr key={t}><td className="py-2">{COST_TYPE_LABEL[t]}</td>
-                  <td className="py-2 text-right tabular-nums">{formatMoney(ind.by_cost_type[t].planned_cost, cur)}</td>
-                  <td className="py-2 text-right tabular-nums">{formatMoney(ind.by_cost_type[t].actual_cost, cur)}</td></tr>
+                  <td className="py-2 pl-3 text-right tabular-nums">{formatMoney(ind.by_cost_type[t].planned_cost, cur)}</td>
+                  <td className="py-2 pl-3 text-right tabular-nums">{formatMoney(ind.by_cost_type[t].actual_cost, cur)}</td></tr>
               ))}
             </tbody>
           </table>
@@ -98,12 +99,12 @@ export default async function EconomicsPage({ params }: { params: Promise<{ id: 
       <Card title="Plán a skutočnosť po položkách">
         {ind.items.length === 0 ? <p className="text-sm text-slate-500">Zatiaľ nie sú dáta.</p> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
+            <table {...cardTable("t2 w-full min-w-[640px] text-sm", "Kód", "Názov", "+Plán", "+Skutočnosť", "Odchýlka", "Čerpanie")}>
               <thead><tr className="text-left text-xs uppercase text-slate-500">
                 <th className="py-2 pr-3">Kód</th><th className="py-2 pr-3">Názov</th><th className="py-2 pr-3 text-right">Plán</th>
                 <th className="py-2 pr-3 text-right">Skutočnosť</th><th className="py-2 pr-3 text-right">Odchýlka</th><th className="py-2 text-right">Čerpanie</th>
               </tr></thead>
-              <tbody className="divide-y divide-slate-100">
+              <Rows className="divide-y divide-slate-100">
                 {ind.items.map((i) => (
                   <tr key={i.code}>
                     <td className="py-2 pr-3 font-mono text-xs">{i.code}</td>
@@ -114,7 +115,7 @@ export default async function EconomicsPage({ params }: { params: Promise<{ id: 
                     <td className="py-2 text-right tabular-nums">{formatPct(i.consumption_pct)}</td>
                   </tr>
                 ))}
-              </tbody>
+              </Rows>
             </table>
           </div>
         )}

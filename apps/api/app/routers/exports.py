@@ -6,12 +6,12 @@ from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..invoice_pdf import _n
 from ..mrp_xml import build as build_mrp
 from ..mrp_xml import doc_number
@@ -87,7 +87,7 @@ async def _log(conn: AsyncConnection, org_id: UUID, what: str, details: dict) ->
 @router.get("/organizations/{org_id}/invoices.xlsx", summary="Faktúry v Exceli (rovnaké filtre ako zoznam)", response_class=Response)
 async def invoices_xlsx(
     org_id: UUID,
-    conn: AsyncConnection = Depends(user_db),
+    conn: AsyncConnection = USER_DB,
     project_id: UUID | None = None,
     direction: Direction | None = None,
     status: InvoiceStatus | None = None,
@@ -111,7 +111,7 @@ async def invoices_xlsx(
 
 @router.get("/organizations/{org_id}/cash-flow.xlsx", summary="Cash flow v Exceli", response_class=Response)
 async def cash_flow_xlsx(
-    org_id: UUID, date_from: date, date_to: date, project_id: UUID | None = None, conn: AsyncConnection = Depends(user_db)
+    org_id: UUID, date_from: date, date_to: date, project_id: UUID | None = None, conn: AsyncConnection = USER_DB
 ) -> Response:
     await _org_member(conn, org_id)
     cf = await cash_flow(org_id, date_from, date_to, project_id, conn)
@@ -143,7 +143,7 @@ async def cash_flow_xlsx(
 
 @router.get("/organizations/{org_id}/accountant-package", summary="Mesačný balík pre účtovníčku (ZIP)", response_class=Response)
 async def accountant_package(
-    org_id: UUID, month: str = Query(..., pattern=MONTH), pdf: bool = True, conn: AsyncConnection = Depends(user_db)
+    org_id: UUID, month: str = Query(..., pattern=MONTH), pdf: bool = True, conn: AsyncConnection = USER_DB
 ) -> Response:
     await _org_member(conn, org_id)
     if not await _has(conn, org_id, "invoice.read.all"):

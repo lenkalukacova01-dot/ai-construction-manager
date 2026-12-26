@@ -7,13 +7,13 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from fastapi import APIRouter, HTTPException, Path, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field, model_validator
 
 from .. import storage
-from ..deps import anon_db, user_db
+from ..deps import ANON_DB, USER_DB
 from ..schemas import StrictModel
 from .passport import _public_image
 from .portal import TOKEN, NewLink, PublicActivity, PublicDoc, _guard, _rows
@@ -98,7 +98,7 @@ class SupplierLinkIn(StrictModel):
 
 @router.get("/projects/{project_id}/supplier-portal", response_model=SupplierPortal, summary="Portál subdodávateľa: firmy, obsah a odkazy")
 async def get_supplier_portal(
-    project_id: UUID, supplier_id: UUID | None = Query(None), conn: AsyncConnection = Depends(user_db)
+    project_id: UUID, supplier_id: UUID | None = Query(None), conn: AsyncConnection = USER_DB
 ) -> SupplierPortal:
     await _guard(conn, project_id)
     may = await (await conn.execute("SELECT core.has_project_permission(%s, 'purchase.read') AS ok", [project_id])).fetchone()
@@ -193,13 +193,13 @@ async def get_supplier_portal(
 
 
 @router.post("/projects/{project_id}/supplier-portal/{supplier_id}/items", status_code=204, summary="Pridať dokument alebo činnosť")
-async def add_item(project_id: UUID, supplier_id: UUID, body: ItemIn, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def add_item(project_id: UUID, supplier_id: UUID, body: ItemIn, conn: AsyncConnection = USER_DB) -> Response:
     await conn.execute("SELECT portal.add_supplier_item(%s, %s, %s, %s)", [project_id, supplier_id, body.document_id, body.activity_id])
     return Response(status_code=204)
 
 
 @router.delete("/supplier-portal-items/{item_id}", status_code=204, summary="Odobrať dokument alebo činnosť")
-async def remove_item(item_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def remove_item(item_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await conn.execute("SELECT portal.remove_supplier_item(%s)", [item_id])
     return Response(status_code=204)
 
@@ -207,7 +207,7 @@ async def remove_item(item_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 @router.post(
     "/projects/{project_id}/supplier-portal/{supplier_id}/links", response_model=NewLink, status_code=201, summary="Nový odkaz pre firmu"
 )
-async def create_link(project_id: UUID, supplier_id: UUID, body: SupplierLinkIn, conn: AsyncConnection = Depends(user_db)) -> NewLink:
+async def create_link(project_id: UUID, supplier_id: UUID, body: SupplierLinkIn, conn: AsyncConnection = USER_DB) -> NewLink:
     row = await (
         await conn.execute(
             "SELECT * FROM portal.create_supplier_link(%s, %s, %s, %s, %s)",
@@ -285,14 +285,14 @@ class AnswerIn(StrictModel):
 
 
 @router.get("/public/supplier-portals/{token}", response_model=PublicSupplierPortal, summary="Portál subdodávateľa cez odkaz")
-async def public_portal(token: str = TOKEN, conn: AsyncConnection = Depends(anon_db)) -> PublicSupplierPortal:
+async def public_portal(token: str = TOKEN, conn: AsyncConnection = ANON_DB) -> PublicSupplierPortal:
     row = await (await conn.execute("SELECT portal.supplier_view(%s) AS j", [token])).fetchone()
     return PublicSupplierPortal(**row["j"])
 
 
 @router.get("/public/supplier-portals/{token}/files/{item_id}", summary="Zmenšená fotka nedostatku alebo krátkodobý odkaz na dokument")
 async def public_file(
-    item_id: UUID, token: str = TOKEN, size: str = Query("full", pattern="^(thumb|full)$"), conn: AsyncConnection = Depends(anon_db)
+    item_id: UUID, token: str = TOKEN, size: str = Query("full", pattern="^(thumb|full)$"), conn: AsyncConnection = ANON_DB
 ):
     f = await (await conn.execute("SELECT * FROM portal.supplier_file(%s, %s)", [token, item_id])).fetchone()
     if f is None:
@@ -310,7 +310,7 @@ async def public_answer(
     body: AnswerIn,
     token: str = TOKEN,
     kind: str = Path(pattern="^(purchase_order|quality_issue)$"),
-    conn: AsyncConnection = Depends(anon_db),
+    conn: AsyncConnection = ANON_DB,
 ) -> Response:
     await conn.execute(
         "SELECT portal.supplier_answer(%s, %s, %s, %s, %s, %s, %s)",

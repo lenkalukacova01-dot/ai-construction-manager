@@ -26,7 +26,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
     <>
       <PageHeader title="Upozornenia" subtitle={box.unread ? `Neprečítané: ${box.unread}` : "Všetko prečítané"}
         actions={box.unread > 0 ? (
-          <form action={markAllRead}><button className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50">Označiť všetko ako prečítané</button></form>
+          <form action={markAllRead}><button className="min-h-11 rounded-lg border border-slate-300 bg-surface px-4 text-sm font-semibold hover:bg-slate-50">Označiť všetko ako prečítané</button></form>
         ) : undefined} />
       <Card title={
         <span className="flex gap-3 text-sm font-normal">

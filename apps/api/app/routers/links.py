@@ -7,13 +7,13 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 import psycopg
-from fastapi import APIRouter, Depends, File, HTTPException, Path, Response, UploadFile
+from fastapi import APIRouter, File, HTTPException, Path, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from ..bank_statement import Movement, StatementError, parse_camt053
-from ..deps import anon_db, user_db
+from ..deps import ANON_DB, USER_DB
 from ..protocol_pdf import build_schedule_ics
 from ..schemas import StrictModel
 from ..schemas_finance import Money
@@ -87,7 +87,7 @@ async def _change_links(conn: AsyncConnection, co_id: UUID) -> tuple:
 
 
 @router.get("/change-orders/{co_id}/links", response_model=ChangeLinks, summary="Kam sa schválený zmenový list premietol")
-async def change_links(co_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ChangeLinks:
+async def change_links(co_id: UUID, conn: AsyncConnection = USER_DB) -> ChangeLinks:
     return (await _change_links(conn, co_id))[1]
 
 
@@ -108,7 +108,7 @@ async def _linkable(conn: AsyncConnection, co_id: UUID, permission: str):
 @router.post(
     "/change-orders/{co_id}/schedule", response_model=ChangeLinks, status_code=201, summary="Pridať schválenú zmenu do harmonogramu"
 )
-async def change_to_schedule(co_id: UUID, body: ScheduleIn, conn: AsyncConnection = Depends(user_db)) -> ChangeLinks:
+async def change_to_schedule(co_id: UUID, body: ScheduleIn, conn: AsyncConnection = USER_DB) -> ChangeLinks:
     if body.end_date < body.start_date:
         raise HTTPException(422, "Koniec činnosti nemôže byť pred začiatkom.")
     c, links, org = await _linkable(conn, co_id, "schedule.manage")
@@ -125,7 +125,7 @@ async def change_to_schedule(co_id: UUID, body: ScheduleIn, conn: AsyncConnectio
 @router.post(
     "/change-orders/{co_id}/invoice", response_model=ChangeLinks, status_code=201, summary="Návrh vydanej faktúry zo schválenej zmeny"
 )
-async def change_to_invoice(co_id: UUID, body: InvoiceIn, conn: AsyncConnection = Depends(user_db)) -> ChangeLinks:
+async def change_to_invoice(co_id: UUID, body: InvoiceIn, conn: AsyncConnection = USER_DB) -> ChangeLinks:
     c, links, org = await _linkable(conn, co_id, "invoice.write")
     if links.invoice:
         raise HTTPException(409, "Zmenový list už je vo vydanej faktúre.")
@@ -281,7 +281,7 @@ async def _payer(conn: AsyncConnection, org_id: UUID) -> None:
 @router.post(
     "/organizations/{org_id}/bank-statement", response_model=Statement, summary="Načítať bankový výpis a navrhnúť úhrady (nič neuloží)"
 )
-async def read_statement(org_id: UUID, file: UploadFile = File(...), conn: AsyncConnection = Depends(user_db)) -> Statement:
+async def read_statement(org_id: UUID, file: UploadFile = File(...), conn: AsyncConnection = USER_DB) -> Statement:
     await _payer(conn, org_id)
     data = await file.read(MAX_STATEMENT + 1)
     if len(data) > MAX_STATEMENT:
@@ -328,7 +328,7 @@ async def read_statement(org_id: UUID, file: UploadFile = File(...), conn: Async
 
 
 @router.post("/organizations/{org_id}/bank-statement/payments", response_model=ImportResult, summary="Zapísať potvrdené úhrady z výpisu")
-async def save_payments(org_id: UUID, body: PaymentsIn, conn: AsyncConnection = Depends(user_db)) -> ImportResult:
+async def save_payments(org_id: UUID, body: PaymentsIn, conn: AsyncConnection = USER_DB) -> ImportResult:
     await _payer(conn, org_id)
     saved, errors = 0, []
     for r in body.rows:
@@ -367,7 +367,7 @@ class Absence(BaseModel):
 @router.get(
     "/projects/{project_id}/schedule/absences", response_model=list[Absence], summary="Kedy zodpovední počas svojich činností chýbajú"
 )
-async def absences(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Absence]:
+async def absences(project_id: UUID, conn: AsyncConnection = USER_DB) -> list[Absence]:
     return [Absence(**r) for r in await (await conn.execute("SELECT * FROM schedule.absences(%s)", [project_id])).fetchall()]
 
 
@@ -379,7 +379,7 @@ class CalendarLink(BaseModel):
 
 
 @router.get("/projects/{project_id}/schedule/calendar-link", response_model=CalendarLink, summary="Môj odkaz na odber harmonogramu")
-async def calendar_link(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> CalendarLink:
+async def calendar_link(project_id: UUID, conn: AsyncConnection = USER_DB) -> CalendarLink:
     r = await (
         await conn.execute(
             "SELECT last_accessed_at FROM schedule.calendar_links WHERE project_id = %s AND user_id = auth.uid()", [project_id]
@@ -394,13 +394,13 @@ async def calendar_link(project_id: UUID, conn: AsyncConnection = Depends(user_d
     status_code=201,
     summary="Vytvoriť odkaz na odber (starý prestane platiť)",
 )
-async def create_calendar_link(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> CalendarLink:
+async def create_calendar_link(project_id: UUID, conn: AsyncConnection = USER_DB) -> CalendarLink:
     r = await (await conn.execute("SELECT schedule.create_calendar_link(%s) AS t", [project_id])).fetchone()
     return CalendarLink(active=True, token=r["t"])
 
 
 @router.delete("/projects/{project_id}/schedule/calendar-link", status_code=204, summary="Zrušiť odber")
-async def delete_calendar_link(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_calendar_link(project_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await conn.execute("DELETE FROM schedule.calendar_links WHERE project_id = %s AND user_id = auth.uid()", [project_id])
     return Response(status_code=204)
 
@@ -423,7 +423,7 @@ class Feed(BaseModel):
 
 
 @router.get("/public/calendars/{token}", summary="Harmonogram na odber v kalendári", response_class=Response)
-async def calendar_feed(token: str = Path(..., pattern=r"^[0-9a-f]{64}$"), conn: AsyncConnection = Depends(anon_db)) -> Response:
+async def calendar_feed(token: str = Path(..., pattern=r"^[0-9a-f]{64}$"), conn: AsyncConnection = ANON_DB) -> Response:
     r = await (await conn.execute("SELECT schedule.calendar_feed(%s) AS f", [token])).fetchone()
     feed = Feed(**r["f"])
     return Response(

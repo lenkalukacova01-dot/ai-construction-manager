@@ -36,13 +36,13 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
         <label className="text-xs text-slate-500">Stavba<Select name="project" defaultValue={project ?? ""} className="mt-0.5 w-52"><option value="">Všetky</option>{sites.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</Select></label>
         {people.length > 0 && <label className="text-xs text-slate-500">Pracovník<Select name="employee" defaultValue={employee ?? ""} className="mt-0.5 w-52"><option value="">Všetci</option>{people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</Select></label>}
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="attention" value="1" defaultChecked={attention} /> Iba s chybou</label>
-        <button className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50">Zobraziť</button>
+        <button className="min-h-11 rounded-lg border border-slate-300 bg-surface px-4 text-sm font-semibold hover:bg-slate-50">Zobraziť</button>
       </form>
       <div className="grid gap-6 2xl:grid-cols-4">
         <Card className={o.can_correct ? "2xl:col-span-3" : "2xl:col-span-4"} title={`${attention ? "Smeny s chybou" : `${formatDate(from)} – ${formatDate(to)}`} · ${shifts.length}`}
           actions={<span className="flex gap-4 text-sm font-semibold text-accent-700"><a className="hover:underline" href={report("pdf")}>Evidencia {month} PDF</a><a className="hover:underline" href={report("xlsx")}>Excel</a></span>}>
-          {shifts.length === 0 ? <EmptyState title={attention ? "Žiadna smena nepotrebuje opravu" : "V tomto období nie sú smeny"} /> : (
-            <Table head={["Deň", "Pracovník", "Stavba", "Príchod", "Odchod", ">Prestávka", ">Odpracované", "Stav"]} min={860}>
+          {shifts.length === 0 ? <EmptyState title={attention ? "Žiadna smena nepotrebuje opravu" : "V tomto období nie sú smeny"} text={attention ? undefined : "Skúste zmeniť obdobie alebo stavbu."} /> : (
+            <Table head={["!Deň", "Pracovník", "!Stavba", "Príchod", "Odchod", ">Prestávka", "!>Odpracované", "!Stav"]} min={860} title={1}>
               {shifts.map((s) => (
                 <tr key={s.id}>
                   <Td className="whitespace-nowrap"><Link className="font-medium text-accent-700 hover:underline" href={`/attendance/shifts/${s.id}`}>{formatDate(s.work_date)}</Link></Td>
@@ -53,7 +53,7 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
                     {s.corrected && <Badge>Opravené</Badge>}</span></Td>
                 </tr>
               ))}
-              <tr className="font-semibold"><Td colSpan={6}>Spolu</Td><Td r>{hm(minutes)}</Td><Td /></tr>
+              <tr className="total font-semibold"><Td colSpan={6}>Spolu</Td><Td r data-label="Odpracované">{hm(minutes)}</Td><Td /></tr>
             </Table>
           )}
         </Card>

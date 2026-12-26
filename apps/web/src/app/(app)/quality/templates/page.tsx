@@ -5,6 +5,7 @@ import { getActiveMembership } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { INSPECTION_KIND_LABEL, type Template } from "@/lib/types-quality";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { TemplateForm } from "@/components/quality-forms";
 import { archiveTemplate } from "../../quality-actions";
@@ -31,7 +32,7 @@ export default async function TemplatesPage() {
             </Card>
           ))}
         </div>
-        <Card title="Nová šablóna"><TemplateForm orgId={m.organization_id} /></Card>
+        <ActionCard title="Nová šablóna"><TemplateForm orgId={m.organization_id} /></ActionCard>
       </div>
     </>
   );

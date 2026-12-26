@@ -6,7 +6,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
@@ -14,7 +14,7 @@ from .. import ai_photos as ap
 from .. import ai_providers, storage
 from ..ai_documents import parse_model_json
 from ..config import get_settings
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 from ..schemas_quality import Severity
 from .ai import _log, _settings_row
@@ -105,7 +105,7 @@ async def _photo(conn: AsyncConnection, photo_id: UUID) -> dict:
 
 
 @router.get("/diary-photos/{photo_id}/ai", response_model=PhotoInfo, summary="Fotka a jej AI analýzy")
-async def photo_info(photo_id: UUID, conn: AsyncConnection = Depends(user_db)) -> PhotoInfo:
+async def photo_info(photo_id: UUID, conn: AsyncConnection = USER_DB) -> PhotoInfo:
     p = await _photo(conn, photo_id)
     perms = await _perms(conn, p["organization_id"])
     s = await _settings_row(conn, p["organization_id"])
@@ -119,7 +119,7 @@ async def photo_info(photo_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 
 @router.post("/diary-photos/{photo_id}/ai-analysis", response_model=PhotoAnalysis, status_code=201, summary="Analyzovať fotku pomocou AI")
-async def analyze_photo(photo_id: UUID, conn: AsyncConnection = Depends(user_db)):
+async def analyze_photo(photo_id: UUID, conn: AsyncConnection = USER_DB):
     p = await _photo(conn, photo_id)
     org = p["organization_id"]
     if "ai.use" not in await _perms(conn, org):
@@ -190,7 +190,7 @@ async def _finding(conn: AsyncConnection, finding_id: UUID) -> dict:
 
 
 @router.patch("/ai-photo-findings/{finding_id}", response_model=PhotoAnalysis, summary="Potvrdiť alebo zamietnuť návrh AI z fotky")
-async def decide(finding_id: UUID, body: Decision, conn: AsyncConnection = Depends(user_db)) -> PhotoAnalysis:
+async def decide(finding_id: UUID, body: Decision, conn: AsyncConnection = USER_DB) -> PhotoAnalysis:
     f = await _finding(conn, finding_id)
     cur = await conn.execute("UPDATE ai.photo_findings SET status = %s WHERE id = %s", [body.status, finding_id])
     if cur.rowcount != 1:
@@ -207,7 +207,7 @@ class IssueFromFinding(StrictModel):
 
 @router.post("/ai-photo-findings/{finding_id}/issue", response_model=PhotoAnalysis, status_code=201,
              summary="Zapísať nedostatok z potvrdeného návrhu AI")
-async def issue_from_finding(finding_id: UUID, body: IssueFromFinding, conn: AsyncConnection = Depends(user_db)) -> PhotoAnalysis:
+async def issue_from_finding(finding_id: UUID, body: IssueFromFinding, conn: AsyncConnection = USER_DB) -> PhotoAnalysis:
     from ..schemas_quality import IssueIn
     from .quality import create_issue
 

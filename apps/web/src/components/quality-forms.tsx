@@ -123,7 +123,7 @@ export function EditInspectionForm({ ins }: { ins: InspectionDetail }) {
 }
 
 const RESULT_STYLE: Record<ItemResult, string> = {
-  ok: "bg-green-600 text-white ring-green-600", nok: "bg-red-600 text-white ring-red-600", na: "bg-slate-600 text-white ring-slate-600",
+  ok: "bg-green-600 text-white ring-green-600", nok: "bg-red-600 text-white ring-red-600", na: "bg-navy-700 text-white ring-slate-600",
 };
 
 /** Vyhodnotenie jednej položky: tri veľké tlačidlá (vhodné na mobil) a poznámka. */
@@ -139,7 +139,7 @@ export function ItemEvaluation({ item }: { item: Item }) {
           <button key={r} type="submit" name="result" value={r} aria-pressed={item.result === r}
             onClick={() => { if (r === "nok") setNote(true); }}
             className={cx("min-h-10 rounded-lg px-3 text-sm font-semibold ring-1",
-              item.result === r ? RESULT_STYLE[r] : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50")}>
+              item.result === r ? RESULT_STYLE[r] : "bg-surface text-slate-700 ring-slate-300 hover:bg-slate-50")}>
             {ITEM_RESULT_LABEL[r]}
           </button>
         ))}
@@ -374,7 +374,7 @@ export function QualityUpload({ target, targetId }: { target: "issue" | "inciden
 
   return (
     <div className="flex flex-col gap-1">
-      <label className={cx("inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg bg-white px-4 text-sm font-semibold text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50",
+      <label className={cx("inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg bg-surface px-4 text-sm font-semibold text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50",
         busy && "pointer-events-none opacity-60")}>
         {busy ?? "Pridať fotky / PDF"}
         <input ref={input} type="file" multiple className="sr-only" accept={TYPES.join(",")} disabled={!!busy}

@@ -1,3 +1,4 @@
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,6 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/i18n";
 import { CO_REASON_LABEL, CO_STATUS_LABEL, CO_STATUS_TONE, STEP_STATUS_LABEL, type ChangeDetail } from "@/lib/types-changes";
 import { Alert, Badge, Card } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { ChangeLineForm, ChangeStepWithText, EditChangeForm } from "@/components/change-forms";
 import { changeStep, deleteChange, deleteChangeLine } from "../../../../changes-actions";
@@ -59,12 +61,12 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
           <Card title="Položky" actions={<span className="text-sm text-slate-600">Zmena spolu bez DPH <strong>{formatMoney(c.total_net, cur)}</strong></span>}>
             {c.lines.length === 0 ? <p className="text-sm text-slate-500">Bez položiek{c.days_extension ? " – iba zmena termínu" : ""}.</p> : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] text-sm">
+                <table {...cardTable("w-full min-w-[600px] text-sm", "Popis", "!Množstvo", "Cena/MJ", "!Spolu", ...(edit ? [""] : []))}>
                   <thead><tr className="text-left text-xs uppercase text-slate-500">
                     <th className="py-2 pr-3">Popis</th><th className="py-2 pr-3 text-right">Množstvo</th><th className="py-2 pr-3 text-right">Cena/MJ</th>
                     <th className="py-2 pr-3 text-right">Spolu</th>{edit && <th />}
                   </tr></thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <Rows className="divide-y divide-slate-100">
                     {c.lines.map((l) => (
                       <tr key={l.id}>
                         <td className="py-2 pr-3">{l.description}{l.budget_code && <div className="text-xs text-slate-500">rozpočet {l.budget_code}</div>}
@@ -75,7 +77,7 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
                         {edit && <td className="py-1"><ActionButton action={deleteChangeLine} fields={{ line_id: l.id }} variant="ghost" confirm="Odstrániť položku?">Odstrániť</ActionButton></td>}
                       </tr>
                     ))}
-                  </tbody>
+                  </Rows>
                   <tfoot className="border-t border-slate-200">
                     <tr><td colSpan={3} className="py-1 pr-3 text-right text-slate-500">Práce naviac</td><td className="py-1 pr-3 text-right tabular-nums">{formatMoney(more, cur)}</td></tr>
                     <tr><td colSpan={3} className="py-1 pr-3 text-right text-slate-500">Menej práce</td><td className="py-1 pr-3 text-right tabular-nums text-crit-600">{formatMoney(less, cur)}</td></tr>
@@ -147,7 +149,7 @@ export default async function ChangePage({ params }: { params: Promise<{ id: str
             </div>
             {c.status === "submitted" && !c.can_decide && <p className="mt-3 text-xs text-slate-500">Aktuálny krok „{c.current_step}“ schvaľuje osoba s príslušnou rolou – nie autor a nie ten, kto už v tomto kole schválil iný krok.</p>}
           </Card>
-          {edit && <Card title="Pridať položku"><ChangeLineForm coId={c.id} currency={cur} /></Card>}
+          {edit && <ActionCard title="Pridať položku"><ChangeLineForm coId={c.id} currency={cur} /></ActionCard>}
           {edit && <Card title="Upraviť zmenový list"><EditChangeForm co={c} /></Card>}
         </div>
       </div>

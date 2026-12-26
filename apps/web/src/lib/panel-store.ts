@@ -1,4 +1,5 @@
-import type { EventKind, PanelEventResult, PanelRefusal, PanelState } from "./types-panel";
+import { openStore } from "./idb";
+import type { EventKind, PanelEventResult, PanelLogo, PanelRefusal, PanelState } from "./types-panel";
 
 /** Úložisko v tablete: posledný zoznam pracovníkov a záznamy čakajúce na odoslanie. PIN sa ukladá iba zašifrovaný kľúčom servera. */
 export type Queued = {
@@ -6,27 +7,12 @@ export type Queued = {
   body: { id: string; employee_id: string; kind: EventKind; project_id: string; to_project_id?: string; occurred_at: string; pin_enc?: string };
 };
 
-let opened: Promise<IDBDatabase> | null = null;
-function db(): Promise<IDBDatabase> {
-  return (opened ??= new Promise((resolve, reject) => {
-    const r = indexedDB.open("acm-panel", 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("kv"); r.result.createObjectStore("queue", { keyPath: "id" }); };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => { opened = null; reject(r.error); };
-  }));
-}
-async function tx<T>(store: "kv" | "queue", mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const d = await db();
-  return new Promise((resolve, reject) => {
-    const t = d.transaction(store, mode);
-    const r = run(t.objectStore(store));
-    t.oncomplete = () => resolve(r.result);
-    t.onerror = t.onabort = () => reject(t.error);
-  });
-}
+const tx = openStore("acm-panel");
 export const loadState = () => tx<PanelState | undefined>("kv", "readonly", (s) => s.get("state"));
 export const saveState = (v: PanelState) => tx("kv", "readwrite", (s) => s.put(v, "state"));
-export const dropState = () => tx("kv", "readwrite", (s) => s.delete("state"));
+export const loadLogo = () => tx<PanelLogo | undefined>("kv", "readonly", (s) => s.get("logo"));
+const saveLogo = (v: PanelLogo) => tx("kv", "readwrite", (s) => s.put(v, "logo"));
+export const dropState = () => tx("kv", "readwrite", (s) => { s.delete("logo"); return s.delete("state"); });
 export const loadQueue = async () => (await tx<Queued[]>("queue", "readonly", (s) => s.getAll())).sort((a, b) => a.created_at.localeCompare(b.created_at));
 export const putItem = (v: Queued) => tx("queue", "readwrite", (s) => s.put(v));
 export const dropItem = (id: string) => tx("queue", "readwrite", (s) => s.delete(id));
@@ -54,6 +40,15 @@ export async function encryptPin(publicKey: string, eventId: string, pin: string
   const key = await crypto.subtle.importKey("spki", der, { name: "RSA-OAEP", hash: "SHA-256" }, false, ["encrypt"]);
   const out = await crypto.subtle.encrypt({ name: "RSA-OAEP" }, key, new TextEncoder().encode(JSON.stringify({ event_id: eventId, pin })));
   return btoa(String.fromCharCode(...new Uint8Array(out)));
+}
+
+/** Logo firmy z aplikácie. Obrázok sa sťahuje iba po zmene, bez signálu ostáva posledný. */
+export async function refreshLogo(): Promise<PanelLogo | undefined> {
+  const old = await loadLogo().catch(() => undefined);
+  const r = await call<PanelLogo>("logo", { known: old?.image ? old.version : null });
+  const next = { ...r, image: r.image ?? (r.version && r.version === old?.version ? old.image : null) };
+  await saveLogo(next).catch(() => undefined);
+  return next;
 }
 
 /** Čo ukáže zoznam po zázname, ktorý server ešte nepotvrdil. */

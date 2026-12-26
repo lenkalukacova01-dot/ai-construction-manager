@@ -34,7 +34,7 @@ export default async function PhotosPage({ searchParams }: { searchParams: Promi
         <label className="text-xs text-slate-500">Do<Input type="date" name="to" defaultValue={to} className="mt-0.5" /></label>
         <label className="text-xs text-slate-500">Stavba<Select name="project" defaultValue={project ?? ""} className="mt-0.5 w-52"><option value="">Všetky</option>{sites.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</Select></label>
         {people.length > 0 && <label className="text-xs text-slate-500">Pracovník<Select name="employee" defaultValue={employee ?? ""} className="mt-0.5 w-52"><option value="">Všetci</option>{people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</Select></label>}
-        <button className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50">Zobraziť</button>
+        <button className="min-h-11 rounded-lg border border-slate-300 bg-surface px-4 text-sm font-semibold hover:bg-slate-50">Zobraziť</button>
       </form>
       <Card title={list.total ? `Uložené fotky: ${list.total} · ${formatBytes(list.total_bytes)}` : "Uložené fotky"}>
         <PhotoTable key={`${page}-${from}-${to}-${project}-${employee}`} orgId={org} photos={list.items} canDelete={list.can_delete} />

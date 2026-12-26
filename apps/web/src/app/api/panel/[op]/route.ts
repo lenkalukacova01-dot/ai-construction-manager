@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 const COOKIE = "acm_panel";
-const OPS = new Set(["pair", "state", "events", "photos", "my", "actions"]);
+const OPS = new Set(["pair", "state", "logo", "events", "photos", "my", "actions"]);
 const MAX = 4.2 * 1024 * 1024;
 const noStore = { "Cache-Control": "no-store" };
 const fail = (status: number, detail: string) => NextResponse.json({ detail }, { status, headers: noStore });

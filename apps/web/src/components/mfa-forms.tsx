@@ -35,7 +35,7 @@ export function EnrollTotp({ next }: { next?: string }) {
         </ol>
         {/* QR kód vracia Supabase ako SVG v data: URL. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={state.qr} alt="QR kód pre autentifikačnú aplikáciu" width={200} height={200} className="mx-auto rounded-lg border border-slate-200 bg-white p-2" />
+        <img src={state.qr} alt="QR kód pre autentifikačnú aplikáciu" width={200} height={200} className="mx-auto rounded-lg border border-slate-200 p-2 bg-white" />
         <p className="text-center text-xs text-slate-500">
           Kľúč na ručné zadanie: <code className="select-all break-all rounded bg-slate-100 px-1 py-0.5 font-mono text-slate-800">{state.secret}</code>
         </p>

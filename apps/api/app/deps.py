@@ -25,3 +25,9 @@ async def anon_db(request: Request) -> AsyncIterator[AsyncConnection]:
     )
     async with anon_transaction(meta) as conn:
         yield conn
+
+
+# scope="function": transakcia sa potvrdí skôr, než odíde odpoveď. S predvoleným rozsahom by klient dostal úspech ešte pred zápisom
+# a hneď ďalšia požiadavka by nový údaj nenašla. Endpointy preto používajú iba tieto dve závislosti.
+USER_DB = Depends(user_db, scope="function")
+ANON_DB = Depends(anon_db, scope="function")

@@ -1,9 +1,11 @@
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { formatDate, formatNumber } from "@/lib/i18n";
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_STATUS_TONE, type Schedule } from "@/lib/types-schedule";
 import { Alert, Badge, Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { GanttChart } from "@/components/gantt-chart";
 import { ActivityEditor, ActivityForm, DependencyForm, PhaseForm } from "@/components/schedule-forms";
@@ -17,9 +19,9 @@ export const metadata: Metadata = { title: "Harmonogram stavby" };
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "crit" | "warn" }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+    <div className="rounded-lg border border-slate-200 bg-surface px-4 py-3">
       <p className="text-xs text-slate-500">{label}</p>
-      <p className={tone === "crit" ? "text-lg font-semibold text-crit-600" : tone === "warn" ? "text-lg font-semibold text-warn-600" : "text-lg font-semibold text-navy-900"}>{value}</p>
+      <p className={tone === "crit" ? "text-lg font-semibold text-crit-600" : tone === "warn" ? "text-lg font-semibold text-warn-600" : "text-lg font-semibold text-slate-900"}>{value}</p>
     </div>
   );
 }
@@ -100,7 +102,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
       {s.activities.length > 0 && (
         <Card title={`Činnosti (${s.activities.length})`}>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table {...cardTable("w-full text-sm", "Činnosť", "!Termín", "Dni", "Rezerva", "+Plnenie", "!Stav", "Zodpovedá", "Úlohy")}>
               <thead className="text-left text-xs text-slate-500">
                 <tr className="border-b border-slate-200">
                   <th className="py-2 pr-3 font-medium">Činnosť</th><th className="py-2 pr-3 font-medium">Termín</th>
@@ -109,7 +111,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
                   <th className="py-2 pr-3 font-medium">Zodpovedá</th><th className="py-2 font-medium">Úlohy</th>
                 </tr>
               </thead>
-              <tbody>
+              <Rows>
                 {s.activities.map((a) => (
                   <tr key={a.id} className="border-b border-slate-100 align-top">
                     <td className="py-2 pr-3">
@@ -141,7 +143,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
                     <td className="py-2 tabular-nums">{a.open_tasks || "—"}</td>
                   </tr>
                 ))}
-              </tbody>
+              </Rows>
             </table>
           </div>
         </Card>
@@ -150,7 +152,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
       {s.activities.length > 0 && <Card title="Odber v kalendári"><CalendarSubscription projectId={id} link={calendar} /></Card>}
 
       <div className="grid gap-6 xl:grid-cols-3">
-        {manage && <Card title="Nová činnosť"><ActivityForm projectId={id} phases={s.phases} people={people} /></Card>}
+        {manage && <ActionCard title="Nová činnosť"><ActivityForm projectId={id} phases={s.phases} people={people} /></ActionCard>}
         <Card title={`Nadväznosti (${s.dependencies.length})`}>
           {s.dependencies.length === 0 ? <p className="text-sm text-slate-500">Zatiaľ žiadne. Nadväznosť určuje, čo musí byť hotové skôr, než začne ďalšia činnosť.</p> : (
             <ul className="mb-4 divide-y divide-slate-100 text-sm">

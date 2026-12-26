@@ -92,7 +92,7 @@ export function PortalLinkForm({ projectId, canSign }: { projectId: string; canS
   return (
     <div className="flex flex-col gap-4">
       {url && state?.linkId && (
-        <div className="flex flex-col gap-3 rounded-lg border border-accent-600 bg-blue-50 p-3">
+        <div className="flex flex-col gap-3 rounded-lg border border-accent-600 bg-accent-50 p-3">
           <FormMessage state={state} />
           <div className="flex gap-2">
             <Input readOnly aria-label="Odkaz na portál" value={url} onFocus={(e) => e.currentTarget.select()} />

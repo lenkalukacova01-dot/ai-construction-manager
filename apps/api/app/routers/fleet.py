@@ -10,7 +10,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, File, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection, sql
 from psycopg.types.json import Jsonb
@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import gps, storage
 from ..config import get_settings as app_settings
-from ..deps import anon_db, user_db
+from ..deps import ANON_DB, USER_DB
 from ..schemas_fleet import (
     ActiveIn,
     AllocateIn,
@@ -124,7 +124,7 @@ def _period(date_from: date | None, date_to: date | None, default_days: int = 30
 # ------------------------------------------------------------ príjem GPS
 @router.post("/gps/ingest", summary="Príjem polôh z GPS zariadenia, telematiky (webhook) alebo mosta MQTT/TCP")
 async def ingest(request: Request, authorization: str | None = Header(None), x_device_token: str | None = Header(None),
-                 conn: AsyncConnection = Depends(anon_db)) -> Row:
+                 conn: AsyncConnection = ANON_DB) -> Row:
     token = (x_device_token or (authorization or "").removeprefix("Bearer ")).strip()
     if not token.startswith("gps_"):
         raise HTTPException(401, "Chýba token zariadenia (Authorization: Bearer gps_…).")
@@ -144,7 +144,7 @@ async def ingest(request: Request, authorization: str | None = Header(None), x_d
 
 
 @router.post("/fleet/devices/{device_id}/import", summary="Import histórie polôh z CSV")
-async def import_csv(device_id: UUID, file: UploadFile = File(...), conn: AsyncConnection = Depends(user_db)) -> Row:
+async def import_csv(device_id: UUID, file: UploadFile = File(...), conn: AsyncConnection = USER_DB) -> Row:
     content = await file.read(CSV_MAX_BYTES + 1)
     if len(content) > CSV_MAX_BYTES:
         raise HTTPException(422, "CSV môže mať najviac 4 MB.")
@@ -162,14 +162,14 @@ async def import_csv(device_id: UUID, file: UploadFile = File(...), conn: AsyncC
 
 # ------------------------------------------------------------ nastavenia, brány, zariadenia
 @router.get("/organizations/{org_id}/fleet/settings", summary="Pravidlá vozového parku a GPS sledovania")
-async def get_settings(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def get_settings(org_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     return await _one(conn, "SELECT s.*, EXISTS (SELECT 1 FROM fleet.notice_acks a WHERE a.organization_id = s.organization_id"
                             " AND a.user_id = auth.uid() AND a.notice_version = s.notice_version) AS acknowledged"
                             " FROM fleet.get_settings(%s) s", [org_id])
 
 
 @router.patch("/organizations/{org_id}/fleet/settings", summary="Zmeniť pravidlá GPS sledovania (GDPR) a hranice upozornení")
-async def update_settings(org_id: UUID, body: SettingsUpdate, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def update_settings(org_id: UUID, body: SettingsUpdate, conn: AsyncConnection = USER_DB) -> Row:
     await get_settings(org_id, conn)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     if not changes:
@@ -184,7 +184,7 @@ async def update_settings(org_id: UUID, body: SettingsUpdate, conn: AsyncConnect
 
 
 @router.post("/organizations/{org_id}/fleet/notice-ack", status_code=204, summary="Vodič potvrdí informáciu o spracúvaní polohy")
-async def ack_notice(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def ack_notice(org_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT fleet.ack_notice(%s)", [org_id])
 
 
@@ -197,24 +197,24 @@ FROM fleet.devices d LEFT JOIN fleet.vehicles v ON v.id = d.vehicle_id
 
 
 @router.get("/organizations/{org_id}/fleet/gateways", summary="Prepojenia s telematikou")
-async def list_gateways(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def list_gateways(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Row]:
     await _need(conn, org_id, "fleet.manage")
     return await _all(conn, GATEWAY_SELECT + " WHERE organization_id = %s ORDER BY name", [org_id])
 
 
 @router.post("/organizations/{org_id}/fleet/gateways", status_code=201, summary="Nové prepojenie (token sa zobrazí iba raz)")
-async def create_gateway(org_id: UUID, body: GatewayIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def create_gateway(org_id: UUID, body: GatewayIn, conn: AsyncConnection = USER_DB) -> Row:
     return await _one(conn, "SELECT * FROM fleet.create_gateway(%s, %s, %s)", [org_id, body.name, body.kind])
 
 
 @router.patch("/fleet/gateways/{gateway_id}", summary="Zapnúť alebo vypnúť prepojenie")
-async def update_gateway(gateway_id: UUID, body: ActiveIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def update_gateway(gateway_id: UUID, body: ActiveIn, conn: AsyncConnection = USER_DB) -> Row:
     await versioned_update(conn, ("fleet", "gateways"), gateway_id, body.version, {"is_active": body.is_active}, {"is_active"})
     return await _one(conn, GATEWAY_SELECT + " WHERE id = %s", [gateway_id])
 
 
 @router.get("/organizations/{org_id}/fleet/devices", summary="GPS zariadenia a ich stav")
-async def list_devices(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def list_devices(org_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     await _need(conn, org_id, "fleet.manage")
     return {"devices": await _all(conn, DEVICE_SELECT + " WHERE d.organization_id = %s ORDER BY d.external_id", [org_id]),
             "rejections": await _all(conn, "SELECT external_id, reason, count(*)::int AS count, max(received_at) AS last_at FROM fleet.gps_rejections"
@@ -223,7 +223,7 @@ async def list_devices(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 
 @router.post("/organizations/{org_id}/fleet/devices", status_code=201, summary="Nové GPS zariadenie")
-async def create_device(org_id: UUID, body: DeviceIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def create_device(org_id: UUID, body: DeviceIn, conn: AsyncConnection = USER_DB) -> Row:
     await _need(conn, org_id, "fleet.manage")
     new_id = uuid4()
     await conn.execute("INSERT INTO fleet.devices (id, organization_id, external_id, name, vehicle_id, fuel_source) VALUES (%s, %s, %s, %s, %s, %s)",
@@ -232,20 +232,20 @@ async def create_device(org_id: UUID, body: DeviceIn, conn: AsyncConnection = De
 
 
 @router.patch("/fleet/devices/{device_id}", summary="Upraviť zariadenie alebo jeho priradenie k vozidlu")
-async def update_device(device_id: UUID, body: DeviceUpdate, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def update_device(device_id: UUID, body: DeviceUpdate, conn: AsyncConnection = USER_DB) -> Row:
     await versioned_update(conn, ("fleet", "devices"), device_id, body.version, body.model_dump(exclude_unset=True, exclude={"version"}),
                            {"external_id", "name", "vehicle_id", "fuel_source", "is_active"})
     return await _one(conn, DEVICE_SELECT + " WHERE d.id = %s", [device_id])
 
 
 @router.post("/fleet/devices/{device_id}/token", summary="Vytvoriť nový token zariadenia (starý prestane platiť)")
-async def rotate_token(device_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def rotate_token(device_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     return await _one(conn, "SELECT fleet.rotate_device_token(%s) AS token", [device_id])
 
 
 # ------------------------------------------------------------ vozidlá
 @router.get("/organizations/{org_id}/fleet/vehicles", summary="Vozidlá a stroje")
-async def list_vehicles(org_id: UUID, conn: AsyncConnection = Depends(user_db), q: str | None = Query(None, max_length=100), category: str | None = None,
+async def list_vehicles(org_id: UUID, conn: AsyncConnection = USER_DB, q: str | None = Query(None, max_length=100), category: str | None = None,
                         project_id: UUID | None = None, include_inactive: bool = False, own: bool = False) -> list[Row]:
     await _need(conn, org_id, *FLEET_READ)
     where, params = ["v.organization_id = %s"], [org_id]
@@ -267,7 +267,7 @@ async def list_vehicles(org_id: UUID, conn: AsyncConnection = Depends(user_db), 
 
 
 @router.post("/organizations/{org_id}/fleet/vehicles", status_code=201, summary="Nové vozidlo alebo stroj")
-async def create_vehicle(org_id: UUID, body: VehicleIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def create_vehicle(org_id: UUID, body: VehicleIn, conn: AsyncConnection = USER_DB) -> Row:
     await _need(conn, org_id, "fleet.manage")
     new_id, data = uuid4(), body.model_dump()
     query = sql.SQL("INSERT INTO fleet.vehicles (id, organization_id, {}) VALUES (%s, %s, {})").format(
@@ -277,7 +277,7 @@ async def create_vehicle(org_id: UUID, body: VehicleIn, conn: AsyncConnection = 
 
 
 @router.get("/fleet/vehicles/{vehicle_id}", summary="Karta vozidla")
-async def vehicle_detail(vehicle_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def vehicle_detail(vehicle_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     v = await _vehicle(conn, vehicle_id)
     flags = await _one(conn, "SELECT fleet.purchase_price(%(v)s) AS purchase_price, fleet.can_locate(%(v)s) AS can_locate, fleet.can_cost(%(v)s) AS can_cost,"
                              " fleet.is_own(%(v)s) AS is_own, core.has_permission(%(o)s, 'fleet.manage') AS can_manage",
@@ -291,7 +291,7 @@ async def vehicle_detail(vehicle_id: UUID, conn: AsyncConnection = Depends(user_
 
 
 @router.patch("/fleet/vehicles/{vehicle_id}", summary="Upraviť alebo vyradiť vozidlo")
-async def update_vehicle(vehicle_id: UUID, body: VehicleUpdate, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def update_vehicle(vehicle_id: UUID, body: VehicleUpdate, conn: AsyncConnection = USER_DB) -> Row:
     await _vehicle(conn, vehicle_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     if any(changes.get(c, 0) is None for c in ("code", "name", "category", "fuel_type", "odometer_km", "engine_hours", "ownership", "tech_state",
@@ -302,14 +302,14 @@ async def update_vehicle(vehicle_id: UUID, body: VehicleUpdate, conn: AsyncConne
 
 
 @router.post("/fleet/vehicles/{vehicle_id}/assign", summary="Prideliť vozidlo stavbe a vodičovi (vedie sa história)")
-async def assign(vehicle_id: UUID, body: AssignIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def assign(vehicle_id: UUID, body: AssignIn, conn: AsyncConnection = USER_DB) -> Row:
     await conn.execute("SELECT fleet.assign(%s, %s, %s, %s)", [vehicle_id, body.project_id, body.driver_employee_id, body.note])
     return await _vehicle(conn, vehicle_id)
 
 
 # ------------------------------------------------------------ mapa a história
 @router.get("/organizations/{org_id}/fleet/live", summary="Živá poloha vozidiel (zobrazenie sa zapíše do auditu)")
-async def live(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def live(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Row]:
     await _need(conn, org_id, "fleet.location.read.all", "fleet.location.read.assigned", "fleet.own")
     return await _all(conn, f"SELECT l.*, v.code, v.name, v.plate, v.category, v.project_id, p.project_number, p.name AS project_name,"
                             f" v.driver_employee_id, {NAME.format('v.driver_employee_id')} AS driver_name"
@@ -318,7 +318,7 @@ async def live(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[R
 
 
 @router.get("/fleet/vehicles/{vehicle_id}/history", summary="História polohy za obdobie")
-async def history(vehicle_id: UUID, date_from: datetime, date_to: datetime, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def history(vehicle_id: UUID, date_from: datetime, date_to: datetime, conn: AsyncConnection = USER_DB) -> list[Row]:
     if date_from.tzinfo is None or date_to.tzinfo is None:
         raise HTTPException(422, "Čas musí obsahovať časové pásmo.")
     return await _all(conn, "SELECT * FROM fleet.history(%s, %s, %s)", [vehicle_id, date_from, date_to])
@@ -326,7 +326,7 @@ async def history(vehicle_id: UUID, date_from: datetime, date_to: datetime, conn
 
 # ------------------------------------------------------------ jazdy
 @router.get("/organizations/{org_id}/fleet/trips", summary="Kniha jázd")
-async def list_trips(org_id: UUID, conn: AsyncConnection = Depends(user_db), vehicle_id: UUID | None = None, project_id: UUID | None = None,
+async def list_trips(org_id: UUID, conn: AsyncConnection = USER_DB, vehicle_id: UUID | None = None, project_id: UUID | None = None,
                      driver_id: UUID | None = None, date_from: date | None = None, date_to: date | None = None, own: bool = False,
                      limit: int = Query(200, ge=1, le=2000), offset: int = Query(0, ge=0)) -> list[Row]:
     frm, to = _period(date_from, date_to)
@@ -349,7 +349,7 @@ async def _trip(conn: AsyncConnection, trip_id: UUID) -> Row:
 
 
 @router.get("/fleet/trips/{trip_id}", summary="Detail jazdy s trasou a históriou opráv")
-async def trip_detail(trip_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def trip_detail(trip_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     t = await _trip(conn, trip_id)
     t["route"] = await _all(conn, "SELECT * FROM fleet.history(NULL, NULL, NULL, %s)", [trip_id])
     t["corrections"] = await _all(conn, "SELECT c.reason, c.changes, c.created_at, core.colleague_name(c.organization_id, c.created_by) AS author"
@@ -358,13 +358,13 @@ async def trip_detail(trip_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 
 @router.post("/fleet/vehicles/{vehicle_id}/trips", status_code=201, summary="Ručne zapísaná jazda")
-async def create_trip(vehicle_id: UUID, body: TripIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def create_trip(vehicle_id: UUID, body: TripIn, conn: AsyncConnection = USER_DB) -> Row:
     row = await _one(conn, "SELECT fleet.create_trip(%s, %s) AS id", [vehicle_id, _json(body)])
     return await _trip(conn, row["id"])
 
 
 @router.patch("/fleet/trips/{trip_id}", summary="Doplniť alebo opraviť jazdu (oprava vyžaduje dôvod)")
-async def update_trip(trip_id: UUID, body: TripUpdate, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def update_trip(trip_id: UUID, body: TripUpdate, conn: AsyncConnection = USER_DB) -> Row:
     changes = body.model_dump(mode="json", exclude_unset=True, exclude={"version", "reason"})
     # Čísla ako JSON čísla, aby sa dali porovnať so stavom v databáze.
     for k in ("reported_km", "corrected_km"):
@@ -394,7 +394,7 @@ async def _km_rows(conn: AsyncConnection, org_id: UUID, group: str, frm: date, t
 
 @router.get("/organizations/{org_id}/fleet/km-report", summary="Kilometre po dňoch, týždňoch alebo mesiacoch")
 async def km_report(org_id: UUID, group: Literal["day", "week", "month"] = "month", date_from: date | None = None, date_to: date | None = None,
-                    vehicle_id: UUID | None = None, project_id: UUID | None = None, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+                    vehicle_id: UUID | None = None, project_id: UUID | None = None, conn: AsyncConnection = USER_DB) -> list[Row]:
     await _need(conn, org_id, *FLEET_READ)
     frm, to = _period(date_from, date_to)
     return await _km_rows(conn, org_id, group, frm, to, vehicle_id, project_id)
@@ -413,7 +413,7 @@ def _csv(header: list[str], rows: list[list[Any]], name: str) -> Response:
 
 @router.get("/organizations/{org_id}/fleet/km-report.csv", summary="Export kilometrov do CSV")
 async def km_report_csv(org_id: UUID, group: Literal["day", "week", "month"] = "month", date_from: date | None = None, date_to: date | None = None,
-                        vehicle_id: UUID | None = None, project_id: UUID | None = None, conn: AsyncConnection = Depends(user_db)) -> Response:
+                        vehicle_id: UUID | None = None, project_id: UUID | None = None, conn: AsyncConnection = USER_DB) -> Response:
     await _need(conn, org_id, *FLEET_READ)
     frm, to = _period(date_from, date_to)
     rows = await _km_rows(conn, org_id, group, frm, to, vehicle_id, project_id)
@@ -424,7 +424,7 @@ async def km_report_csv(org_id: UUID, group: Literal["day", "week", "month"] = "
 
 # ------------------------------------------------------------ palivo
 @router.get("/organizations/{org_id}/fleet/fuel", summary="Tankovania")
-async def list_fuel(org_id: UUID, conn: AsyncConnection = Depends(user_db), vehicle_id: UUID | None = None, date_from: date | None = None,
+async def list_fuel(org_id: UUID, conn: AsyncConnection = USER_DB, vehicle_id: UUID | None = None, date_from: date | None = None,
                     date_to: date | None = None, own: bool = False, limit: int = Query(200, ge=1, le=1000)) -> list[Row]:
     frm, to = _period(date_from, date_to, 365)
     return await _all(conn, f"""
@@ -441,7 +441,7 @@ async def list_fuel(org_id: UUID, conn: AsyncConnection = Depends(user_db), vehi
 
 
 @router.post("/fleet/vehicles/{vehicle_id}/fuel", status_code=201, summary="Zapísať tankovanie (vytvorí náklad vozidla)")
-async def add_fuel(vehicle_id: UUID, body: FuelIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def add_fuel(vehicle_id: UUID, body: FuelIn, conn: AsyncConnection = USER_DB) -> Row:
     # project_id sa pošle iba ak ho používateľ zadal; inak sa použije stavba pridelená v čase tankovania.
     data = body.model_dump(mode="json")
     if "project_id" not in body.model_fields_set:
@@ -452,7 +452,7 @@ async def add_fuel(vehicle_id: UUID, body: FuelIn, conn: AsyncConnection = Depen
 
 
 @router.get("/fleet/vehicles/{vehicle_id}/fuel-level", summary="Hladina paliva zo senzora a zistené zmeny")
-async def fuel_level(vehicle_id: UUID, days: int = Query(14, ge=1, le=90), conn: AsyncConnection = Depends(user_db)) -> Row:
+async def fuel_level(vehicle_id: UUID, days: int = Query(14, ge=1, le=90), conn: AsyncConnection = USER_DB) -> Row:
     await _vehicle(conn, vehicle_id)
     readings = await _all(conn, "SELECT recorded_at, liters FROM (SELECT recorded_at, liters, row_number() OVER (ORDER BY recorded_at) AS n, count(*) OVER () AS c"
                                 " FROM fleet.fuel_readings WHERE vehicle_id = %s AND recorded_at > now() - make_interval(days => %s)) x"
@@ -474,7 +474,7 @@ FROM fleet.costs c LEFT JOIN fleet.vehicles v ON v.id = c.vehicle_id
 
 
 @router.get("/organizations/{org_id}/fleet/costs", summary="Náklady vozidiel")
-async def list_costs(org_id: UUID, conn: AsyncConnection = Depends(user_db), vehicle_id: UUID | None = None, date_from: date | None = None,
+async def list_costs(org_id: UUID, conn: AsyncConnection = USER_DB, vehicle_id: UUID | None = None, date_from: date | None = None,
                      date_to: date | None = None, unallocated: bool = False, limit: int = Query(300, ge=1, le=2000)) -> list[Row]:
     frm, to = _period(date_from, date_to, 365)
     return await _all(conn, COST_SELECT + " WHERE c.organization_id = %s AND c.cost_date BETWEEN %s AND %s AND (%s::uuid IS NULL OR c.vehicle_id = %s)"
@@ -490,13 +490,13 @@ async def _cost(conn: AsyncConnection, cost_id: UUID) -> Row:
 
 
 @router.post("/fleet/vehicles/{vehicle_id}/costs", status_code=201, summary="Zapísať náklad vozidla")
-async def add_cost(vehicle_id: UUID, body: CostIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def add_cost(vehicle_id: UUID, body: CostIn, conn: AsyncConnection = USER_DB) -> Row:
     row = await _one(conn, "SELECT fleet.add_cost(%s, %s) AS id", [vehicle_id, _json(body)])
     return await _cost(conn, row["id"])
 
 
 @router.put("/fleet/costs/{cost_id}/allocations", summary="Rozdeliť náklad na stavby")
-async def allocate(cost_id: UUID, body: AllocateIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def allocate(cost_id: UUID, body: AllocateIn, conn: AsyncConnection = USER_DB) -> Row:
     await conn.execute("SELECT fleet.allocate_cost(%s, %s, %s)", [cost_id, body.version, Jsonb([i.model_dump(mode="json") for i in body.items])])
     return await _cost(conn, cost_id)
 
@@ -513,7 +513,7 @@ def split_amount(amount: Decimal, weights: list[Decimal]) -> list[Decimal]:
 
 @router.get("/fleet/costs/{cost_id}/allocation-proposal", summary="Návrh rozdelenia nákladu podľa kilometrov alebo motohodín")
 async def allocation_proposal(cost_id: UUID, basis: Literal["km", "hours"] = "km", date_from: date | None = None, date_to: date | None = None,
-                              conn: AsyncConnection = Depends(user_db)) -> Row:
+                              conn: AsyncConnection = USER_DB) -> Row:
     c = await _cost(conn, cost_id)
     frm = date_from or c["cost_date"].replace(day=1)
     to = date_to or ((frm.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1))
@@ -534,7 +534,7 @@ async def allocation_proposal(cost_id: UUID, basis: Literal["km", "hours"] = "km
 
 
 @router.post("/fleet/costs/{cost_id}/cancel", summary="Zrušiť náklad (archivuje aj náklad stavby)")
-async def cancel_cost(cost_id: UUID, body: ReasonIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def cancel_cost(cost_id: UUID, body: ReasonIn, conn: AsyncConnection = USER_DB) -> Row:
     await conn.execute("SELECT fleet.cancel_cost(%s, %s)", [cost_id, body.reason])
     return await _cost(conn, cost_id)
 
@@ -549,7 +549,7 @@ def workdays(frm: date, to: date, days: list[int]) -> int:
 
 @router.get("/organizations/{org_id}/fleet/economics", summary="Ekonomika vozidiel a strojov za obdobie")
 async def economics(org_id: UUID, date_from: date | None = None, date_to: date | None = None, vehicle_id: UUID | None = None,
-                    conn: AsyncConnection = Depends(user_db)) -> Row:
+                    conn: AsyncConnection = USER_DB) -> Row:
     await _need(conn, org_id, "fleet.costs.read.all")
     frm, to = _period(date_from, date_to)
     st = await get_settings(org_id, conn)
@@ -600,7 +600,7 @@ FROM fleet.maintenance m JOIN fleet.vehicles v ON v.id = m.vehicle_id LEFT JOIN 
 
 
 @router.get("/organizations/{org_id}/fleet/maintenance", summary="Servisný kalendár")
-async def list_maintenance(org_id: UUID, conn: AsyncConnection = Depends(user_db), vehicle_id: UUID | None = None,
+async def list_maintenance(org_id: UUID, conn: AsyncConnection = USER_DB, vehicle_id: UUID | None = None,
                            status: Literal["planned", "done", "cancelled"] | None = None) -> list[Row]:
     await _need(conn, org_id, *FLEET_READ)
     return await _all(conn, MAINT_SELECT + " WHERE m.organization_id = %s AND (%s::uuid IS NULL OR m.vehicle_id = %s) AND (%s::text IS NULL OR m.status = %s)"
@@ -615,7 +615,7 @@ async def _maint(conn: AsyncConnection, mid: UUID) -> Row:
 
 
 @router.post("/fleet/vehicles/{vehicle_id}/maintenance", status_code=201, summary="Naplánovať servis, kontrolu alebo koniec zmluvy")
-async def create_maintenance(vehicle_id: UUID, body: MaintenanceIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def create_maintenance(vehicle_id: UUID, body: MaintenanceIn, conn: AsyncConnection = USER_DB) -> Row:
     v = await _vehicle(conn, vehicle_id)
     new_id = uuid4()
     await conn.execute("INSERT INTO fleet.maintenance (id, organization_id, vehicle_id, kind, title, due_date, due_km, due_hours, interval_months, interval_km,"
@@ -628,14 +628,14 @@ async def create_maintenance(vehicle_id: UUID, body: MaintenanceIn, conn: AsyncC
 
 
 @router.patch("/fleet/maintenance/{mid}", summary="Zmeniť termín alebo zrušiť plánovaný servis")
-async def update_maintenance(mid: UUID, body: MaintenanceUpdate, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def update_maintenance(mid: UUID, body: MaintenanceUpdate, conn: AsyncConnection = USER_DB) -> Row:
     await versioned_update(conn, ("fleet", "maintenance"), mid, body.version, body.model_dump(exclude_unset=True, exclude={"version"}),
                            {"title", "status", "due_date", "due_km", "due_hours", "note"})
     return await _maint(conn, mid)
 
 
 @router.post("/fleet/maintenance/{mid}/complete", summary="Dokončiť servis (zapíše náklad a naplánuje ďalší)")
-async def complete_maintenance(mid: UUID, body: MaintenanceDone, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def complete_maintenance(mid: UUID, body: MaintenanceDone, conn: AsyncConnection = USER_DB) -> Row:
     row = await _one(conn, "SELECT fleet.complete_maintenance(%s, %s, %s) AS next_id", [mid, body.version, _json(body, exclude={"version"})])
     return {**await _maint(conn, mid), "next_id": row["next_id"]}
 
@@ -649,19 +649,19 @@ FROM fleet.faults f JOIN fleet.vehicles v ON v.id = f.vehicle_id
 
 
 @router.get("/organizations/{org_id}/fleet/faults", summary="Nahlásené poruchy")
-async def list_faults(org_id: UUID, conn: AsyncConnection = Depends(user_db), vehicle_id: UUID | None = None, open_only: bool = False) -> list[Row]:
+async def list_faults(org_id: UUID, conn: AsyncConnection = USER_DB, vehicle_id: UUID | None = None, open_only: bool = False) -> list[Row]:
     return await _all(conn, FAULT_SELECT + " WHERE f.organization_id = %s AND (%s::uuid IS NULL OR f.vehicle_id = %s) AND (NOT %s OR f.status <> 'resolved')"
                       " ORDER BY f.status = 'resolved', f.created_at DESC LIMIT 200", [org_id, vehicle_id, vehicle_id, open_only])
 
 
 @router.post("/fleet/vehicles/{vehicle_id}/faults", status_code=201, summary="Nahlásiť poruchu")
-async def report_fault(vehicle_id: UUID, body: FaultIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def report_fault(vehicle_id: UUID, body: FaultIn, conn: AsyncConnection = USER_DB) -> Row:
     row = await _one(conn, "SELECT fleet.report_fault(%s, %s, %s, %s) AS id", [vehicle_id, body.title, body.description, body.severity])
     return await _one(conn, FAULT_SELECT + " WHERE f.id = %s", [row["id"]])
 
 
 @router.patch("/fleet/faults/{fault_id}", summary="Zmeniť stav poruchy")
-async def update_fault(fault_id: UUID, body: FaultUpdate, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def update_fault(fault_id: UUID, body: FaultUpdate, conn: AsyncConnection = USER_DB) -> Row:
     changes: Row = {"status": body.status, "resolution": body.resolution, "resolved_at": datetime.now().astimezone() if body.status == "resolved" else None}
     await versioned_update(conn, ("fleet", "faults"), fault_id, body.version, changes, {"status", "resolution", "resolved_at"})
     return await _one(conn, FAULT_SELECT + " WHERE f.id = %s", [fault_id])
@@ -675,13 +675,13 @@ FROM fleet.work_logs w LEFT JOIN fleet.vehicles v ON v.id = w.vehicle_id LEFT JO
 
 
 @router.get("/organizations/{org_id}/fleet/work-logs", summary="Práca strojov na stavbách")
-async def list_work(org_id: UUID, conn: AsyncConnection = Depends(user_db), vehicle_id: UUID | None = None, project_id: UUID | None = None) -> list[Row]:
+async def list_work(org_id: UUID, conn: AsyncConnection = USER_DB, vehicle_id: UUID | None = None, project_id: UUID | None = None) -> list[Row]:
     return await _all(conn, WORK_SELECT + " WHERE w.organization_id = %s AND w.record_status = 'active' AND (%s::uuid IS NULL OR w.vehicle_id = %s)"
                       " AND (%s::uuid IS NULL OR w.project_id = %s) ORDER BY w.work_date DESC LIMIT 300", [org_id, vehicle_id, vehicle_id, project_id, project_id])
 
 
 @router.post("/fleet/vehicles/{vehicle_id}/work-logs", status_code=201, summary="Zapísať motohodiny na stavbe")
-async def add_work(vehicle_id: UUID, body: WorkLogIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def add_work(vehicle_id: UUID, body: WorkLogIn, conn: AsyncConnection = USER_DB) -> Row:
     v = await _vehicle(conn, vehicle_id)
     if body.work_date > date.today():
         raise HTTPException(422, "Dátum práce nemôže byť v budúcnosti.")
@@ -693,13 +693,13 @@ async def add_work(vehicle_id: UUID, body: WorkLogIn, conn: AsyncConnection = De
 
 
 @router.post("/fleet/work-logs/{log_id}/archive", status_code=204, summary="Zrušiť zápis motohodín")
-async def archive_work(log_id: UUID, body: ActiveIn, conn: AsyncConnection = Depends(user_db)) -> None:
+async def archive_work(log_id: UUID, body: ActiveIn, conn: AsyncConnection = USER_DB) -> None:
     await versioned_update(conn, ("fleet", "work_logs"), log_id, body.version, {"record_status": "active" if body.is_active else "archived"}, {"record_status"})
 
 
 # ------------------------------------------------------------ upozornenia
 @router.get("/organizations/{org_id}/fleet/alerts", summary="Údaje na preverenie (kilometre, palivo, výpadky GPS)")
-async def list_alerts(org_id: UUID, status: Literal["open", "resolved"] = "open", conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def list_alerts(org_id: UUID, status: Literal["open", "resolved"] = "open", conn: AsyncConnection = USER_DB) -> list[Row]:
     await _need(conn, org_id, "fleet.read.all")
     return await _all(conn, "SELECT a.id, a.vehicle_id, v.code AS vehicle_code, v.name AS vehicle_name, a.kind, a.message, a.trip_id, a.fuel_record_id, a.status,"
                             " a.resolution, a.created_at, a.resolved_at, core.colleague_name(a.organization_id, a.resolved_by) AS resolved_by"
@@ -708,13 +708,13 @@ async def list_alerts(org_id: UUID, status: Literal["open", "resolved"] = "open"
 
 
 @router.post("/fleet/alerts/{alert_id}/resolve", status_code=204, summary="Uzavrieť preverené upozornenie")
-async def resolve_alert(alert_id: UUID, body: ReasonIn, conn: AsyncConnection = Depends(user_db)) -> None:
+async def resolve_alert(alert_id: UUID, body: ReasonIn, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT fleet.resolve_alert(%s, %s)", [alert_id, body.reason])
 
 
 # ------------------------------------------------------------ súbory
 @router.post("/fleet/vehicles/{vehicle_id}/files", response_model=FileUploadTicket, status_code=201, summary="Začať nahrávanie fotky, dokumentu alebo bločku")
-async def start_file(vehicle_id: UUID, body: FleetFileStart, conn: AsyncConnection = Depends(user_db)) -> FileUploadTicket:
+async def start_file(vehicle_id: UUID, body: FleetFileStart, conn: AsyncConnection = USER_DB) -> FileUploadTicket:
     storage.ensure_configured()
     name = body.file_name.replace("\\", "_").replace("/", "_").strip() or "subor"
     row = await _one(conn, "SELECT * FROM fleet.begin_upload(%s, %s, %s, %s, %s, %s, %s)",
@@ -731,7 +731,7 @@ async def _file(conn: AsyncConnection, file_id: UUID) -> Row:
 
 
 @router.post("/fleet/files/{file_id}/complete", summary="Dokončiť nahrávanie (overí súbor v úložisku)")
-async def finish_file(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Any:
+async def finish_file(file_id: UUID, conn: AsyncConnection = USER_DB) -> Any:
     storage.ensure_configured()
     f = await _file(conn, file_id)
     obj = await run_in_threadpool(storage.stat_object, f["storage_key"])
@@ -744,7 +744,7 @@ async def finish_file(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 
 @router.get("/fleet/files/{file_id}/download", response_model=DownloadLink, summary="Krátkodobý odkaz na súbor")
-async def download_file(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> DownloadLink:
+async def download_file(file_id: UUID, conn: AsyncConnection = USER_DB) -> DownloadLink:
     storage.ensure_configured()
     f = await _file(conn, file_id)
     if f["status"] != "ready" or f["record_status"] != "active":
@@ -755,14 +755,14 @@ async def download_file(file_id: UUID, conn: AsyncConnection = Depends(user_db))
 
 
 @router.post("/fleet/files/{file_id}/archive", status_code=204, summary="Odstrániť súbor z karty")
-async def archive_file(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def archive_file(file_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT fleet.archive_file(%s)", [file_id])
 
 
 # ------------------------------------------------------------ dashboard
 @router.get("/organizations/{org_id}/fleet/dashboard", summary="Dashboard vozového parku")
 async def fleet_dashboard(org_id: UUID, date_from: date | None = None, date_to: date | None = None, project_id: UUID | None = None, category: str | None = None,
-                          conn: AsyncConnection = Depends(user_db)) -> Row:
+                          conn: AsyncConnection = USER_DB) -> Row:
     perms = await _need(conn, org_id, "fleet.read.all", "fleet.read.assigned")
     frm, to = _period(date_from, date_to)
     vehicles = await list_vehicles(org_id, conn, q=None, category=category, project_id=project_id)

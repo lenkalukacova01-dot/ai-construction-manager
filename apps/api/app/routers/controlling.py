@@ -4,10 +4,10 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from psycopg import AsyncConnection, sql
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import Page
 from ..schemas_budget import Cost, CostCreate, CostType, CostUpdate, Indicators
 from ..sqlutil import versioned_update
@@ -28,7 +28,7 @@ async def _cost(conn: AsyncConnection, cost_id: UUID) -> Cost:
 
 
 @router.get("/projects/{project_id}/costs", response_model=Page[Cost], summary="Skutočné náklady projektu")
-async def list_costs(project_id: UUID, conn: AsyncConnection = Depends(user_db),
+async def list_costs(project_id: UUID, conn: AsyncConnection = USER_DB,
                      cost_type: CostType | None = None, budget_code: str | None = Query(None, max_length=40),
                      date_from: date | None = None, date_to: date | None = None, include_archived: bool = False,
                      limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0)) -> Page[Cost]:
@@ -55,7 +55,7 @@ async def list_costs(project_id: UUID, conn: AsyncConnection = Depends(user_db),
 
 
 @router.post("/projects/{project_id}/costs", response_model=Cost, status_code=201, summary="Zapísať náklad")
-async def create_cost(project_id: UUID, body: CostCreate, conn: AsyncConnection = Depends(user_db)) -> Cost:
+async def create_cost(project_id: UUID, body: CostCreate, conn: AsyncConnection = USER_DB) -> Cost:
     if body.amount == 0:
         raise HTTPException(422, "Suma nákladu nemôže byť nulová.")
     proj = await (await conn.execute(
@@ -75,7 +75,7 @@ async def create_cost(project_id: UUID, body: CostCreate, conn: AsyncConnection 
 
 
 @router.patch("/costs/{cost_id}", response_model=Cost, summary="Upraviť alebo stornovať náklad")
-async def update_cost(cost_id: UUID, body: CostUpdate, conn: AsyncConnection = Depends(user_db)) -> Cost:
+async def update_cost(cost_id: UUID, body: CostUpdate, conn: AsyncConnection = USER_DB) -> Cost:
     await _cost(conn, cost_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version", "archived"})
     for key in ("entry_date", "cost_type", "amount", "description"):
@@ -92,7 +92,7 @@ async def update_cost(cost_id: UUID, body: CostUpdate, conn: AsyncConnection = D
 
 
 @router.get("/projects/{project_id}/indicators", response_model=Indicators, summary="Ekonomické ukazovatele projektu")
-async def indicators(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Indicators:
+async def indicators(project_id: UUID, conn: AsyncConnection = USER_DB) -> Indicators:
     # ::text + parse_float=Decimal, aby sa sumy nikdy nepreviedli na float.
     row = await (await conn.execute("SELECT controlling.project_indicators(%s)::text AS j", [project_id])).fetchone()
     return Indicators(**json.loads(row["j"], parse_float=Decimal))

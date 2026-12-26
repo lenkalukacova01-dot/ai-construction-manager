@@ -5,11 +5,11 @@ Stav objednávky, číslovanie, limity schvaľovania a príjem menia iba databá
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from psycopg import AsyncConnection
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..order_pdf import build_order_pdf
 from ..schemas_procurement import (
     CancelIn,
@@ -133,7 +133,7 @@ async def _order(conn: AsyncConnection, order_id: UUID) -> OrderDetail:
 @router.get("/organizations/{org_id}/suppliers", response_model=list[Supplier], summary="Register dodávateľov")
 async def list_suppliers(org_id: UUID, q: str | None = Query(None, max_length=100),
                          kind: str | None = Query(None, pattern="^(supplier|subcontractor)$"),
-                         include_inactive: bool = False, conn: AsyncConnection = Depends(user_db)) -> list[Supplier]:
+                         include_inactive: bool = False, conn: AsyncConnection = USER_DB) -> list[Supplier]:
     await _org_member(conn, org_id)
     if not await _has(conn, org_id, "supplier.read"):
         raise HTTPException(403, "Register dodávateľov nemáte oprávnenie zobraziť.")
@@ -153,7 +153,7 @@ async def list_suppliers(org_id: UUID, q: str | None = Query(None, max_length=10
 
 
 @router.post("/organizations/{org_id}/suppliers", response_model=Supplier, status_code=201, summary="Pridať dodávateľa")
-async def create_supplier(org_id: UUID, body: SupplierIn, conn: AsyncConnection = Depends(user_db)) -> Supplier:
+async def create_supplier(org_id: UUID, body: SupplierIn, conn: AsyncConnection = USER_DB) -> Supplier:
     await _org_member(conn, org_id)
     new_id = uuid4()
     values = body.model_dump()
@@ -166,7 +166,7 @@ async def create_supplier(org_id: UUID, body: SupplierIn, conn: AsyncConnection 
 
 
 @router.get("/suppliers/{supplier_id}", response_model=SupplierDetail, summary="Detail dodávateľa")
-async def get_supplier(supplier_id: UUID, conn: AsyncConnection = Depends(user_db)) -> SupplierDetail:
+async def get_supplier(supplier_id: UUID, conn: AsyncConnection = USER_DB) -> SupplierDetail:
     sup, _ = await _supplier(conn, supplier_id)
     evals = [Evaluation(**r) for r in await (await conn.execute(
         """SELECT e.id, e.project_id, p.project_number, e.price_score, e.quality_score, e.deadline_score, e.communication_score,
@@ -181,7 +181,7 @@ async def get_supplier(supplier_id: UUID, conn: AsyncConnection = Depends(user_d
 
 
 @router.patch("/suppliers/{supplier_id}", response_model=Supplier, summary="Upraviť alebo deaktivovať dodávateľa")
-async def update_supplier(supplier_id: UUID, body: SupplierUpdate, conn: AsyncConnection = Depends(user_db)) -> Supplier:
+async def update_supplier(supplier_id: UUID, body: SupplierUpdate, conn: AsyncConnection = USER_DB) -> Supplier:
     await _supplier(conn, supplier_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for required in ("kind", "name", "is_active"):
@@ -194,7 +194,7 @@ async def update_supplier(supplier_id: UUID, body: SupplierUpdate, conn: AsyncCo
 
 
 @router.post("/suppliers/{supplier_id}/evaluations", response_model=SupplierDetail, summary="Ohodnotiť dodávateľa")
-async def evaluate_supplier(supplier_id: UUID, body: EvaluationIn, conn: AsyncConnection = Depends(user_db)) -> SupplierDetail:
+async def evaluate_supplier(supplier_id: UUID, body: EvaluationIn, conn: AsyncConnection = USER_DB) -> SupplierDetail:
     _, org = await _supplier(conn, supplier_id)
     if body.project_id:
         await _project(conn, body.project_id)
@@ -216,7 +216,7 @@ async def evaluate_supplier(supplier_id: UUID, body: EvaluationIn, conn: AsyncCo
 
 # ------------------------------------------------------------ nastavenia
 @router.get("/organizations/{org_id}/procurement/settings", response_model=ProcurementSettings, summary="Nastavenia schvaľovania")
-async def get_settings(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ProcurementSettings:
+async def get_settings(org_id: UUID, conn: AsyncConnection = USER_DB) -> ProcurementSettings:
     await _org_member(conn, org_id)
     row = await (await conn.execute("SELECT approval_limit, allow_self_approval FROM procurement.settings WHERE organization_id = %s",
                                     [org_id])).fetchone()
@@ -226,7 +226,7 @@ async def get_settings(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 
 @router.put("/organizations/{org_id}/procurement/settings", response_model=ProcurementSettings, summary="Zmeniť nastavenia schvaľovania")
-async def put_settings(org_id: UUID, body: ProcurementSettingsIn, conn: AsyncConnection = Depends(user_db)) -> ProcurementSettings:
+async def put_settings(org_id: UUID, body: ProcurementSettingsIn, conn: AsyncConnection = USER_DB) -> ProcurementSettings:
     await _org_member(conn, org_id)
     if not await _has(conn, org_id, "procurement.settings.manage"):
         raise HTTPException(403, "Na zmenu nastavení nákupu nemáte oprávnenie.")
@@ -240,7 +240,7 @@ async def put_settings(org_id: UUID, body: ProcurementSettingsIn, conn: AsyncCon
 # ------------------------------------------------------------ objednávky
 @router.get("/organizations/{org_id}/purchase-orders", response_model=list[OrderSummary], summary="Objednávky firmy")
 async def list_orders(org_id: UUID, status: PoStatus | None = None, scope: str = Query("all", pattern="^(all|approve)$"),
-                      supplier_id: UUID | None = None, conn: AsyncConnection = Depends(user_db)) -> list[OrderSummary]:
+                      supplier_id: UUID | None = None, conn: AsyncConnection = USER_DB) -> list[OrderSummary]:
     await _org_member(conn, org_id)
     where, params = ["o.organization_id = %s"], [org_id]
     if status:
@@ -258,7 +258,7 @@ async def list_orders(org_id: UUID, status: PoStatus | None = None, scope: str =
 
 @router.get("/projects/{project_id}/procurement", response_model=ProjectProcurement,
             summary="Objednávky stavby a zaviazané náklady")
-async def project_procurement(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ProjectProcurement:
+async def project_procurement(project_id: UUID, conn: AsyncConnection = USER_DB) -> ProjectProcurement:
     proj = await _project(conn, project_id)
     if not await _perm(conn, project_id, "purchase.read"):
         raise HTTPException(403, "Objednávky tejto stavby nemáte oprávnenie zobraziť.")
@@ -292,7 +292,7 @@ async def _insert_line(conn: AsyncConnection, order_id: UUID, org_id: UUID, ln: 
 
 
 @router.post("/projects/{project_id}/purchase-orders", response_model=OrderDetail, status_code=201, summary="Nová objednávka (návrh)")
-async def create_order(project_id: UUID, body: OrderIn, conn: AsyncConnection = Depends(user_db)) -> OrderDetail:
+async def create_order(project_id: UUID, body: OrderIn, conn: AsyncConnection = USER_DB) -> OrderDetail:
     proj = await _project(conn, project_id)
     sup = await (await conn.execute("SELECT organization_id FROM procurement.suppliers WHERE id = %s", [body.supplier_id])).fetchone()
     if sup is None or sup["organization_id"] != proj["organization_id"]:
@@ -309,7 +309,7 @@ async def create_order(project_id: UUID, body: OrderIn, conn: AsyncConnection = 
 
 
 @router.get("/purchase-orders/{order_id}", response_model=OrderDetail, summary="Detail objednávky")
-async def get_order(order_id: UUID, conn: AsyncConnection = Depends(user_db)) -> OrderDetail:
+async def get_order(order_id: UUID, conn: AsyncConnection = USER_DB) -> OrderDetail:
     return await _order(conn, order_id)
 
 
@@ -325,13 +325,13 @@ async def render_order(conn: AsyncConnection, o: OrderDetail) -> tuple[str, byte
 
 @router.get("/purchase-orders/{order_id}/pdf", summary="Objednávka v PDF pre dodávateľa", response_class=Response,
             responses={200: {"content": {"application/pdf": {}}}})
-async def order_pdf(order_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def order_pdf(order_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     name, body = await render_order(conn, await _order(conn, order_id))
     return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.patch("/purchase-orders/{order_id}", response_model=OrderDetail, summary="Upraviť návrh objednávky")
-async def update_order(order_id: UUID, body: OrderUpdate, conn: AsyncConnection = Depends(user_db)) -> OrderDetail:
+async def update_order(order_id: UUID, body: OrderUpdate, conn: AsyncConnection = USER_DB) -> OrderDetail:
     await _order(conn, order_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     if ("supplier_id" in changes and changes["supplier_id"] is None) or ("title" in changes and changes["title"] is None):
@@ -342,7 +342,7 @@ async def update_order(order_id: UUID, body: OrderUpdate, conn: AsyncConnection 
 
 
 @router.delete("/purchase-orders/{order_id}", status_code=204, summary="Zmazať návrh objednávky")
-async def delete_order(order_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_order(order_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await _order(conn, order_id)
     cur = await conn.execute("DELETE FROM procurement.purchase_orders WHERE id = %s", [order_id])
     if cur.rowcount == 0:
@@ -351,7 +351,7 @@ async def delete_order(order_id: UUID, conn: AsyncConnection = Depends(user_db))
 
 
 @router.post("/purchase-orders/{order_id}/lines", response_model=OrderDetail, status_code=201, summary="Pridať položku")
-async def add_line(order_id: UUID, body: LineIn, conn: AsyncConnection = Depends(user_db)) -> OrderDetail:
+async def add_line(order_id: UUID, body: LineIn, conn: AsyncConnection = USER_DB) -> OrderDetail:
     order = await _order(conn, order_id)
     org = await (await conn.execute("SELECT organization_id FROM procurement.purchase_orders WHERE id = %s", [order_id])).fetchone()
     await _insert_line(conn, order_id, org["organization_id"], body, (max((ln.position for ln in order.lines), default=0) + 10))
@@ -359,7 +359,7 @@ async def add_line(order_id: UUID, body: LineIn, conn: AsyncConnection = Depends
 
 
 @router.patch("/purchase-order-lines/{line_id}", response_model=OrderDetail, summary="Upraviť položku")
-async def update_line(line_id: UUID, body: LineUpdate, conn: AsyncConnection = Depends(user_db)) -> OrderDetail:
+async def update_line(line_id: UUID, body: LineUpdate, conn: AsyncConnection = USER_DB) -> OrderDetail:
     row = await (await conn.execute("SELECT order_id FROM procurement.purchase_order_lines WHERE id = %s", [line_id])).fetchone()
     if row is None:
         raise HTTPException(404, "Položka neexistuje alebo k nej nemáte prístup.")
@@ -372,7 +372,7 @@ async def update_line(line_id: UUID, body: LineUpdate, conn: AsyncConnection = D
 
 
 @router.delete("/purchase-order-lines/{line_id}", response_model=OrderDetail, summary="Zmazať položku")
-async def delete_line(line_id: UUID, conn: AsyncConnection = Depends(user_db)) -> OrderDetail:
+async def delete_line(line_id: UUID, conn: AsyncConnection = USER_DB) -> OrderDetail:
     row = await (await conn.execute("SELECT order_id FROM procurement.purchase_order_lines WHERE id = %s", [line_id])).fetchone()
     if row is None:
         raise HTTPException(404, "Položka neexistuje alebo k nej nemáte prístup.")
@@ -383,31 +383,31 @@ async def delete_line(line_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 
 @router.post("/purchase-orders/{order_id}/submit", response_model=OrderDetail, summary="Odoslať na schválenie")
-async def submit_order(order_id: UUID, body: VersionIn, conn: AsyncConnection = Depends(user_db)) -> OrderDetail:
+async def submit_order(order_id: UUID, body: VersionIn, conn: AsyncConnection = USER_DB) -> OrderDetail:
     await conn.execute("SELECT procurement.submit_order(%s, %s)", [order_id, body.version])
     return await _order(conn, order_id)
 
 
 @router.post("/purchase-orders/{order_id}/decide", response_model=OrderDetail, summary="Schváliť alebo zamietnuť objednávku")
-async def decide_order(order_id: UUID, body: DecisionIn, conn: AsyncConnection = Depends(user_db)) -> OrderDetail:
+async def decide_order(order_id: UUID, body: DecisionIn, conn: AsyncConnection = USER_DB) -> OrderDetail:
     await conn.execute("SELECT procurement.decide_order(%s, %s, %s, %s)", [order_id, body.approve, body.reason, body.version])
     return await _order(conn, order_id)
 
 
 @router.post("/purchase-orders/{order_id}/cancel", response_model=OrderDetail, summary="Stornovať objednávku")
-async def cancel_order(order_id: UUID, body: CancelIn, conn: AsyncConnection = Depends(user_db)) -> OrderDetail:
+async def cancel_order(order_id: UUID, body: CancelIn, conn: AsyncConnection = USER_DB) -> OrderDetail:
     await conn.execute("SELECT procurement.cancel_order(%s, %s, %s)", [order_id, body.reason, body.version])
     return await _order(conn, order_id)
 
 
 @router.post("/purchase-orders/{order_id}/close", response_model=OrderDetail, summary="Uzavrieť objednávku")
-async def close_order(order_id: UUID, body: VersionIn, conn: AsyncConnection = Depends(user_db)) -> OrderDetail:
+async def close_order(order_id: UUID, body: VersionIn, conn: AsyncConnection = USER_DB) -> OrderDetail:
     await conn.execute("SELECT procurement.close_order(%s, %s)", [order_id, body.version])
     return await _order(conn, order_id)
 
 
 @router.post("/purchase-orders/{order_id}/receive", response_model=OrderDetail, summary="Prijať dodávku (aj na sklad)")
-async def receive(order_id: UUID, body: ReceiveIn, conn: AsyncConnection = Depends(user_db)) -> OrderDetail:
+async def receive(order_id: UUID, body: ReceiveIn, conn: AsyncConnection = USER_DB) -> OrderDetail:
     order = await _order(conn, order_id)
     by_id = {ln.id: ln for ln in order.lines}
     for item in body.lines:

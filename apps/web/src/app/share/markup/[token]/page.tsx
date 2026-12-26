@@ -42,7 +42,7 @@ export default async function SharedMarkupPage({ params, searchParams }: {
           <ol className="flex flex-col gap-2">
             {marks.map((m, i) => (
               <li key={m.id} className="rounded-lg border border-slate-200 p-2">
-                <p><span className="mr-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-xs text-white">{i + 1}</span>
+                <p><span className="mr-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-navy-900 text-xs text-white">{i + 1}</span>
                   <span style={{ color: m.color }}>■</span> {KIND_LABEL[m.kind]}{m.status === "resolved" ? " (vyriešená)" : ""}</p>
                 {m.text && <p className="mt-1 whitespace-pre-wrap">{m.text}</p>}
                 {m.photo_url && (
@@ -58,7 +58,7 @@ export default async function SharedMarkupPage({ params, searchParams }: {
             <nav className="mt-2 flex flex-wrap gap-1" aria-label="Strany">
               {pages.map((n) => (
                 <a key={n} href={`?page=${n}`} aria-current={n === page ? "page" : undefined}
-                  className={n === page ? "rounded bg-slate-900 px-2 py-1 text-white" : "rounded border border-slate-300 px-2 py-1"}>{n}</a>
+                  className={n === page ? "rounded bg-navy-900 px-2 py-1 text-white" : "rounded border border-slate-300 px-2 py-1"}>{n}</a>
               ))}
             </nav>
           )}

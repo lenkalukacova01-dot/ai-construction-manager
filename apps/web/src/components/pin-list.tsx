@@ -9,7 +9,7 @@ import { PinButton } from "./panel-forms";
 import { Alert, Badge, Button, Field, Input } from "./ui";
 
 const HIDE_AFTER = 60_000;
-const linkClass = "inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50";
+const linkClass = "inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-surface px-4 text-sm font-semibold hover:bg-slate-50";
 
 /** Predvyplnená správa s PIN kódom. Odosiela ju človek zo svojho telefónu alebo pošty, aplikácia ju iba pripraví. */
 function Share({ p, channel, close }: { p: PinRow; channel: "sms" | "email"; close: () => void }) {
@@ -27,9 +27,9 @@ function Share({ p, channel, close }: { p: PinRow; channel: "sms" | "email"; clo
         </form>
       ) : <>
         <p className="text-sm text-slate-600">Komu: <b className="text-slate-900">{state.share.to}</b></p>
-        <p className="whitespace-pre-line rounded-lg border border-slate-200 bg-white p-3 text-sm">{state.share.text}</p>
+        <p className="whitespace-pre-line rounded-lg border border-slate-200 bg-surface p-3 text-sm">{state.share.text}</p>
         <div className="flex flex-wrap items-center gap-4">
-          <a className="inline-flex min-h-11 items-center rounded-lg bg-accent-600 px-4 text-sm font-semibold text-white hover:bg-accent-700" href={state.share.link}>{sms ? "Otvoriť SMS" : "Otvoriť e-mail"}</a>
+          <a className="inline-flex min-h-11 items-center rounded-lg bg-accent-600 px-4 text-sm font-semibold text-on-accent hover:bg-accent-500" href={state.share.link}>{sms ? "Otvoriť SMS" : "Otvoriť e-mail"}</a>
           <Button type="button" variant="ghost" onClick={close}>Hotovo</Button>
         </div>
         {state.share.qr && <div className="hidden items-center gap-4 sm:flex">
@@ -71,7 +71,7 @@ export function PinList({ orgId, pins, owner, now }: { orgId: string; pins: PinR
               <span className="block text-xs text-slate-500">{[p.position, p.projects].filter(Boolean).join(" · ") || "Bez pridelenej stavby"}</span></div>
             <div className="basis-44">
               {!p.set_at ? <Badge tone="warn">Nemá PIN</Badge> : <>
-                {owner && <span className="block text-lg font-bold tracking-widest tabular-nums text-navy-900" aria-label={`PIN ${p.employee_name}`}>{shown[p.employee_id] ?? "••••"}</span>}
+                {owner && <span className="block text-lg font-bold tracking-widest tabular-nums text-slate-900" aria-label={`PIN ${p.employee_name}`}>{shown[p.employee_id] ?? "••••"}</span>}
                 {p.locked_until && Date.parse(p.locked_until) > now ? <Badge tone="crit">Zablokovaný do {formatDateTime(p.locked_until)}</Badge>
                   : <span className="block text-xs text-slate-500">{p.changed_by_employee ? "vlastný" : "vydaný"} {formatDate(p.set_at)}</span>}
                 {p.shared_at && <span className="block text-xs text-ok-600">{p.shared_via === "sms" ? "SMS pripravená" : "E-mail pripravený"} {formatDate(p.shared_at)}</span>}</>}

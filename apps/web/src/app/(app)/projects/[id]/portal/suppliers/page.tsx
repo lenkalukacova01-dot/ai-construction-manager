@@ -9,6 +9,7 @@ import { ActionButton } from "@/components/action-button";
 import { PortalSwitch } from "@/components/portal-switch";
 import { SupplierActivityForm, SupplierDocumentForm, SupplierLinkForm, SupplierPicker } from "@/components/supplier-portal-forms";
 import { Badge, Card } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { removeSupplierItem, revokePortalLink } from "../../../../portal-actions";
 import { loadProject } from "../../context";
 
@@ -85,7 +86,7 @@ export default async function SupplierPortalPage({ params, searchParams }: { par
           </>}
         </div>
         {p.supplier_id && <div className="flex min-w-0 flex-col gap-6">
-          <Card title="Nový odkaz"><SupplierLinkForm key={p.supplier_id} projectId={id} supplierId={p.supplier_id} canShowOrders={p.can_show_orders} /></Card>
+          <ActionCard title="Nový odkaz"><SupplierLinkForm key={p.supplier_id} projectId={id} supplierId={p.supplier_id} canShowOrders={p.can_show_orders} /></ActionCard>
           <Card title={`Odkazy (${p.links.length})`}>
             {p.links.length === 0 ? <p className="text-sm text-slate-500">Firma zatiaľ nemá odkaz.</p> : <ul className="divide-y divide-slate-100">
               {p.links.map((l) => (

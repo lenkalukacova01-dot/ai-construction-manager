@@ -7,6 +7,7 @@ import { ASSET_KIND, dueTone, FILE_CATEGORY, REVISION_RESULT, REVISION_TONE, tod
 import { ActionButton } from "@/components/action-button";
 import { AssetForm, DiaryPicker, PassportLabels, PassportUpload, RevisionForm } from "@/components/passport-forms";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { archiveAsset, deleteFile, deleteRevision, renewCode, updateFile } from "../../../passport-actions";
 
 export const metadata: Metadata = { title: "Zariadenie v pase budovy" };
@@ -55,7 +56,7 @@ export default async function PassportAssetPage({ params }: { params: Promise<{ 
             )}
           </Card>
           <Card title={`Revízie a servis (${a.revisions.length})`}>
-            {a.revisions.length === 0 ? <EmptyState title="Zatiaľ žiadna revízia" /> : (
+            {a.revisions.length === 0 ? <EmptyState title="Zatiaľ žiadna revízia" text="Zapísané revízie a servis sa ukážu tu." /> : (
               <ul className="divide-y divide-slate-100 text-sm">{a.revisions.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                   <div className="min-w-0">
@@ -74,7 +75,7 @@ export default async function PassportAssetPage({ params }: { params: Promise<{ 
           <Card title="QR kód">
             <div className="flex gap-4">
               {/* eslint-disable-next-line @next/next/no-img-element -- vygenerovaný SVG obrázok */}
-              <img src={a.code.qr} alt={`QR kód: ${a.name}`} className="h-32 w-32 shrink-0" />
+              <img src={a.code.qr} alt={`QR kód: ${a.name}`} className="h-32 w-32 shrink-0 bg-white" />
               <div className="min-w-0 text-sm text-slate-600">
                 <p>Naskenované: {a.code.scan_count}×{a.code.last_scan_at ? `, naposledy ${formatDateTime(a.code.last_scan_at)}` : ""}</p>
                 {a.is_published && !a.archived ? <a className="mt-2 inline-block font-semibold text-accent-700 hover:underline" href={a.code.url} target="_blank" rel="noreferrer">Pozrieť očami správcu</a>
@@ -83,9 +84,9 @@ export default async function PassportAssetPage({ params }: { params: Promise<{ 
             </div>
             {!a.archived && <div className="mt-4"><PassportLabels projectId={a.project_id} assets={[a]} only /></div>}
           </Card>
-          {write && <Card title="Pridať fotky a dokumenty"><PassportUpload assetId={a.id} revisions={a.revisions} /></Card>}
+          {write && <ActionCard title="Pridať fotky a dokumenty"><PassportUpload assetId={a.id} revisions={a.revisions} /></ActionCard>}
           {write && a.can_use_diary && <Card title="Prevziať fotky z denníka"><DiaryPicker assetId={a.id} /></Card>}
-          {write && <Card title="Zapísať revíziu alebo servis"><RevisionForm assetId={a.id} today={today} /></Card>}
+          {write && <ActionCard title="Zapísať revíziu alebo servis"><RevisionForm assetId={a.id} today={today} /></ActionCard>}
           {(a.can_write || a.can_publish) && <Card title="Správa">
             <div className="flex flex-wrap gap-2">
               {a.can_write && <ActionButton action={archiveAsset} fields={{ asset_id: a.id, version: a.version, archived: String(!a.archived) }}

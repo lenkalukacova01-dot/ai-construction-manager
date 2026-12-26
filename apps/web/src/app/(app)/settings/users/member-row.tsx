@@ -2,6 +2,7 @@
 import { useActionState, useState } from "react";
 import { updateMember } from "./actions";
 import { Badge, Input, Select } from "@/components/ui";
+import { RowToggle } from "@/components/row-toggle";
 import { SubmitButton } from "@/components/submit-button";
 import type { Member, Role } from "@/lib/types";
 
@@ -34,6 +35,7 @@ export function MemberRow({ m, roles, canManage, isSelf }: { m: Member; roles: R
           </form>
         ) : <span className="text-xs text-slate-400">—</span>}
       </td>
+      <RowToggle />
     </tr>
   );
 }

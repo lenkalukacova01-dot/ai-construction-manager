@@ -1,3 +1,4 @@
+import { openStore } from "./idb";
 import { cachePage } from "./offline-page";
 import { round4 } from "./stock-client";
 import type { Catalog, Operation } from "./types-stock";
@@ -10,24 +11,7 @@ export type QueueItem = {
   id: string; key: string; label: string; created_at: string; error?: string; status: "waiting" | "conflict" | "photo"; photo?: Blob; photo_name?: string;
 } & ({ type: "operation"; body: Operation } | { type: "count"; inventory_id: string; body: CountBody });
 
-let opened: Promise<IDBDatabase> | null = null;
-function db(): Promise<IDBDatabase> {
-  return (opened ??= new Promise((resolve, reject) => {
-    const r = indexedDB.open("acm-scan", 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("kv"); r.result.createObjectStore("queue", { keyPath: "id" }); };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => { opened = null; reject(r.error); };
-  }));
-}
-async function tx<T>(store: "kv" | "queue", mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const d = await db();
-  return new Promise((resolve, reject) => {
-    const t = d.transaction(store, mode);
-    const r = run(t.objectStore(store));
-    t.oncomplete = () => resolve(r.result);        // zápis je istý až po dokončení transakcie
-    t.onerror = t.onabort = () => reject(t.error);
-  });
-}
+const tx = openStore("acm-scan");
 export const loadSnapshot = () => tx<Snapshot | undefined>("kv", "readonly", (s) => s.get("snapshot"));
 export const saveSnapshot = (v: Snapshot) => tx("kv", "readwrite", (s) => s.put(v, "snapshot"));
 export const dropSnapshot = () => tx("kv", "readwrite", (s) => s.delete("snapshot"));

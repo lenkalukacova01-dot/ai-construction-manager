@@ -4,6 +4,7 @@ import { canAny } from "@/lib/permissions";
 import { formatDateTime } from "@/lib/i18n";
 import type { Device, PanelSettings } from "@/lib/types-panel";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { Table, Td } from "@/components/data-table";
 import { ActionButton } from "@/components/action-button";
 import { PanelNav } from "@/components/panel-nav";
@@ -36,7 +37,7 @@ export default async function TabletsPage() {
         <div className="grid gap-6 xl:grid-cols-3">
           <Card title="Tablety" className={manages ? "xl:col-span-2" : "xl:col-span-3"}>
             {devices.length === 0 ? <EmptyState title="Zatiaľ žiadny tablet" text="Pridajte tablet, na ňom otvorte v Chrome adresu aplikácie s koncovkou /panel a prepíšte párovací kód." /> : (
-              <Table head={["Tablet", "Stavba", "Stav", ""]} min={620}>
+              <Table head={["Tablet", "!Stavba", "!Stav", ""]} min={620}>
                 {devices.map((d) => <tr key={d.id}>
                   <Td className="font-medium">{d.name}</Td><Td>{d.project_name}</Td><Td><Seen d={d} now={now} /></Td>
                   <Td>{d.can_manage && d.is_active && <div className="flex flex-wrap items-start gap-1"><TabletRow d={d} projects={sites} />
@@ -45,8 +46,8 @@ export default async function TabletsPage() {
               </Table>
             )}
           </Card>
-          {manages && <Card title="Pridať tablet"><AddTabletForm orgId={org} projects={sites} />
-            <p className="mt-4 text-sm text-slate-600">Na tablete otvorte v Chrome adresu tejto aplikácie s koncovkou <b>/panel</b> a zadajte kód. Na tablete sa neprihlasujte svojím účtom.</p></Card>}
+          {manages && <ActionCard title="Pridať tablet"><AddTabletForm orgId={org} projects={sites} />
+            <p className="mt-4 text-sm text-slate-600">Na tablete otvorte v Chrome adresu tejto aplikácie s koncovkou <b>/panel</b> a zadajte kód. Na tablete sa neprihlasujte svojím účtom.</p></ActionCard>}
         </div>
         {settings.can_manage && <Card title="Pravidlá a fotografovanie"><PanelSettingsForm orgId={org} s={settings} /></Card>}
       </div>

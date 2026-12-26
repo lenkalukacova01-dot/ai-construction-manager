@@ -7,6 +7,7 @@ import { ASSET_KIND, dueTone, warrantyActive, type ProjectPassport } from "@/lib
 import { ActionButton } from "@/components/action-button";
 import { AssetForm, PassportForm, PassportLabels } from "@/components/passport-forms";
 import { Alert, Badge, Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { publishPassport, renewCode } from "../../../passport-actions";
 import { loadProject } from "../context";
 
@@ -16,7 +17,7 @@ function HandoverCard({ id }: { id: string }) {
   return (
     <Card title="Odovzdanie stavby">
       <p className="mb-3 text-sm text-slate-600">Pas, dokumenty a protokoly v jednom ZIP pre investora alebo správcu, s kontrolou, čo ešte chýba.</p>
-      <Link className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50" href={`/projects/${id}/passport/handover`}>Pripraviť dokumentáciu</Link>
+      <Link className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-surface px-4 text-sm font-semibold hover:bg-slate-50" href={`/projects/${id}/passport/handover`}>Pripraviť dokumentáciu</Link>
     </Card>
   );
 }
@@ -31,7 +32,7 @@ export default async function ProjectPassportPage({ params }: { params: Promise<
       <div className="flex max-w-2xl flex-col gap-6">
         <Card title="Pas budovy">
           <p className="mb-4 text-sm text-slate-600">Po odovzdaní stavby naskenuje správca QR kód na kotolni či rozvádzači a uvidí výrobcu, záruku, revízie a fotky zakrytých rozvodov. Bez prihlásenia a bez interných údajov firmy.</p>
-          {can_write ? <PassportForm projectId={id} passport={null} defaults={{ name: project.name, address: project.site_address }} /> : <EmptyState title="Pas ešte nebol založený" />}
+          {can_write ? <PassportForm projectId={id} passport={null} defaults={{ name: project.name, address: project.site_address }} /> : <EmptyState title="Pas ešte nebol založený" text="Založí ho vedenie stavby. Potom ho uvidíte tu." />}
         </Card>
         {can_publish && <HandoverCard id={id} />}
       </div>
@@ -62,13 +63,13 @@ export default async function ProjectPassportPage({ params }: { params: Promise<
           {archived.length > 0 && <details className="mt-4 text-sm"><summary className="cursor-pointer text-slate-600">Vyradené z pasu ({archived.length})</summary>
             <ul className="mt-2">{archived.map((a) => <li key={a.id}><Link className="text-accent-700 hover:underline" href={`/passports/assets/${a.id}`}>{a.name}</Link></li>)}</ul></details>}
         </Card>
-        {can_write && <Card title="Pridať zariadenie alebo miesto"><AssetForm projectId={id} /></Card>}
+        {can_write && <ActionCard title="Pridať zariadenie alebo miesto"><AssetForm projectId={id} /></ActionCard>}
       </div>
       <div className="flex min-w-0 flex-col gap-6">
         <Card title="QR kód budovy">
           <div className="flex gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element -- vygenerovaný SVG obrázok */}
-            <img src={p.code.qr} alt="QR kód budovy" className="h-32 w-32 shrink-0" />
+            <img src={p.code.qr} alt="QR kód budovy" className="h-32 w-32 shrink-0 bg-white" />
             <div className="min-w-0 text-sm text-slate-600">
               <p>Zobrazí zoznam všetkých zariadení v budove. Kód na zariadení zobrazí iba to jedno zariadenie.</p>
               {p.is_published && <a className="mt-2 inline-block font-semibold text-accent-700 hover:underline" href={p.code.url} target="_blank" rel="noreferrer">Pozrieť očami správcu</a>}

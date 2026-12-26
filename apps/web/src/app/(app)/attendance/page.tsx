@@ -1,3 +1,4 @@
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
@@ -8,6 +9,7 @@ import { sumMoney } from "@/lib/money";
 import type { Page, Project } from "@/lib/types";
 import type { ClosedPeriod, Employee, MonthlySummary, TimeEntry } from "@/lib/types-workforce";
 import { Alert, Badge, Card, EmptyState, Input, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { TimeEntryForm } from "@/components/time-entry-form";
 import { TimeEntryTable } from "@/components/time-entry-table";
@@ -56,21 +58,21 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       <div className="grid gap-6">
         {approver && (
           <Card title={`Na schválenie (${toDecide.length})`}>
-            {toDecide.length === 0 ? <EmptyState title="Nič nečaká na schválenie" /> : <TimeEntryTable entries={toDecide} showProject />}
+            {toDecide.length === 0 ? <EmptyState title="Nič nečaká na schválenie" text="Nové hodiny sa tu objavia, keď ich pracovníci odošlú." /> : <TimeEntryTable entries={toDecide} showProject />}
           </Card>
         )}
 
         {me ? (
           <div className="grid gap-6 xl:grid-cols-3">
             <Card title={`Moje hodiny · ${month}`} className={openProjects.length ? "xl:col-span-2" : "xl:col-span-3"}>
-              {!mine || mine.items.length === 0 ? <EmptyState title="V tomto mesiaci žiadne hodiny" /> : <TimeEntryTable entries={mine.items} showProject showEmployee={false} />}
+              {!mine || mine.items.length === 0 ? <EmptyState title="V tomto mesiaci žiadne hodiny" text="Skúste iný mesiac alebo zapíšte hodiny." /> : <TimeEntryTable entries={mine.items} showProject showEmployee={false} />}
             </Card>
             {openProjects.length > 0 && !isClosed && (
-              <Card title="Zapísať moje hodiny">
+              <ActionCard title="Zapísať moje hodiny">
                 <TimeEntryForm projects={openProjects.map((p) => ({ id: p.id, label: `${p.project_number} · ${p.name}` }))}
                   employees={[{ id: me.id, label: `${me.last_name} ${me.first_name}` }]} />
                 <p className="mt-3 text-xs text-slate-500">Zapisovať môžete iba na stavby, na ktoré ste pridelený.</p>
-              </Card>
+              </ActionCard>
             )}
           </div>
         ) : can(m, "attendance.write.own") && !payroll && (
@@ -80,16 +82,16 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         {summary && (
           <Card title={`Mesačný prehľad pre mzdy · ${month}`}
             actions={<a className="text-sm font-semibold text-accent-700 hover:underline" href={`/attendance/export?month=${month}`}>Export CSV</a>}>
-            {summary.rows.length === 0 ? <EmptyState title="V mesiaci nie sú žiadne hodiny" /> : (
+            {summary.rows.length === 0 ? <EmptyState title="V mesiaci nie sú žiadne hodiny" text="Skúste vybrať iný mesiac." /> : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-sm">
+                <table {...cardTable("w-full min-w-[760px] text-sm", "Pracovník", "Bežná", "Nadčas", "Nočná", "Víkend", "Sviatok", "Cesta", "+Spolu", "+Neschválené", ...(withCost ? ["Náklad"] : []))}>
                   <thead><tr className="text-left text-xs uppercase text-slate-500">
                     <th className="py-2 pr-3">Pracovník</th><th className="py-2 pr-3 text-right">Bežná</th><th className="py-2 pr-3 text-right">Nadčas</th>
                     <th className="py-2 pr-3 text-right">Nočná</th><th className="py-2 pr-3 text-right">Víkend</th><th className="py-2 pr-3 text-right">Sviatok</th>
                     <th className="py-2 pr-3 text-right">Cesta</th><th className="py-2 pr-3 text-right">Spolu</th><th className="py-2 pr-3 text-right">Neschválené</th>
                     {withCost && <th className="py-2 text-right">Náklad</th>}
                   </tr></thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <Rows className="divide-y divide-slate-100">
                     {summary.rows.map((r) => (
                       <tr key={r.employee_id}>
                         <td className="py-2 pr-3">{r.last_name} {r.first_name}{r.personal_number && <span className="ml-1 text-xs text-slate-500">({r.personal_number})</span>}</td>
@@ -99,12 +101,12 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                         {withCost && <td className="py-2 text-right tabular-nums">{formatMoney(r.cost_amount)}</td>}
                       </tr>
                     ))}
-                  </tbody>
+                  </Rows>
                   <tfoot><tr className="border-t border-slate-200 font-semibold">
                     <td className="py-2 pr-3">Spolu</td><td colSpan={6} />
-                    <td className="py-2 pr-3 text-right tabular-nums">{formatNumber(sumMoney(summary.rows.map((r) => r.total_hours)), 2)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{formatNumber(sumMoney(summary.rows.map((r) => r.pending_hours)), 2)}</td>
-                    {withCost && <td className="py-2 text-right tabular-nums">{formatMoney(sumMoney(summary.rows.map((r) => r.cost_amount ?? "0")))}</td>}
+                    <td data-label="Hodiny" className="py-2 pr-3 text-right tabular-nums">{formatNumber(sumMoney(summary.rows.map((r) => r.total_hours)), 2)}</td>
+                    <td data-label="Neschválené" className="py-2 pr-3 text-right tabular-nums">{formatNumber(sumMoney(summary.rows.map((r) => r.pending_hours)), 2)}</td>
+                    {withCost && <td data-label="Náklad" className="py-2 text-right tabular-nums">{formatMoney(sumMoney(summary.rows.map((r) => r.cost_amount ?? "0")))}</td>}
                   </tr></tfoot>
                 </table>
               </div>

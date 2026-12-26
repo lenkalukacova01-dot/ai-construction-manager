@@ -1,3 +1,4 @@
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -48,7 +49,7 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
         {projectId && <input type="hidden" name="project" value={projectId} />}
         <label className="flex flex-col gap-1">Od<input type="month" name="from" defaultValue={from} className="min-h-9 rounded-lg border border-slate-300 px-2" /></label>
         <label className="flex flex-col gap-1">Do<input type="month" name="to" defaultValue={to} className="min-h-9 rounded-lg border border-slate-300 px-2" /></label>
-        <button className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 font-medium hover:bg-slate-50">Zobraziť</button>
+        <button className="min-h-9 rounded-lg border border-slate-300 bg-surface px-3 font-medium hover:bg-slate-50">Zobraziť</button>
         {cf && currencies.length > 0 && <a className="flex min-h-9 items-center font-semibold text-accent-700 hover:underline" href={`/cash-flow/export?date_from=${from}-01&date_to=${to}-01${projectId ? `&project_id=${projectId}` : ""}`}>Stiahnuť Excel</a>}
         {projectId && <a className="text-accent-700 hover:underline" href={`/projects/${projectId}/invoices`}>← Faktúry stavby</a>}
       </form>
@@ -81,12 +82,12 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
             <details className="mt-4 text-sm">
               <summary className="cursor-pointer text-accent-700">Tabuľka hodnôt</summary>
               <div className="overflow-x-auto">
-                <table className="mt-2 w-full min-w-[640px]">
+                <table {...cardTable("mt-2 w-full min-w-[640px]", "Mesiac", "Príjmy", "Výdavky", "Očak. príjmy", "Očak. výdavky", "+Čistý tok")}>
                   <thead><tr className="text-right text-xs uppercase text-slate-500">
                     <th className="py-1 text-left">Mesiac</th><th className="py-1">Príjmy</th><th className="py-1">Výdavky</th>
                     <th className="py-1">Očak. príjmy</th><th className="py-1">Očak. výdavky</th><th className="py-1">Čistý tok</th>
                   </tr></thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <Rows className="divide-y divide-slate-100">
                     {rows.map((r) => (
                       <tr key={r.month} className="text-right tabular-nums">
                         <td className="py-1 text-left">{r.month.slice(0, 7)}</td><td>{formatMoney(r.income_actual, c)}</td><td>{formatMoney(r.expense_actual, c)}</td>
@@ -94,7 +95,7 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
                         <td className="font-medium">{formatMoney(subMoney(sumMoney([r.income_actual, r.income_expected]), sumMoney([r.expense_actual, r.expense_expected])), c)}</td>
                       </tr>
                     ))}
-                  </tbody>
+                  </Rows>
                 </table>
               </div>
             </details>

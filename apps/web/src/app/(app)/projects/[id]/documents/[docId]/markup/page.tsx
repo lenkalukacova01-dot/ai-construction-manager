@@ -39,7 +39,7 @@ export default async function MarkupPage({ params, searchParams }: {
   try {
     info = await api<DrawingPages>(`/document-versions/${version.id}/pages`);
   } catch (e) {
-    if (e instanceof ApiError && e.status !== 401) return <p className="text-sm text-red-700">{e.message}</p>;
+    if (e instanceof ApiError && e.status !== 401) return <p className="text-sm text-crit-600">{e.message}</p>;
     throw e;
   }
   const [markups, shares, convs] = await Promise.all([
@@ -53,14 +53,14 @@ export default async function MarkupPage({ params, searchParams }: {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Link href={`/projects/${id}/documents/${docId}`} className="text-sm text-accent-600 underline">← {d.title}</Link>
+          <Link href={`/projects/${id}/documents/${docId}`} className="text-sm text-accent-700 underline">← {d.title}</Link>
           <h1 className="text-xl font-semibold">Značenie výkresu · verzia {version.version_no}</h1>
         </div>
         {ready.length > 1 && (
           <nav className="flex flex-wrap gap-2 text-sm" aria-label="Verzie výkresu">
             {ready.map((v) => (
               <Link key={v.id} href={`?version=${v.id}`} aria-current={v.id === version.id ? "page" : undefined}
-                className={v.id === version.id ? "rounded-lg bg-slate-900 px-3 py-1.5 text-white" : "rounded-lg border border-slate-300 px-3 py-1.5"}>
+                className={v.id === version.id ? "rounded-lg bg-navy-900 px-3 py-1.5 text-white" : "rounded-lg border border-slate-300 px-3 py-1.5"}>
                 v{v.version_no}
               </Link>
             ))}

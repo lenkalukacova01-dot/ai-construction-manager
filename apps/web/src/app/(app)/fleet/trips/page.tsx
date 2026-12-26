@@ -5,6 +5,7 @@ import { formatDate, formatDuration, formatNumber } from "@/lib/i18n";
 import type { KmRow, Trip } from "@/lib/types-fleet";
 import { Table, Td } from "@/components/data-table";
 import { Card } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { employeeOptions, fleetAccess, period, projectOptions, vehicleOptions } from "../data";
 import { Filters, FPeriod, FSelect } from "../filters";
 import { TripForm } from "../forms";
@@ -33,12 +34,12 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
         <Card title={`Jazdy (${trips.length})`}><TripTable trips={trips} />{trips.length === 200 && <p className="mt-2 text-xs text-slate-500">Zobrazených je posledných 200 jázd, zúžte obdobie.</p>}</Card>
         <Card title={`Kilometre ${GROUPS[group as keyof typeof GROUPS]}`} actions={<a className="text-sm font-semibold text-accent-700" href={`/fleet/trips/export?${exp}`}>Stiahnuť CSV</a>}>
           {km.length === 0 ? <p className="text-sm text-slate-500">Bez jázd.</p> : (
-            <Table head={["Od", "Vozidlo", ">Jazdy", ">Km", ">GPS", ">Tachometer", ">Podľa vodiča", ">Čas jazdy"]}>
+            <Table head={["Od", "Vozidlo", "+>Jazdy", "+>Km", ">GPS", ">Tachometer", ">Podľa vodiča", ">Čas jazdy"]} title={1}>
               {km.map((r) => <tr key={`${r.period}-${r.vehicle_id}`}><Td>{formatDate(r.period)}</Td><Td>{r.vehicle_code} · {r.vehicle_name}</Td><Td r>{r.trips}</Td><Td r className="font-medium">{formatNumber(r.km, 1)}</Td><Td r>{formatNumber(r.gps_km, 1)}</Td><Td r>{formatNumber(r.odometer_km, 1)}</Td><Td r>{formatNumber(r.reported_km, 1)}</Td><Td r>{formatDuration(r.duration_seconds)}</Td></tr>)}
             </Table>
           )}
         </Card>
-        {manage && <Card title="Zapísať jazdu ručne" className="max-w-2xl"><TripForm vehicles={vehicles} projects={projects} /></Card>}
+        {manage && <ActionCard title="Zapísať jazdu ručne" className="max-w-2xl"><TripForm vehicles={vehicles} projects={projects} /></ActionCard>}
       </div>
     </>
   );

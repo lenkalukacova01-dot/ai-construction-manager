@@ -90,7 +90,7 @@ export function TransferDecide({ id }: { id: string }) {
 }
 
 function Secret({ s, label }: { s: SecretState; label: string }) {
-  return s.secret ? <p className="rounded-lg bg-navy-950 px-4 py-3 text-center text-white"><span className="block text-xs text-slate-300">{label}</span><span className="text-2xl font-bold tracking-widest">{s.secret}</span></p> : null;
+  return s.secret ? <p className="rounded-lg bg-navy-950 px-4 py-3 text-center text-white"><span className="block text-xs text-white/75">{label}</span><span className="text-2xl font-bold tracking-widest">{s.secret}</span></p> : null;
 }
 export function AddTabletForm({ orgId, projects }: { orgId: string; projects: Opt[] }) {
   return (

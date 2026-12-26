@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import type { Invoice } from "@/lib/types-finance";
 import { Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { loadProject } from "../context";
 import { InvoiceTable } from "../../../invoices/invoice-table";
 import { NewInvoiceForm } from "../../../invoices/invoice-forms";
@@ -23,7 +24,7 @@ export default async function ProjectInvoicesPage({ params }: { params: Promise<
           : <InvoiceTable invoices={invoices} showProject={false} />}
       </Card>
       {may("invoice.write") && project.status !== "archived" && (
-        <Card title="Nová faktúra"><NewInvoiceForm projects={[{ id, label: project.name }]} /></Card>
+        <ActionCard title="Nová faktúra"><NewInvoiceForm projects={[{ id, label: project.name }]} /></ActionCard>
       )}
     </div>
   );

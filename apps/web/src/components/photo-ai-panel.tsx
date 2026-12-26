@@ -73,7 +73,7 @@ export function PhotoAiPanel({ info, projectId, members }: { info: PhotoInfo; pr
       </figure>
 
       <section className="flex flex-col gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="rounded-xl border border-slate-200 bg-surface p-4">
           <h2 className="font-semibold">AI kontrola fotky</h2>
           <p className="mt-1 text-sm text-slate-600">AI navrhne možné nedostatky kvality a BOZP. Každý návrh treba overiť na mieste a potvrdiť alebo zamietnuť.</p>
           {err && <div className="mt-3"><Alert tone="crit">{err}</Alert></div>}
@@ -84,7 +84,7 @@ export function PhotoAiPanel({ info, projectId, members }: { info: PhotoInfo; pr
         </div>
 
         {current && (
-          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-surface p-4 text-sm">
             <p className="text-xs text-slate-500">{formatDateTime(current.created_at)} · {current.created_by_name} · {current.provider}{current.model ? ` / ${current.model}` : ""}</p>
             {current.status === "error" && <Alert tone="crit">{current.message ?? "Analýza zlyhala."}</Alert>}
             {current.summary && <p>{current.summary}</p>}
@@ -103,7 +103,7 @@ export function PhotoAiPanel({ info, projectId, members }: { info: PhotoInfo; pr
                   </div>
                   {f.description && <p className="mt-1 text-slate-700">{f.description}</p>}
                   <p className="mt-1 text-xs text-slate-500">Istota AI: {Math.round(f.confidence * 100)} %{f.decided_by_name ? ` · rozhodol(a) ${f.decided_by_name}` : ""}</p>
-                  {f.issue_id && <a href={`/projects/${projectId}/quality`} className="mt-1 inline-block text-accent-600 underline">Zapísaný nedostatok</a>}
+                  {f.issue_id && <a href={`/projects/${projectId}/quality`} className="mt-1 inline-block text-accent-700 underline">Zapísaný nedostatok</a>}
                   {current.can_decide && !f.issue_id && (
                     <div className="mt-2 flex flex-wrap gap-2">
                       {f.status !== "confirmed" && <Button type="button" variant="secondary" disabled={busy} onClick={() => decide(f, "confirmed")}>Potvrdiť</Button>}

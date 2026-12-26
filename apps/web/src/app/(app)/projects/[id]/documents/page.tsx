@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { formatBytes, formatDateTime } from "@/lib/i18n";
 import { DOC_CATEGORIES, DOC_CATEGORY_LABEL, type DocCategory, type ProjectDocument } from "@/lib/types-economy";
 import { ButtonLink, Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { loadProject } from "../context";
 import { UploadForm } from "./upload-form";
 
@@ -51,7 +52,7 @@ export default async function DocumentsPage({ params, searchParams }: { params: 
           <p className="mb-3 text-sm text-slate-600">Rozpočet, technické správy, výkresy aj zmluvy naraz. Aplikácia ich roztriedi a navrhne rozpočet aj údaje stavby na potvrdenie.</p>
           <ButtonLink href={`/projects/${id}/setup`}>Príprava stavby z podkladov</ButtonLink>
         </Card>
-        <Card title="Nahrať dokument"><UploadForm projectId={id} /></Card>
+        <ActionCard title="Nahrať dokument"><UploadForm projectId={id} /></ActionCard>
       </div>}
     </div>
   );

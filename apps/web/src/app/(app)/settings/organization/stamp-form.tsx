@@ -12,7 +12,7 @@ export function StampForm({ stamp }: { stamp: string | null }) {
     <div className="flex flex-col gap-4">
       <FormMessage state={state} />
       <FormMessage state={delState} />
-      <div className="flex min-h-28 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white p-4">
+      <div className="flex min-h-28 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-surface p-4">
         {stamp ? <InkImage data={stamp} alt="Pečiatka firmy" className="max-h-32 max-w-full object-contain" />
           : <span className="text-sm text-slate-500">Pečiatka zatiaľ nie je nahratá.</span>}
       </div>
@@ -20,7 +20,7 @@ export function StampForm({ stamp }: { stamp: string | null }) {
         <label className="text-sm">
           <span className="sr-only">Súbor s pečiatkou</span>
           <input type="file" name="stamp" accept="image/png,image/jpeg,image/webp" required
-            className="text-sm file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-semibold" />
+            className="text-sm file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-surface file:px-3 file:py-2 file:text-sm file:font-semibold" />
         </label>
         <SubmitButton>{stamp ? "Nahradiť pečiatku" : "Nahrať pečiatku"}</SubmitButton>
       </form>

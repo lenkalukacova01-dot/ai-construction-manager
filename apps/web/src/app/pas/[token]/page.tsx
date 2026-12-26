@@ -29,7 +29,7 @@ export default async function PublicPassportPage({ params }: { params: Promise<{
     <main className="mx-auto flex max-w-2xl flex-col gap-4 p-4 pb-10">
       <header className="pt-2">
         <p className="text-sm text-slate-500">{[p.building.name, p.building.address].filter(Boolean).join(", ")}</p>
-        <h1 className="text-2xl font-bold text-navy-900">{a ? a.name : p.building.name}</h1>
+        <h1 className="text-2xl font-bold text-slate-900">{a ? a.name : p.building.name}</h1>
         <p className="mt-1 text-sm text-slate-600">{a ? [ASSET_KIND[a.kind], a.location].filter(Boolean).join(" · ") : "Pas budovy"}</p>
         {a && <div className="mt-3 flex flex-wrap gap-2">
           {a.warranty_until && <Badge tone={warrantyActive(a.warranty_until) ? "ok" : "neutral"}>{warrantyActive(a.warranty_until) ? "V záruke do" : "Záruka skončila"} {formatDate(a.warranty_until)}</Badge>}
@@ -50,7 +50,7 @@ export default async function PublicPassportPage({ params }: { params: Promise<{
         <p className="font-semibold">{p.company.name}</p>
         {p.company.contact_name && <p className="text-sm text-slate-600">{p.company.contact_name}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
-          {p.company.phone && <a className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-600 px-4 text-sm font-semibold text-white" href={`tel:${p.company.phone.replace(/ /g, "")}`}><Phone size={16} />{p.company.phone}</a>}
+          {p.company.phone && <a className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent-600 px-4 text-sm font-semibold text-on-accent" href={`tel:${p.company.phone.replace(/ /g, "")}`}><Phone size={16} />{p.company.phone}</a>}
           {p.company.email && <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-semibold" href={`mailto:${p.company.email}?subject=${encodeURIComponent(`${p.building.name}${a ? `: ${a.name}` : ""}`)}`}><Mail size={16} />{p.company.email}</a>}
         </div>
         {p.building.intro && <p className="mt-3 whitespace-pre-line text-sm">{p.building.intro}</p>}

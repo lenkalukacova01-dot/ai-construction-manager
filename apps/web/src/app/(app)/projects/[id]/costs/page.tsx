@@ -1,3 +1,4 @@
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
@@ -5,6 +6,7 @@ import { formatDate, formatMoney } from "@/lib/i18n";
 import { COST_TYPE_LABEL, type Budget, type BudgetDetail, type Cost } from "@/lib/types-economy";
 import type { Page } from "@/lib/types";
 import { Badge, Card, EmptyState } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { loadProject } from "../context";
 import { setCostArchived } from "../economy-actions";
@@ -40,13 +42,13 @@ export default async function CostsPage({ params, searchParams }: { params: Prom
         actions={<a className="text-sm text-accent-700 hover:underline" href={showArchived ? "?" : "?archived=1"}>{showArchived ? "Skryť stornované" : "Zobraziť stornované"}</a>}>
         {costs.items.length === 0 ? <EmptyState title="Zatiaľ žiadne náklady" text="Zapíšte náklad ručne. Schválené hodiny z dochádzky, prijaté faktúry a výdajky zo skladu sa sem zapisujú automaticky." /> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
+            <table {...cardTable("t2 w-full min-w-[720px] text-sm", "!Dátum", "Popis", "Typ", "Položka", "Dodávateľ / doklad", "!Suma bez DPH", ...(canWrite ? [""] : []))}>
               <thead><tr className="text-left text-xs uppercase text-slate-500">
                 <th className="py-2 pr-3">Dátum</th><th className="py-2 pr-3">Popis</th><th className="py-2 pr-3">Typ</th>
                 <th className="py-2 pr-3">Položka</th><th className="py-2 pr-3">Dodávateľ / doklad</th>
                 <th className="py-2 pr-3 text-right">Suma bez DPH</th>{canWrite && <th />}
               </tr></thead>
-              <tbody className="divide-y divide-slate-100">
+              <Rows className="divide-y divide-slate-100">
                 {costs.items.map((c) => (
                   <tr key={c.id} className={c.archived ? "text-slate-400 line-through" : undefined}>
                     <td className="py-2 pr-3 whitespace-nowrap">{formatDate(c.entry_date)}</td>
@@ -65,12 +67,12 @@ export default async function CostsPage({ params, searchParams }: { params: Prom
                     </td>}
                   </tr>
                 ))}
-              </tbody>
+              </Rows>
             </table>
           </div>
         )}
       </Card>
-      {canWrite && <Card title="Zapísať náklad"><CostForm projectId={id} codes={codes} currency={cur} /></Card>}
+      {canWrite && <ActionCard title="Zapísať náklad"><CostForm projectId={id} codes={codes} currency={cur} /></ActionCard>}
     </div>
   );
 }

@@ -5,13 +5,13 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field, model_validator
 
 from .. import bim, storage
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 
 router = APIRouter(tags=["BIM model"])
@@ -62,13 +62,13 @@ MODEL_SQL = (
 
 
 @router.get("/projects/{project_id}/bim-models", response_model=list[ModelOut], summary="BIM modely stavby")
-async def list_models(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[ModelOut]:
+async def list_models(project_id: UUID, conn: AsyncConnection = USER_DB) -> list[ModelOut]:
     rows = await (await conn.execute(MODEL_SQL + " WHERE m.project_id = %s ORDER BY d.title, m.version_no DESC", [project_id])).fetchall()
     return [ModelOut(**r) for r in rows]
 
 
 @router.get("/documents/{document_id}/bim-models", response_model=list[ModelOut], summary="BIM modely verzií dokumentu")
-async def document_models(document_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[ModelOut]:
+async def document_models(document_id: UUID, conn: AsyncConnection = USER_DB) -> list[ModelOut]:
     rows = await (await conn.execute(MODEL_SQL + " WHERE m.document_id = %s ORDER BY m.version_no DESC", [document_id])).fetchall()
     return [ModelOut(**r) for r in rows]
 
@@ -86,7 +86,7 @@ async def _model(conn: AsyncConnection, model_id: UUID) -> dict:
 
 
 @router.post("/document-versions/{version_id}/bim", status_code=201, response_model=ModelOut, summary="Spracovať IFC model")
-async def process(version_id: UUID, conn: AsyncConnection = Depends(user_db)):
+async def process(version_id: UUID, conn: AsyncConnection = USER_DB):
     v = await (await conn.execute(
         "SELECT v.id, v.organization_id, v.project_id, v.document_id, v.storage_key, v.file_name, v.mime_type, v.size_bytes,"
         " v.status::text AS status, core.has_project_permission(v.project_id, 'document.write') AS can_manage"
@@ -130,7 +130,7 @@ async def process(version_id: UUID, conn: AsyncConnection = Depends(user_db)):
 
 
 @router.delete("/bim-models/{model_id}", status_code=204, summary="Odstrániť spracovaný model (súbor ostáva)")
-async def delete_model(model_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def delete_model(model_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     m = await _model(conn, model_id)
     if not m["can_manage"]:
         raise HTTPException(403, "Odstrániť model smie iba ten, kto smie zapisovať dokumenty stavby.")
@@ -165,7 +165,7 @@ def _groups(rows: list[dict]) -> list[Group]:
 
 
 @router.get("/bim-models/{model_id}", response_model=Summary, summary="Prehľad modelu podľa podlaží a typov prvkov")
-async def summary(model_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Summary:
+async def summary(model_id: UUID, conn: AsyncConnection = USER_DB) -> Summary:
     m = await _model(conn, model_id)
     agg = (" count(*)::int AS n, sum(e.length_m) AS l, sum(e.area_m2) AS a, sum(e.volume_m3) AS v,"
            " count(*) FILTER (WHERE EXISTS (SELECT 1 FROM bim.element_links k WHERE k.element_id = e.id))::int AS linked"
@@ -221,7 +221,7 @@ async def elements(model_id: UUID, storey: str | None = Query(None, max_length=1
                    q: str | None = Query(None, max_length=100), linked: bool | None = None,
                    global_ids: str | None = Query(None, max_length=23 * 200, description="GlobalId oddelené čiarkou"),
                    limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0, le=50000),
-                   conn: AsyncConnection = Depends(user_db)) -> ElementPage:
+                   conn: AsyncConnection = USER_DB) -> ElementPage:
     await _model(conn, model_id)
     where, args = ["e.model_id = %s"], [model_id]
     if no_storey or storey == "":
@@ -278,7 +278,7 @@ class LinkResult(BaseModel):
 
 
 @router.post("/bim-models/{model_id}/links", response_model=LinkResult, summary="Prepojiť prvky s rozpočtom alebo harmonogramom")
-async def link(model_id: UUID, body: LinkIn, conn: AsyncConnection = Depends(user_db)):
+async def link(model_id: UUID, body: LinkIn, conn: AsyncConnection = USER_DB):
     m = await _model(conn, model_id)
     if not m["can_manage"]:
         raise HTTPException(403, "Prepájať prvky smie iba ten, kto smie zapisovať dokumenty stavby.")
@@ -308,7 +308,7 @@ async def link(model_id: UUID, body: LinkIn, conn: AsyncConnection = Depends(use
 
 
 @router.delete("/bim-links/{link_id}", status_code=204, summary="Zrušiť prepojenie prvku")
-async def unlink(link_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def unlink(link_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     row = await (await conn.execute(
         "SELECT core.has_project_permission(project_id, 'document.write') AS ok FROM bim.element_links WHERE id = %s",
         [link_id])).fetchone()
@@ -331,7 +331,7 @@ class CarryResult(BaseModel):
 
 @router.post("/bim-models/{model_id}/carry-links", response_model=CarryResult,
              summary="Preniesť prepojenia z predchádzajúcej verzie modelu (podľa GlobalId)")
-async def carry(model_id: UUID, body: CarryIn, conn: AsyncConnection = Depends(user_db)):
+async def carry(model_id: UUID, body: CarryIn, conn: AsyncConnection = USER_DB):
     m = await _model(conn, model_id)
     src = await _model(conn, body.from_model_id)
     if not m["can_manage"]:
@@ -367,7 +367,7 @@ class Target(BaseModel):
 
 @router.get("/bim-models/{model_id}/link-targets", response_model=list[Target], summary="Položky rozpočtu alebo činnosti na prepojenie")
 async def link_targets(model_id: UUID, kind: Literal["budget", "activity"], q: str | None = Query(None, max_length=100),
-                       conn: AsyncConnection = Depends(user_db)) -> list[Target]:
+                       conn: AsyncConnection = USER_DB) -> list[Target]:
     m = await _model(conn, model_id)
     like = "%" + (q or "").replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     if kind == "budget":
@@ -424,7 +424,7 @@ def _qty(row: dict, basis: str) -> float | None:
 
 @router.get("/bim-models/{model_id}/budget-report", response_model=BudgetReport, summary="5D: množstvá z modelu oproti rozpočtu")
 async def budget_report(model_id: UUID, tolerance_pct: float = Query(5.0, ge=0, le=50),
-                        conn: AsyncConnection = Depends(user_db)) -> BudgetReport:
+                        conn: AsyncConnection = USER_DB) -> BudgetReport:
     m = await _model(conn, model_id)
     if not m["can_budget"]:
         raise HTTPException(403, "Na porovnanie s rozpočtom potrebujete právo čítať rozpočet stavby.")
@@ -485,7 +485,7 @@ class ScheduleData(BaseModel):
 
 
 @router.get("/bim-models/{model_id}/schedule", response_model=ScheduleData, summary="4D: prvky podľa činností harmonogramu")
-async def schedule_data(model_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ScheduleData:
+async def schedule_data(model_id: UUID, conn: AsyncConnection = USER_DB) -> ScheduleData:
     m = await _model(conn, model_id)
     if not m["can_schedule"]:
         raise HTTPException(403, "Na 4D pohľad potrebujete právo vidieť harmonogram stavby.")
@@ -504,7 +504,7 @@ class FileUrl(BaseModel):
 
 
 @router.get("/bim-models/{model_id}/file", response_model=FileUrl, summary="Krátkodobá adresa IFC súboru pre 3D prehliadač")
-async def file_url(model_id: UUID, conn: AsyncConnection = Depends(user_db)) -> FileUrl:
+async def file_url(model_id: UUID, conn: AsyncConnection = USER_DB) -> FileUrl:
     m = await _model(conn, model_id)
     size = (await (await conn.execute("SELECT size_bytes FROM documents.document_versions WHERE id = %s",
                                       [m["version_id"]])).fetchone())["size_bytes"]
@@ -524,7 +524,7 @@ class IndexRow(BaseModel):
 
 @router.get("/bim-models/{model_id}/element-index", response_model=list[IndexRow],
             summary="Kompaktný zoznam prvkov pre 3D prehliadač (podlažie, typ, prepojenia)")
-async def element_index(model_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[IndexRow]:
+async def element_index(model_id: UUID, conn: AsyncConnection = USER_DB) -> list[IndexRow]:
     await _model(conn, model_id)
     rows = await (await conn.execute(
         "SELECT e.global_id AS g, e.storey AS s, e.ifc_class AS c, e.name AS n,"

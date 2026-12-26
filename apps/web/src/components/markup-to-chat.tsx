@@ -11,10 +11,10 @@ export function MarkupToChat({ versionId, page, conversations }: { versionId: st
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+    <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-surface p-4 text-sm">
       <h2 className="font-semibold">Poslať do chatu</h2>
       {conversations.length === 0 ? (
-        <p className="text-slate-500">Zatiaľ nemáte žiadnu konverzáciu. <Link href="/chat" className="text-accent-600 underline">Založte ju v chate.</Link></p>
+        <p className="text-slate-500">Zatiaľ nemáte žiadnu konverzáciu. <Link href="/chat" className="text-accent-700 underline">Založte ju v chate.</Link></p>
       ) : (
         <form className="flex flex-col gap-2" onSubmit={async (e) => {
           e.preventDefault();

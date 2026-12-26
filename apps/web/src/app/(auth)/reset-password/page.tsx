@@ -10,7 +10,7 @@ export default function ResetPasswordPage() {
   const [state, action] = useActionState(requestPasswordReset, undefined);
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
-      <h1 className="text-xl font-bold text-navy-900">Obnova hesla</h1>
+      <h1 className="text-xl font-bold text-slate-900">Obnova hesla</h1>
       <FormMessage state={state} />
       {!state?.ok && (
         <>

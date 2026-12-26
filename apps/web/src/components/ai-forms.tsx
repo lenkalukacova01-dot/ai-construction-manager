@@ -18,7 +18,7 @@ export function AiSettingsForm({ orgId, settings }: { orgId: string; settings: A
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium text-slate-700">Poskytovateľ</legend>
         {settings.providers.map((x) => (
-          <label key={x.code} className={`flex items-start gap-3 rounded-lg p-3 text-sm ring-1 ${provider === x.code ? "bg-blue-50 ring-accent-600" : "ring-slate-200"} ${x.configured ? "cursor-pointer" : "opacity-60"}`}>
+          <label key={x.code} className={`flex items-start gap-3 rounded-lg p-3 text-sm ring-1 ${provider === x.code ? "bg-accent-50 ring-accent-600" : "ring-slate-200"} ${x.configured ? "cursor-pointer" : "opacity-60"}`}>
             <input type="radio" name="provider" value={x.code} checked={provider === x.code} disabled={!x.configured}
               onChange={() => setProvider(x.code)} className="mt-1 h-4 w-4" />
             <span className="flex-1">
@@ -36,7 +36,7 @@ export function AiSettingsForm({ orgId, settings }: { orgId: string; settings: A
         </Field>
       )}
       {p.external && (
-        <label className="flex items-start gap-3 rounded-lg bg-orange-50 p-3 text-sm ring-1 ring-orange-200">
+        <label className="flex items-start gap-3 rounded-lg bg-amber-50 p-3 text-sm ring-1 ring-amber-200">
           <input type="checkbox" name="allow_external" defaultChecked={settings.allow_external && settings.provider === provider} className="mt-1 h-4 w-4" required />
           <span>Súhlasím, že otázky používateľov a údaje potrebné na odpoveď (ktoré daný používateľ smie vidieť) sa odošlú
             poskytovateľovi <strong>{p.label}</strong>. Mzdy, sadzby, dôvody neprítomnosti a údaje o zraneniach sa neodosielajú.</span>

@@ -18,7 +18,7 @@ export function SuggestionOrderForm({ supplierId, supplierName, items, projects 
   return (
     <form action={action} className="rounded-lg border border-slate-200 p-4">
       <input type="hidden" name="supplier_id" value={supplierId} />
-      <h3 className="mb-2 font-semibold text-navy-900">{supplierName}</h3>
+      <h3 className="mb-2 font-semibold text-slate-900">{supplierName}</h3>
       <ul className="mb-3 divide-y divide-slate-100 text-sm">
         {items.map((s) => (
           <li key={s.material_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">

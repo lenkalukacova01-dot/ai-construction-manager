@@ -37,8 +37,8 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-navy-900 px-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
-        <h1 className="mb-2 text-xl font-bold text-navy-900">Pozvánka do AI Construction Manager</h1>
+      <div className="w-full max-w-md rounded-2xl bg-surface p-8 shadow-xl">
+        <h1 className="mb-2 text-xl font-bold text-slate-900">Pozvánka do AI Construction Manager</h1>
         {!valid ? (
           <Alert>Odkaz pozvánky je neplatný. Skontrolujte, či ste ho skopírovali celý.</Alert>
         ) : !email ? (

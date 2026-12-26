@@ -2,11 +2,11 @@
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field, model_validator
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 
 router = APIRouter(tags=["Upozornenia v aplikácii"])
@@ -44,7 +44,7 @@ async def _unread(conn: AsyncConnection, org_id: UUID) -> int:
 
 @router.get("/organizations/{org_id}/inbox", response_model=Inbox, summary="Moje upozornenia")
 async def inbox(org_id: UUID, unread_only: bool = False, limit: int = Query(50, ge=1, le=200), before: datetime | None = None,
-                conn: AsyncConnection = Depends(user_db)) -> Inbox:
+                conn: AsyncConnection = USER_DB) -> Inbox:
     await _member(conn, org_id)
     rows = await (await conn.execute(
         "SELECT id, kind, title, body, link_path, read_at, created_at FROM core.inbox WHERE organization_id = %s AND user_id = auth.uid()"
@@ -54,7 +54,7 @@ async def inbox(org_id: UUID, unread_only: bool = False, limit: int = Query(50, 
 
 
 @router.get("/organizations/{org_id}/inbox/unread", response_model=Unread, summary="Počet neprečítaných upozornení")
-async def unread(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Unread:
+async def unread(org_id: UUID, conn: AsyncConnection = USER_DB) -> Unread:
     await _member(conn, org_id)
     return Unread(unread=await _unread(conn, org_id))
 
@@ -72,7 +72,7 @@ class ReadIn(StrictModel):
 
 
 @router.post("/organizations/{org_id}/inbox/read", response_model=Unread, summary="Označiť ako prečítané (alebo neprečítané)")
-async def mark_read(org_id: UUID, body: ReadIn, conn: AsyncConnection = Depends(user_db)) -> Unread:
+async def mark_read(org_id: UUID, body: ReadIn, conn: AsyncConnection = USER_DB) -> Unread:
     await _member(conn, org_id)
     value = "NULL" if body.unread else "now()"
     if body.all:
@@ -85,7 +85,7 @@ async def mark_read(org_id: UUID, body: ReadIn, conn: AsyncConnection = Depends(
 
 
 @router.delete("/inbox/{item_id}", status_code=204, summary="Odstrániť upozornenie")
-async def delete_item(item_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def delete_item(item_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     cur = await conn.execute("DELETE FROM core.inbox WHERE id = %s AND user_id = auth.uid()", [item_id])
     if cur.rowcount == 0:
         raise HTTPException(404, "Upozornenie neexistuje.")

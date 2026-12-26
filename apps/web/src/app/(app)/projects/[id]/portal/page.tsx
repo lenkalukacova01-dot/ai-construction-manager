@@ -9,6 +9,7 @@ import { ActionButton } from "@/components/action-button";
 import { PortalChangeForm, PortalDocumentForm, PortalLinkForm, PortalPhotoPicker, PortalSettingsForm } from "@/components/portal-forms";
 import { PortalSwitch } from "@/components/portal-switch";
 import { Badge, Card } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { addPortalDocument, removePortalItem, revokePortalLink } from "../../../portal-actions";
 import { loadProject } from "../context";
 
@@ -81,7 +82,7 @@ export default async function PortalPage({ params }: { params: Promise<{ id: str
         </Card>}
       </div>
       <div className="flex min-w-0 flex-col gap-6">
-        <Card title="Nový odkaz"><PortalLinkForm projectId={id} canSign={p.can_sign_links} /></Card>
+        <ActionCard title="Nový odkaz"><PortalLinkForm projectId={id} canSign={p.can_sign_links} /></ActionCard>
         <Card title={`Odkazy (${p.links.length})`}>
           {p.links.length === 0 ? <p className="text-sm text-slate-500">Portál zatiaľ nikto nevidí. Vytvorte prvý odkaz.</p> : (
             <ul className="divide-y divide-slate-100">

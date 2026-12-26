@@ -1,3 +1,4 @@
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
@@ -10,6 +11,7 @@ import { DOC_TYPE_LABEL, type EmployeeDocument } from "@/lib/types-hr";
 import Link from "next/link";
 import { formatDate } from "@/lib/i18n";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { setEmployeeActive } from "../attendance-actions";
 import { EmployeeForm, RateForm } from "./employee-forms";
@@ -57,12 +59,12 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
           {missingRate > 0 && <p className="mb-3 text-sm text-warn-600">Bez hodinovej sadzby: {missingRate}. Ich hodiny nebude možné schváliť, kým sadzbu nenastavíte.</p>}
           {employees.length === 0 ? <EmptyState title="Zatiaľ žiadni zamestnanci" text={manage ? "Pridajte pracovníkov vo formulári." : undefined} /> : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+              <table {...cardTable("w-full min-w-[640px] text-sm", "Meno", "Osobné č.", "!Pozícia", "Vzťah", ...(rates ? ["Sadzba €/h"] : []), ...(manage ? [""] : []))}>
                 <thead><tr className="text-left text-xs uppercase text-slate-500">
                   <th className="py-2 pr-3">Meno</th><th className="py-2 pr-3">Osobné č.</th><th className="py-2 pr-3">Pozícia</th>
                   <th className="py-2 pr-3">Vzťah</th>{rates && <th className="py-2 pr-3">Sadzba €/h</th>}{manage && <th />}
                 </tr></thead>
-                <tbody className="divide-y divide-slate-100">
+                <Rows className="divide-y divide-slate-100">
                   {employees.map((e) => (
                     <tr key={e.id} className={e.is_active ? undefined : "text-slate-400"}>
                       <td className="py-2 pr-3 font-medium"><Link href={`/employees/${e.id}`} className="text-accent-700 hover:underline">{e.last_name} {e.first_name}</Link>
@@ -80,12 +82,12 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
                       </td>}
                     </tr>
                   ))}
-                </tbody>
+                </Rows>
               </table>
             </div>
           )}
         </Card>
-        {manage && <Card title="Nový zamestnanec"><EmployeeForm orgId={org} users={users} /></Card>}
+        {manage && <ActionCard title="Nový zamestnanec"><EmployeeForm orgId={org} users={users} /></ActionCard>}
       </div>
     </>
   );

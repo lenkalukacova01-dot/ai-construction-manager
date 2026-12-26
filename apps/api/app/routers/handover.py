@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from psycopg import AsyncConnection
@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from .. import storage
 from ..config import get_settings
-from ..deps import user_db
+from ..deps import USER_DB
 from ..diary_pdf import TZ
 from ..handover import Entry, safe_name, stream_zip, unique
 from ..protocol_pdf import build_change_pdf, build_inspection_pdf
@@ -122,7 +122,7 @@ CHANGES = "SELECT id FROM changes.change_orders WHERE project_id = %s AND status
 
 
 @router.get("/projects/{project_id}/handover", response_model=Handover, summary="Čo je pripravené na odovzdanie a čo chýba")
-async def overview(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Handover:
+async def overview(project_id: UUID, conn: AsyncConnection = USER_DB) -> Handover:
     await _guard(conn, project_id)
     docs = await _rows(conn, DOCS, [project_id, list(FOLDER)])
     files = await _rows(conn, FILES, [project_id])
@@ -184,7 +184,7 @@ async def package(
     internal_files: bool = False,
     inspections: bool = True,
     changes: bool = False,
-    conn: AsyncConnection = Depends(user_db, scope="function"),  # databáza sa uvoľní pred odosielaním súborov
+    conn: AsyncConnection = USER_DB,  # databáza sa uvoľní pred odosielaním súborov
 ) -> Response:
     org_id = await _guard(conn, project_id)
     h = await _head(conn, project_id)

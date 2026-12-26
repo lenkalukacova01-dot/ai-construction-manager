@@ -1,3 +1,4 @@
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,6 +9,7 @@ import { formatNumber } from "@/lib/i18n";
 import type { Employee } from "@/lib/types-workforce";
 import type { AbsenceRow, Balance, LeaveRequest } from "@/lib/types-hr";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { LeaveForm } from "@/components/hr-forms";
 import { LeaveList } from "@/components/leave-list";
 
@@ -67,13 +69,13 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
             <Card title={`Podklady pre mzdy · ${monthLabel}`} actions={<a className="text-sm text-accent-700 hover:underline" href={`/leave/export?month=${month}`}>Stiahnuť CSV</a>}>
               {summary.rows.length === 0 ? <p className="text-sm text-slate-500">Žiadne schválené neprítomnosti v tomto mesiaci.</p> : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[640px] text-sm">
+                  <table {...cardTable("w-full min-w-[640px] text-sm", "Zamestnanec", "+Dovolenka", "Lekár", "PN", "Neplatené", "Platené voľno", "Prekážky a iné", "+Spolu dní")}>
                     <thead><tr className="text-left text-xs text-slate-500">
                       <th className="py-2 pr-3">Zamestnanec</th><th className="py-2 pr-3 text-right">Dovolenka</th><th className="py-2 pr-3 text-right">Lekár</th>
                       <th className="py-2 pr-3 text-right">PN</th><th className="py-2 pr-3 text-right">Neplatené</th><th className="py-2 pr-3 text-right">Platené voľno</th>
                       <th className="py-2 pr-3 text-right">Prekážky a iné</th><th className="py-2 text-right">Spolu dní</th>
                     </tr></thead>
-                    <tbody className="divide-y divide-slate-100 tabular-nums">
+                    <Rows className="divide-y divide-slate-100 tabular-nums">
                       {summary.rows.map((r) => (
                         <tr key={r.employee_id}>
                           <td className="py-2 pr-3">{r.last_name} {r.first_name}{r.personal_number ? <span className="text-slate-400"> · {r.personal_number}</span> : null}</td>
@@ -82,7 +84,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                           <td className="py-2 text-right font-semibold">{formatNumber(r.total, 1)}</td>
                         </tr>
                       ))}
-                    </tbody>
+                    </Rows>
                   </table>
                   <p className="mt-2 text-xs text-slate-500">Počítajú sa pracovné dni bez víkendov a firemných sviatkov. Mzdu z podkladov vypočíta mzdová účtovníčka podľa platnej legislatívy.</p>
                 </div>
@@ -110,9 +112,9 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
             </Card>
           )}
           {(requestOwn && me) || employees.length > 0 ? (
-            <Card title="Nová žiadosť">
+            <ActionCard title="Nová žiadosť">
               <LeaveForm orgId={org} employees={employees.filter((e) => e.is_active && e.id !== me?.id).map((e) => ({ id: e.id, name: `${e.last_name} ${e.first_name}` }))} />
-            </Card>
+            </ActionCard>
           ) : requestOwn ? (
             <Card title="Nová žiadosť"><p className="text-sm text-slate-500">K vášmu účtu nie je priradený záznam zamestnanca. Požiadajte HR o jeho prepojenie.</p></Card>
           ) : null}

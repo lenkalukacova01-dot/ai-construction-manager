@@ -12,14 +12,14 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field, ValidationError
 
 from .. import ai_documents as ad
 from .. import ai_providers, storage
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 from ..schemas_budget import CODE_PATTERN, CostType
 from ..schemas_finance import Direction, InvoiceCreate, LineIn, VatMode
@@ -310,7 +310,7 @@ async def _invoice_checks(conn: AsyncConnection, org: UUID, project_id: UUID, pe
 
 
 @router.get("/documents/{doc_id}/ai-analyses", response_model=list[Analysis], summary="AI analýzy dokumentu")
-async def list_analyses(doc_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Analysis]:
+async def list_analyses(doc_id: UUID, conn: AsyncConnection = USER_DB) -> list[Analysis]:
     doc = await (await conn.execute("SELECT id FROM documents.documents WHERE id = %s", [doc_id])).fetchone()
     if doc is None:
         raise HTTPException(404, "Dokument neexistuje alebo k nemu nemáte prístup.")
@@ -321,7 +321,7 @@ async def list_analyses(doc_id: UUID, conn: AsyncConnection = Depends(user_db)) 
 
 
 @router.get("/document-analyses/{analysis_id}", response_model=Analysis, summary="Detail AI analýzy")
-async def get_analysis(analysis_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Analysis:
+async def get_analysis(analysis_id: UUID, conn: AsyncConnection = USER_DB) -> Analysis:
     return await _analysis(conn, analysis_id)
 
 
@@ -342,7 +342,7 @@ async def _gate(conn: AsyncConnection, org: UUID, s: dict, provider: str, model:
 
 
 @router.post("/documents/{doc_id}/ai-analysis", response_model=Analysis, status_code=201, summary="Prečítať PDF pomocou AI")
-async def analyze(doc_id: UUID, body: AnalysisIn, conn: AsyncConnection = Depends(user_db)):
+async def analyze(doc_id: UUID, body: AnalysisIn, conn: AsyncConnection = USER_DB):
     doc = await (await conn.execute("SELECT id, organization_id, project_id, title, current_version_no FROM documents.documents"
                                     " WHERE id = %s AND record_status = 'active'", [doc_id])).fetchone()
     if doc is None:
@@ -450,7 +450,7 @@ async def analyze(doc_id: UUID, body: AnalysisIn, conn: AsyncConnection = Depend
 
 # ------------------------------------------------------------ rozhodnutia o návrhoch
 @router.patch("/ai-findings/{finding_id}", response_model=FindingOut, summary="Potvrdiť alebo zamietnuť návrh AI")
-async def decide(finding_id: UUID, body: FindingDecision, conn: AsyncConnection = Depends(user_db)) -> FindingOut:
+async def decide(finding_id: UUID, body: FindingDecision, conn: AsyncConnection = USER_DB) -> FindingOut:
     row = await (await conn.execute("SELECT id, project_id FROM ai.findings WHERE id = %s", [finding_id])).fetchone()
     if row is None:
         raise HTTPException(404, "Návrh neexistuje alebo k nemu nemáte prístup.")
@@ -463,7 +463,7 @@ async def decide(finding_id: UUID, body: FindingDecision, conn: AsyncConnection 
 
 # ------------------------------------------------------------ faktúra z PDF
 @router.post("/document-analyses/{analysis_id}/invoice", status_code=201, summary="Vytvoriť návrh faktúry z potvrdených údajov")
-async def invoice_from_pdf(analysis_id: UUID, body: InvoiceFromPdf, conn: AsyncConnection = Depends(user_db)):
+async def invoice_from_pdf(analysis_id: UUID, body: InvoiceFromPdf, conn: AsyncConnection = USER_DB):
     a = await _analysis(conn, analysis_id, with_checks=False)
     if a.kind != "invoice" or a.status != "ok":
         raise HTTPException(422, "Faktúru možno vytvoriť iba z úspešnej analýzy faktúry.")

@@ -1,3 +1,4 @@
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,6 +9,7 @@ import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/i18
 import { PO_STATUS_LABEL, PO_STATUS_TONE, orderCheck, type OrderDetail, type Supplier } from "@/lib/types-procurement";
 import type { Material, Warehouse } from "@/lib/types-stock";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { EditOrderForm, InvoiceFromOrderForm, OrderLineForm, ReasonStep, ReceiveForm } from "@/components/procurement-forms";
 import { SendHistory, SendPanel } from "@/components/send-panel";
@@ -59,13 +61,13 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
           <Card title="Položky" actions={<span className="text-sm text-slate-600">Spolu s DPH <strong>{formatMoney(o.total_gross, cur)}</strong></span>}>
             {o.lines.length === 0 ? <p className="text-sm text-slate-500">Objednávka zatiaľ nemá položky.</p> : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[680px] text-sm">
+                <table {...cardTable("w-full min-w-[680px] text-sm", "Popis", "!Množstvo", "Cena/MJ", "DPH", "!Bez DPH", "Prijaté", ...(o.can_edit ? [""] : []))}>
                   <thead><tr className="text-left text-xs uppercase text-slate-500">
                     <th className="py-2 pr-3">Popis</th><th className="py-2 pr-3 text-right">Množstvo</th><th className="py-2 pr-3 text-right">Cena/MJ</th>
                     <th className="py-2 pr-3 text-right">DPH</th><th className="py-2 pr-3 text-right">Bez DPH</th><th className="py-2 pr-3 text-right">Prijaté</th>
                     {o.can_edit && <th />}
                   </tr></thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <Rows className="divide-y divide-slate-100">
                     {o.lines.map((l) => {
                       const done = Number(l.received_qty) >= Number(l.quantity);
                       return (
@@ -81,7 +83,7 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
                         </tr>
                       );
                     })}
-                  </tbody>
+                  </Rows>
                   <tfoot className="border-t border-slate-200 text-sm">
                     <tr><td colSpan={4} className="py-1 pr-3 text-right text-slate-500">Spolu bez DPH</td><td className="py-1 pr-3 text-right font-semibold tabular-nums">{formatMoney(o.total_net, cur)}</td><td colSpan={2} /></tr>
                     <tr><td colSpan={4} className="py-1 pr-3 text-right text-slate-500">DPH (zo súčtu sadzby)</td><td className="py-1 pr-3 text-right tabular-nums">{formatMoney(o.total_vat, cur)}</td><td colSpan={2} /></tr>
@@ -156,12 +158,12 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
           </Card>
           <Card title="Dodávateľ">
             <div className="flex flex-col gap-3">
-              <a href={`/orders/${o.id}/pdf`} className="inline-flex min-h-11 items-center self-start rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50">Stiahnuť PDF</a>
+              <a href={`/orders/${o.id}/pdf`} className="inline-flex min-h-11 items-center self-start rounded-lg border border-slate-300 bg-surface px-4 text-sm font-semibold hover:bg-slate-50">Stiahnuť PDF</a>
               {send && <SendPanel kind="purchase_order" subjectId={o.id} options={send} openLabel="Poslať objednávku" />}
             </div>
             {send ? <SendHistory items={send.history} /> : !issued && o.status !== "cancelled" && <p className="mt-2 text-xs text-slate-500">Dodávateľovi sa dá poslať po schválení.</p>}
           </Card>
-          {o.can_edit && <Card title="Pridať položku"><OrderLineForm orderId={o.id} currency={cur} materials={materials.filter((x) => x.is_active).map((x) => ({ id: x.id, label: `${x.code} · ${x.name}`, unit: x.unit }))} /></Card>}
+          {o.can_edit && <ActionCard title="Pridať položku"><OrderLineForm orderId={o.id} currency={cur} materials={materials.filter((x) => x.is_active).map((x) => ({ id: x.id, label: `${x.code} · ${x.name}`, unit: x.unit }))} /></ActionCard>}
           {o.can_edit && <Card title="Hlavička objednávky"><EditOrderForm order={o} suppliers={supplierOptions} /></Card>}
           {canInvoice && supplier && <Card title="Zaevidovať faktúru dodávateľa"><InvoiceFromOrderForm order={o} supplier={supplier} /></Card>}
         </div>

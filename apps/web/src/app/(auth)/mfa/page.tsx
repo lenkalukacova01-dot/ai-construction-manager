@@ -38,7 +38,7 @@ export default async function MfaPage({ searchParams }: { searchParams: Promise<
             <div className="text-sm text-slate-600">
               Iné zariadenie:{" "}
               {verified.filter((f) => f.id !== factor.id).map((f) => (
-                <Link key={f.id} className="mr-2 text-navy-700 underline" href={`/mfa?f=${f.id}&next=${encodeURIComponent(next)}`}>{f.friendly_name || "Autentifikátor"}</Link>
+                <Link key={f.id} className="mr-2 text-slate-900 underline" href={`/mfa?f=${f.id}&next=${encodeURIComponent(next)}`}>{f.friendly_name || "Autentifikátor"}</Link>
               ))}
             </div>
           )}

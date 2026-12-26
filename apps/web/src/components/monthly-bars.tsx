@@ -15,7 +15,7 @@ export function MonthlyBars({ data, currency }: { data: { month: string; amount:
         <div className="flex h-full items-end gap-[2px]">
           {data.map((d, i) => (
             <div key={d.month} className="group relative flex h-full flex-1 items-end justify-center">
-              <div className="w-full max-w-7 rounded-t-[4px] bg-accent-600 transition group-hover:bg-accent-700"
+              <div className="w-full max-w-7 rounded-t-[4px] bg-accent-600 transition group-hover:bg-accent-500"
                 style={{ height: `${(values[i] / max) * 100}%`, minHeight: values[i] > 0 ? 2 : 0 }} />
               <div role="tooltip" className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-md bg-navy-900 px-2 py-1 text-xs text-white shadow group-hover:block">
                 {label(d.month)}: {formatMoney(d.amount, currency)}

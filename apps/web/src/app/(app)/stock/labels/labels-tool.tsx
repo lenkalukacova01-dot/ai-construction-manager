@@ -81,7 +81,7 @@ export function LabelsTool({ warehouses, zones, locations, categories, manufactu
               <li key={i.id}><label className={cx("flex cursor-pointer items-center gap-3 rounded-lg border p-2", picked.has(i.id) ? "border-accent-600" : "border-slate-200 opacity-50")}>
                 <input type="checkbox" className="h-4 w-4" checked={picked.has(i.id)} onChange={() => toggle(i.id)} />
                 {/* eslint-disable-next-line @next/next/no-img-element -- vygenerovaný SVG obrázok */}
-                {i.qr && <img src={i.qr} alt="" className="h-16 w-16" />}
+                {i.qr && <img src={i.qr} alt="" className="h-16 w-16 bg-white" />}
                 <span className="min-w-0 text-xs"><strong className="line-clamp-2 text-sm">{i.name}</strong><span className="font-mono">{i.code}</span>{i.unit && ` · ${i.unit}`}<br />{i.place}</span></label></li>))}</ul>
           </>}
         </Card>

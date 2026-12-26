@@ -26,7 +26,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   const inGroup = new Set(detail.members.map((m) => m.user_id));
   return (
     <div className="flex flex-col gap-3">
-      <Link href="/chat" className="text-sm text-accent-600 underline">← Všetky konverzácie</Link>
+      <Link href="/chat" className="text-sm text-accent-700 underline">← Všetky konverzácie</Link>
       <ChatWindow meId={me.id} initialDetail={detail} initialMessages={messages}
         candidates={colleagues.filter((c) => !inGroup.has(c.user_id))} />
     </div>

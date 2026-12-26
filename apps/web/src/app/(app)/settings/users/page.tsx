@@ -1,3 +1,4 @@
+import { cardTable, Rows } from "@/components/data-table";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { api } from "@/lib/api";
@@ -6,6 +7,7 @@ import { can } from "@/lib/permissions";
 import { formatDate, t } from "@/lib/i18n";
 import type { Invitation, Member, Role } from "@/lib/types";
 import { Badge, Card, PageHeader } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { InviteForm } from "./invite-form";
 import { MemberRow } from "./member-row";
 import { revokeInvitation } from "./actions";
@@ -33,18 +35,18 @@ export default async function UsersPage() {
       <div className="grid gap-6 xl:grid-cols-3">
         <Card title={`Členovia (${members.length})`} className="xl:col-span-2">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table {...cardTable("w-full text-left text-sm", "Používateľ", "!Rola", "!Stav", "Úpravy")}>
               <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
                 <tr><th className="py-2 pr-4">Používateľ</th><th className="py-2 pr-4">Rola</th><th className="py-2 pr-4">Stav</th><th className="py-2">Úpravy</th></tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <Rows className="divide-y divide-slate-100">
                 {members.map((m) => <MemberRow key={m.membership_id} m={m} roles={assignable} canManage={canManage} isSelf={m.user_id === me.id} />)}
-              </tbody>
+              </Rows>
             </table>
           </div>
         </Card>
         <div className="flex flex-col gap-6">
-          {canInvite && <Card title="Pozvať používateľa"><InviteForm roles={assignable} /></Card>}
+          {canInvite && <ActionCard title="Pozvať používateľa"><InviteForm roles={assignable} /></ActionCard>}
           {canInvite && (
             <Card title={`Čakajúce pozvánky (${pending.length})`}>
               {pending.length === 0 ? <p className="text-sm text-slate-500">Žiadne čakajúce pozvánky.</p> : (

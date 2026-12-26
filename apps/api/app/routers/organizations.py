@@ -2,13 +2,13 @@ import asyncio
 import time
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, File, HTTPException, Response, UploadFile
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..images import STAMP_MAX_UPLOAD, clean_stamp
-from ..schemas import Member, MemberUpdate, Organization, OrganizationCreate, OrganizationUpdate, Role
+from ..schemas import LogoSettings, Member, MemberUpdate, Organization, OrganizationCreate, OrganizationUpdate, Role
 from ..sqlutil import versioned_update
 
 router = APIRouter(tags=["Organizácie"])
@@ -28,7 +28,7 @@ async def _get_org(conn: AsyncConnection, org_id: UUID) -> Organization:
 
 @router.post("/organizations", response_model=Organization, status_code=201,
              summary="Registrácia stavebnej spoločnosti (prihlásený používateľ sa stáva vlastníkom)")
-async def register_organization(body: OrganizationCreate, conn: AsyncConnection = Depends(user_db)) -> Organization:
+async def register_organization(body: OrganizationCreate, conn: AsyncConnection = USER_DB) -> Organization:
     payload = body.model_dump(mode="json")
     existing = await (await conn.execute(
         "SELECT 1 FROM core.organizations WHERE ico = %s", [body.ico])).fetchone()
@@ -39,13 +39,13 @@ async def register_organization(body: OrganizationCreate, conn: AsyncConnection 
 
 
 @router.get("/organizations/{org_id}", response_model=Organization)
-async def get_organization(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Organization:
+async def get_organization(org_id: UUID, conn: AsyncConnection = USER_DB) -> Organization:
     return await _get_org(conn, org_id)
 
 
 @router.patch("/organizations/{org_id}", response_model=Organization, summary="Úprava údajov firmy")
 async def update_organization(org_id: UUID, body: OrganizationUpdate,
-                              conn: AsyncConnection = Depends(user_db)) -> Organization:
+                              conn: AsyncConnection = USER_DB) -> Organization:
     changes = body.model_dump(mode="json", exclude_unset=True, exclude={"version"})
     await versioned_update(conn, ("core", "organizations"), org_id, body.version, changes, ORG_UPDATABLE,
                            json_cols=frozenset({"billing_details", "responsible_persons"}))
@@ -53,7 +53,7 @@ async def update_organization(org_id: UUID, body: OrganizationUpdate,
 
 
 @router.get("/organizations/{org_id}/roles", response_model=list[Role], summary="Roly dostupné vo firme")
-async def list_roles(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Role]:
+async def list_roles(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Role]:
     rows = await (await conn.execute(
         """SELECT id, code, name, description, is_system FROM core.roles
            WHERE (organization_id IS NULL OR organization_id = %s) AND core.is_member(%s)
@@ -62,7 +62,7 @@ async def list_roles(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> 
 
 
 @router.get("/organizations/{org_id}/members", response_model=list[Member], summary="Používatelia firmy")
-async def list_members(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Member]:
+async def list_members(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Member]:
     rows = await (await conn.execute(
         """SELECT ur.id AS membership_id, ur.user_id, u.email::text AS email, u.full_name,
                   r.code AS role_code, r.name AS role_name, ur.status, ur.version
@@ -78,7 +78,7 @@ async def list_members(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 @router.patch("/organizations/{org_id}/members/{membership_id}", response_model=Member,
               summary="Zmena roly, zablokovanie alebo odobratie používateľa")
 async def update_member(org_id: UUID, membership_id: UUID, body: MemberUpdate,
-                        conn: AsyncConnection = Depends(user_db)) -> Member:
+                        conn: AsyncConnection = USER_DB) -> Member:
     owner = await (await conn.execute(
         "SELECT organization_id FROM core.user_roles WHERE id = %s", [membership_id])).fetchone()
     if owner is None or owner["organization_id"] != org_id:
@@ -130,8 +130,11 @@ async def _require_settings(conn: AsyncConnection, org_id: UUID) -> None:
         raise HTTPException(403, "Logo a pečiatku môže meniť iba správca firmy.")
 
 
+# Transakcia sa potvrdí ešte pred odpoveďou, lebo web hneď nadväzuje ďalšou požiadavkou (animácia, obnovenie hlavičky).
+
+
 @router.put("/organizations/{org_id}/logo", response_model=Organization, summary="Nahrať logo firmy")
-async def upload_logo(org_id: UUID, file: UploadFile = File(...), conn: AsyncConnection = Depends(user_db)) -> Organization:
+async def upload_logo(org_id: UUID, file: UploadFile = File(...), conn: AsyncConnection = USER_DB) -> Organization:
     await _require_settings(conn, org_id)
     raw = await file.read(LOGO_MAX_UPLOAD + 1)
     if len(raw) > LOGO_MAX_UPLOAD:
@@ -147,8 +150,19 @@ async def upload_logo(org_id: UUID, file: UploadFile = File(...), conn: AsyncCon
     return await _get_org(conn, org_id)
 
 
+@router.patch("/organizations/{org_id}/logo", status_code=204, summary="Animácia loga pri načítaní")
+async def update_logo_settings(org_id: UUID, body: LogoSettings, conn: AsyncConnection = USER_DB) -> Response:
+    await _require_settings(conn, org_id)
+    cur = await conn.execute(
+        "UPDATE core.organization_logos SET animation = %s, updated_at = now(), updated_by = auth.uid() WHERE organization_id = %s",
+        [body.animation.value, org_id])
+    if cur.rowcount == 0:
+        raise HTTPException(404, "Najprv nahrajte logo firmy.")
+    return Response(status_code=204)
+
+
 @router.delete("/organizations/{org_id}/logo", response_model=Organization, summary="Odstrániť logo firmy")
-async def delete_logo(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Organization:
+async def delete_logo(org_id: UUID, conn: AsyncConnection = USER_DB) -> Organization:
     await _require_settings(conn, org_id)
     await conn.execute("DELETE FROM core.organization_logos WHERE organization_id = %s", [org_id])
     await conn.execute("UPDATE core.organizations SET logo_path = NULL WHERE id = %s", [org_id])
@@ -162,7 +176,7 @@ async def logo_bytes(conn: AsyncConnection, org_id: UUID) -> bytes | None:
 
 @router.get("/organizations/{org_id}/logo", summary="Logo firmy (PNG)", response_class=Response,
             responses={200: {"content": {"image/png": {}}}})
-async def get_logo(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def get_logo(org_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     png = await logo_bytes(conn, org_id)
     if png is None:
         raise HTTPException(404, "Firma nemá nahraté logo.")
@@ -171,7 +185,7 @@ async def get_logo(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Re
 
 # ---- Pečiatka firmy ---------------------------------------------------------------------------------------------
 @router.put("/organizations/{org_id}/stamp", status_code=204, summary="Nahrať pečiatku firmy")
-async def upload_stamp(org_id: UUID, file: UploadFile = File(...), conn: AsyncConnection = Depends(user_db)) -> Response:
+async def upload_stamp(org_id: UUID, file: UploadFile = File(...), conn: AsyncConnection = USER_DB) -> Response:
     await _require_settings(conn, org_id)
     raw = await file.read(STAMP_MAX_UPLOAD + 1)
     if len(raw) > STAMP_MAX_UPLOAD:
@@ -185,7 +199,7 @@ async def upload_stamp(org_id: UUID, file: UploadFile = File(...), conn: AsyncCo
 
 
 @router.delete("/organizations/{org_id}/stamp", status_code=204, summary="Odstrániť pečiatku firmy (faktúry sa nezmenia)")
-async def delete_stamp(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_stamp(org_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await _require_settings(conn, org_id)
     await conn.execute("DELETE FROM core.organization_stamps WHERE organization_id = %s", [org_id])
     return Response(status_code=204)
@@ -193,7 +207,7 @@ async def delete_stamp(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 @router.get("/organizations/{org_id}/stamp", summary="Pečiatka firmy (PNG) pre správcu a vystavovateľa faktúr",
             response_class=Response, responses={200: {"content": {"image/png": {}}}})
-async def get_stamp(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def get_stamp(org_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     row = await (await conn.execute("SELECT image FROM core.organization_stamps WHERE organization_id = %s", [org_id])).fetchone()
     if row is None:
         raise HTTPException(404, "Firma nemá nahratú pečiatku alebo ju nemáte oprávnenie vidieť.")

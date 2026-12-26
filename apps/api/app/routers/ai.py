@@ -7,14 +7,14 @@ import time
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field, field_validator
 
 from .. import ai_providers
 from ..ai_tools import AGENTS, available_tools, build_messages, mock_answer, pick_tools, run_tools, scrub
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 from .dashboard_ops import _perms
 
@@ -154,7 +154,7 @@ async def _log(conn: AsyncConnection, org_id: UUID, conv: UUID | None, agent: st
 
 # ------------------------------------------------------------ nastavenie
 @router.get("/organizations/{org_id}/ai/settings", response_model=AiSettings, summary="Nastavenie AI firmy")
-async def get_ai_settings(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> AiSettings:
+async def get_ai_settings(org_id: UUID, conn: AsyncConnection = USER_DB) -> AiSettings:
     perms = await _perms(conn, org_id)
     s = await _settings_row(conn, org_id)
     p = ai_providers.PROVIDERS[s["provider"]]
@@ -164,7 +164,7 @@ async def get_ai_settings(org_id: UUID, conn: AsyncConnection = Depends(user_db)
 
 
 @router.put("/organizations/{org_id}/ai/settings", response_model=AiSettings, summary="Zmeniť poskytovateľa AI, model a limity")
-async def put_ai_settings(org_id: UUID, body: AiSettingsIn, conn: AsyncConnection = Depends(user_db)) -> AiSettings:
+async def put_ai_settings(org_id: UUID, body: AiSettingsIn, conn: AsyncConnection = USER_DB) -> AiSettings:
     perms = await _perms(conn, org_id)
     if "ai.settings.manage" not in perms:
         raise HTTPException(403, "Nastavenie AI môže meniť iba správca firmy.")
@@ -187,7 +187,7 @@ async def put_ai_settings(org_id: UUID, body: AiSettingsIn, conn: AsyncConnectio
 
 
 @router.post("/organizations/{org_id}/ai/settings/test", summary="Overiť spojenie s nastaveným poskytovateľom")
-async def test_provider(org_id: UUID, conn: AsyncConnection = Depends(user_db)):
+async def test_provider(org_id: UUID, conn: AsyncConnection = USER_DB):
     perms = await _perms(conn, org_id)
     if "ai.settings.manage" not in perms:
         raise HTTPException(403, "Spojenie môže overiť iba správca firmy.")
@@ -207,7 +207,7 @@ async def test_provider(org_id: UUID, conn: AsyncConnection = Depends(user_db)):
 
 
 @router.get("/organizations/{org_id}/ai/runs", response_model=list[Run], summary="Audit AI behov (správca)")
-async def list_runs(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Run]:
+async def list_runs(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Run]:
     perms = await _perms(conn, org_id)
     if "ai.settings.manage" not in perms:
         raise HTTPException(403, "Audit AI vidí iba správca firmy.")
@@ -220,7 +220,7 @@ async def list_runs(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> l
 
 # ------------------------------------------------------------ agenti a konverzácie
 @router.get("/organizations/{org_id}/ai/agents", response_model=list[AgentInfo], summary="Agenti dostupní pre mňa")
-async def list_agents(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[AgentInfo]:
+async def list_agents(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[AgentInfo]:
     perms = await _perms(conn, org_id)
     if "ai.use" not in perms:
         return []
@@ -245,7 +245,7 @@ def _conv(r: dict) -> dict:
 
 
 @router.get("/organizations/{org_id}/ai/conversations", response_model=list[Conversation], summary="Moje konverzácie")
-async def list_conversations(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Conversation]:
+async def list_conversations(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Conversation]:
     await _perms(conn, org_id)
     rows = await (await conn.execute(CONV_SELECT + " WHERE c.organization_id = %s AND c.record_status = 'active'"
                                      " ORDER BY c.updated_at DESC LIMIT 100", [org_id])).fetchall()
@@ -253,7 +253,7 @@ async def list_conversations(org_id: UUID, conn: AsyncConnection = Depends(user_
 
 
 @router.post("/organizations/{org_id}/ai/conversations", response_model=ConversationDetail, status_code=201, summary="Nová konverzácia")
-async def create_conversation(org_id: UUID, body: ConversationIn, conn: AsyncConnection = Depends(user_db)) -> ConversationDetail:
+async def create_conversation(org_id: UUID, body: ConversationIn, conn: AsyncConnection = USER_DB) -> ConversationDetail:
     perms = await _perms(conn, org_id)
     if "ai.use" not in perms:
         raise HTTPException(403, "AI asistenta nemáte povolené používať.")
@@ -280,12 +280,12 @@ async def _detail(conn: AsyncConnection, conv_id: UUID) -> ConversationDetail:
 
 
 @router.get("/ai/conversations/{conv_id}", response_model=ConversationDetail, summary="Detail konverzácie")
-async def get_conversation(conv_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ConversationDetail:
+async def get_conversation(conv_id: UUID, conn: AsyncConnection = USER_DB) -> ConversationDetail:
     return await _detail(conn, conv_id)
 
 
 @router.delete("/ai/conversations/{conv_id}", status_code=204, summary="Odstrániť konverzáciu zo zoznamu")
-async def archive_conversation(conv_id: UUID, conn: AsyncConnection = Depends(user_db)):
+async def archive_conversation(conv_id: UUID, conn: AsyncConnection = USER_DB):
     cur = await conn.execute("UPDATE ai.conversations SET record_status = 'archived' WHERE id = %s AND record_status = 'active'", [conv_id])
     if cur.rowcount == 0:
         raise HTTPException(404, "Konverzácia neexistuje alebo nie je vaša.")
@@ -293,7 +293,7 @@ async def archive_conversation(conv_id: UUID, conn: AsyncConnection = Depends(us
 
 
 @router.post("/ai/conversations/{conv_id}/messages", response_model=ConversationDetail, summary="Položiť otázku")
-async def ask(conv_id: UUID, body: QuestionIn, conn: AsyncConnection = Depends(user_db)):
+async def ask(conv_id: UUID, body: QuestionIn, conn: AsyncConnection = USER_DB):
     conv = await (await conn.execute("SELECT id, organization_id, project_id, agent, title FROM ai.conversations"
                                      " WHERE id = %s AND record_status = 'active' FOR UPDATE", [conv_id])).fetchone()
     if conv is None:

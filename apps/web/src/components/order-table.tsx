@@ -1,3 +1,4 @@
+import { cardTable, Rows } from "@/components/data-table";
 import Link from "next/link";
 import { formatDate, formatMoney } from "@/lib/i18n";
 import { PO_STATUS_LABEL, PO_STATUS_TONE, type OrderSummary } from "@/lib/types-procurement";
@@ -6,13 +7,13 @@ import { Badge } from "./ui";
 export function OrderTable({ orders, showProject = true, showSupplier = true }: { orders: OrderSummary[]; showProject?: boolean; showSupplier?: boolean }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] text-sm">
+      <table {...cardTable("t2 w-full min-w-[720px] text-sm", "Číslo", "Predmet", ...(showSupplier ? ["!Dodávateľ"] : []), ...(showProject ? ["Stavba"] : []), "Dodanie", "!Stav", "!Bez DPH")}>
         <thead><tr className="text-left text-xs uppercase text-slate-500">
           <th className="py-2 pr-3">Číslo</th><th className="py-2 pr-3">Predmet</th>
           {showSupplier && <th className="py-2 pr-3">Dodávateľ</th>}{showProject && <th className="py-2 pr-3">Stavba</th>}
           <th className="py-2 pr-3">Dodanie</th><th className="py-2 pr-3">Stav</th><th className="py-2 pr-3 text-right">Bez DPH</th>
         </tr></thead>
-        <tbody className="divide-y divide-slate-100">
+        <Rows className="divide-y divide-slate-100">
           {orders.map((o) => (
             <tr key={o.id}>
               <td className="py-2 pr-3 whitespace-nowrap font-mono text-xs">
@@ -28,7 +29,7 @@ export function OrderTable({ orders, showProject = true, showSupplier = true }: 
               <td className="py-2 pr-3 text-right font-medium tabular-nums whitespace-nowrap">{formatMoney(o.total_net, o.currency)}</td>
             </tr>
           ))}
-        </tbody>
+        </Rows>
       </table>
     </div>
   );
