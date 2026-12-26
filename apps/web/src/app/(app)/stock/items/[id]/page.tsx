@@ -61,7 +61,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         {entry && catalog.warehouses.length > 0 && <Card title="Zapísať pohyb"><WebOperation catalog={catalog} material={entry} /></Card>}
         {qr && <Card title="QR kód" actions={<Link className="text-sm font-semibold text-accent-700" href={`/stock/labels?ids=${id}`}>Tlačiť etiketu</Link>}>
           {/* eslint-disable-next-line @next/next/no-img-element -- vygenerovaný SVG obrázok */}
-          <img src={qr} alt={`QR kód položky ${m.code}`} className="mx-auto h-44 w-44" />
+          <img src={qr} alt={`QR kód položky ${m.code}`} className="mx-auto h-44 w-44 bg-white" />
           <p className="mt-2 text-center text-xs text-slate-500">Kód obsahuje iba náhodný identifikátor. Pri premenovaní ani presune sa nemení.</p>
         </Card>}
         <Card title="Fotografie a dokumenty" actions={manage && <span className="flex gap-3"><StockFileUpload materialId={id} kind="photo" label="+ Fotka" /><StockFileUpload materialId={id} kind="document" label="+ Dokument" /></span>}>

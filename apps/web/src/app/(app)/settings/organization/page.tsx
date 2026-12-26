@@ -28,7 +28,7 @@ export default async function OrganizationSettingsPage() {
     <>
       <PageHeader title="Nastavenia firmy" subtitle="Každá zmena sa zapisuje do auditného záznamu." />
       <div className="grid gap-6">
-        <Card title="Logo firmy"><LogoForm orgId={org.id} orgName={org.name} logoPath={org.logo_path} /></Card>
+        <Card title="Logo firmy"><LogoForm orgId={org.id} orgName={org.name} logoPath={org.logo_path} animation={membership.logo_animation ?? "zoom-out"} /></Card>
         <Card title="Pečiatka firmy"><StampForm stamp={stamp} /></Card>
         <Card><OrgEditForm org={org} /></Card>
         <ContactsCard orgId={org.id} contacts={contacts} />
@@ -37,7 +37,7 @@ export default async function OrganizationSettingsPage() {
           <Card title="Záloha údajov firmy">
             <p className="mb-4 text-sm text-slate-600">ZIP so všetkými tabuľkami firmy (stavby, faktúry, objednávky, sklad, dochádzka, denníky a ďalšie), ktoré otvoríte v Exceli.
               Nahrané súbory a fotky v zálohe nie sú. Obsahuje osobné údaje, uložte ju na bezpečné miesto.</p>
-            <a href="/exports/backup" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium hover:bg-slate-50">Stiahnuť zálohu</a>
+            <a href="/exports/backup" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-surface px-4 text-sm font-medium hover:bg-slate-50">Stiahnuť zálohu</a>
           </Card>
         )}
       </div>

@@ -21,9 +21,9 @@ export function Td({ r, className, ...p }: ComponentProps<"td"> & { r?: boolean 
 /** Ukazovateľ na dashboarde. */
 export function Stat({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: "warn" | "crit" | "ok" }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
       <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className={cx("mt-1 text-xl font-bold tabular-nums", tone === "warn" ? "text-warn-600" : tone === "crit" ? "text-crit-600" : tone === "ok" ? "text-ok-600" : "text-navy-900")}>{value}</p>
+      <p className={cx("mt-1 text-xl font-bold tabular-nums", tone === "warn" ? "text-warn-600" : tone === "crit" ? "text-crit-600" : tone === "ok" ? "text-ok-600" : "text-slate-900")}>{value}</p>
       {note && <p className="mt-0.5 text-xs text-slate-500">{note}</p>}
     </div>
   );

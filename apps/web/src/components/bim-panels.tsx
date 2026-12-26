@@ -145,7 +145,7 @@ export function BimElementTable({ projectId, modelId, items, canManage, canBudge
           </div>
           {targets && (
             targets.length === 0 ? <p className="mt-2 text-sm text-slate-500">Nič sa nenašlo.</p> : (
-              <ul className="mt-2 max-h-48 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-white text-sm">
+              <ul className="mt-2 max-h-48 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-surface text-sm">
                 {targets.map((t) => (
                   <li key={t.id}>
                     <button type="button" onClick={() => { setTarget(t); setBasis(""); }}

@@ -37,8 +37,8 @@ export function WhatIfCashChart({ months, currency }: { months: CashMonth[]; cur
         <div className="relative h-56 min-w-0 flex-1" onMouseLeave={() => setActive(null)}>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" role="img"
             aria-label={`Hotovosť stavby po mesiacoch v ${currency}, bez zmeny a po zmene. Hodnoty sú v tabuľke pod grafom.`}>
-            <line x1="0" x2="100" y1={y(0)} y2={y(0)} stroke="#94a3b8" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-            {active !== null && <line x1={x(active)} x2={x(active)} y1="0" y2="100" stroke="#cbd5e1" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+            <line x1="0" x2="100" y1={y(0)} y2={y(0)} stroke="var(--color-slate-400)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            {active !== null && <line x1={x(active)} x2={x(active)} y1="0" y2="100" stroke="var(--color-slate-300)" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
             <polyline points={line("scenario")} fill="none" stroke={SCENARIO} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
             <polyline points={line("base")} fill="none" stroke={BASE} strokeWidth="2" strokeDasharray="5 4" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           </svg>

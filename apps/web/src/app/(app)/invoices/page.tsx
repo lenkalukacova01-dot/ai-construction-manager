@@ -46,7 +46,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {FILTERS.map((x) => (
               <a key={x.key} href={x.key ? `?f=${x.key}` : "?"} aria-current={f === x.key ? "page" : undefined}
-                className={cx("rounded-full px-3 py-1 text-sm", f === x.key ? "bg-accent-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200")}>
+                className={cx("rounded-full px-3 py-1 text-sm", f === x.key ? "bg-accent-600 text-on-accent" : "bg-slate-100 text-slate-700 hover:bg-slate-200")}>
                 {x.label}
               </a>
             ))}
@@ -67,7 +67,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           {can(membership, "invoice.pay") && can(membership, "invoice.read.all") && (
             <Card title="Úhrady z banky">
               <p className="mb-4 text-sm text-slate-600">Nahrajte výpis z internet bankingu. Aplikácia k pohybom nájde faktúry a po potvrdení zapíše úhrady.</p>
-              <Link className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50" href="/invoices/bank">Načítať výpis</Link>
+              <Link className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-surface px-4 text-sm font-semibold hover:bg-slate-50" href="/invoices/bank">Načítať výpis</Link>
             </Card>
           )}
           {can(membership, "invoice.read.all") && (

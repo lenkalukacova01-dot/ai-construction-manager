@@ -48,7 +48,7 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
         {projectId && <input type="hidden" name="project" value={projectId} />}
         <label className="flex flex-col gap-1">Od<input type="month" name="from" defaultValue={from} className="min-h-9 rounded-lg border border-slate-300 px-2" /></label>
         <label className="flex flex-col gap-1">Do<input type="month" name="to" defaultValue={to} className="min-h-9 rounded-lg border border-slate-300 px-2" /></label>
-        <button className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 font-medium hover:bg-slate-50">Zobraziť</button>
+        <button className="min-h-9 rounded-lg border border-slate-300 bg-surface px-3 font-medium hover:bg-slate-50">Zobraziť</button>
         {cf && currencies.length > 0 && <a className="flex min-h-9 items-center font-semibold text-accent-700 hover:underline" href={`/cash-flow/export?date_from=${from}-01&date_to=${to}-01${projectId ? `&project_id=${projectId}` : ""}`}>Stiahnuť Excel</a>}
         {projectId && <a className="text-accent-700 hover:underline" href={`/projects/${projectId}/invoices`}>← Faktúry stavby</a>}
       </form>

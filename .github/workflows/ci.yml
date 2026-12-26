@@ -27,6 +27,49 @@ jobs:
       - run: uv run pytest -q
         env:
           ACM_TEST_ADMIN_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+  screens:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: postgres
+      ACM_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/acm_demo
+      ACM_SUPABASE_JWT_SECRET: iba-pre-testy-obrazoviek-v-ci-0123456789
+      ACM_JWT_ISSUER: http://localhost:9999/auth/v1
+      NEXT_PUBLIC_SUPABASE_URL: http://localhost:9999
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci
+      API_URL: http://localhost:8000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Ukážková databáza
+        run: |
+          psql -h localhost -U postgres -q -c 'CREATE DATABASE acm_demo'
+          for f in supabase/tests/00_local_supabase_stub.sql supabase/migrations/*.sql; do psql -h localhost -U postgres -d acm_demo -q -v ON_ERROR_STOP=1 -f "$f" > /dev/null; done
+          cd apps/api && uv sync --frozen && uv run python scripts/seed_demo.py
+      - name: Web a prehliadač
+        working-directory: apps/web
+        run: npm ci && npx playwright install --with-deps chromium-headless-shell && npx next build
+      - name: Kontrola obrazoviek
+        working-directory: apps/web
+        run: |
+          node e2e/mock-auth.mjs &
+          (cd ../api && uv run uvicorn app.main:app --port 8000) &
+          npx next start -p 3000 &
+          for i in $(seq 30); do curl -sf localhost:3000/login > /dev/null && curl -s localhost:8000 > /dev/null && break; sleep 1; done
+          node e2e/screens.mjs
   web:
     runs-on: ubuntu-latest
     defaults:

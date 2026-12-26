@@ -20,7 +20,7 @@ const isZero = (v: string | null) => v === null || Number(v) === 0;
 /** Jeden výsledok: čo sa zmení, na čo a z čoho. */
 function Result({ label, delta, good, value, base, note }: { label: string; delta: string | null; good: boolean; value: string; base: string; note?: ReactNode }) {
   return (
-    <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+    <div className="min-w-0 rounded-xl border border-slate-200 bg-surface p-3 shadow-sm sm:p-4">
       <p className="text-xs font-medium text-slate-500">{label}</p>
       <p className={cx("mt-1 text-sm font-bold sm:text-2xl", !delta ? "text-slate-900" : good ? "text-ok-600" : "text-crit-600")}>{delta ?? "bez zmeny"}</p>
       <p className="mt-1 text-xs text-slate-900 sm:text-sm">{value}</p>
@@ -31,7 +31,7 @@ function Result({ label, delta, good, value, base, note }: { label: string; delt
 }
 function Missing({ label, reason }: { label: string; reason: string | null }) {
   return (
-    <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+    <div className="min-w-0 rounded-xl border border-slate-200 bg-surface p-3 shadow-sm sm:p-4">
       <p className="text-xs font-medium text-slate-500">{label}</p>
       <p className="mt-1 text-xs text-slate-600 sm:text-sm">{reason}</p>
     </div>

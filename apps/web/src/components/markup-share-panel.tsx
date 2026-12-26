@@ -52,11 +52,11 @@ export function MarkupSharePanel({ versionId, page, pageCount, members, shares: 
 
   const enc = encodeURIComponent;
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+    <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-surface p-4 text-sm">
       <h2 className="font-semibold">Zdieľať výkres so značkami</h2>
       {msg && <Alert tone="crit">{msg}</Alert>}
       {created && (
-        <div className="flex flex-col gap-2 rounded-lg border border-accent-600 bg-blue-50 p-3">
+        <div className="flex flex-col gap-2 rounded-lg border border-accent-600 bg-accent-50 p-3">
           <label htmlFor="markup_share_url" className="font-semibold">Odkaz na výkres</label>
           <div className="flex gap-2">
             <Input id="markup_share_url" readOnly value={created.url} onFocus={(e) => e.currentTarget.select()} />
@@ -66,10 +66,10 @@ export function MarkupSharePanel({ versionId, page, pageCount, members, shares: 
             {typeof navigator !== "undefined" && "share" in navigator && (
               <Button type="button" onClick={() => nativeShare(created.url, created.label)}>Zdieľať…</Button>
             )}
-            <a className="rounded-lg border border-slate-300 bg-white px-3 py-2" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${enc(created.url)}`}>WhatsApp</a>
-            <a className="rounded-lg border border-slate-300 bg-white px-3 py-2" target="_blank" rel="noreferrer" href={`https://www.facebook.com/sharer/sharer.php?u=${enc(created.url)}`}>Facebook</a>
-            <a className="rounded-lg border border-slate-300 bg-white px-3 py-2" target="_blank" rel="noreferrer" href={`https://www.linkedin.com/sharing/share-offsite/?url=${enc(created.url)}`}>LinkedIn</a>
-            <a className="rounded-lg border border-slate-300 bg-white px-3 py-2" href={`mailto:?subject=${enc(`Výkres so značkami – ${created.label}`)}&body=${enc(created.url)}`}>Vlastný e-mail</a>
+            <a className="rounded-lg border border-slate-300 bg-surface px-3 py-2" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${enc(created.url)}`}>WhatsApp</a>
+            <a className="rounded-lg border border-slate-300 bg-surface px-3 py-2" target="_blank" rel="noreferrer" href={`https://www.facebook.com/sharer/sharer.php?u=${enc(created.url)}`}>Facebook</a>
+            <a className="rounded-lg border border-slate-300 bg-surface px-3 py-2" target="_blank" rel="noreferrer" href={`https://www.linkedin.com/sharing/share-offsite/?url=${enc(created.url)}`}>LinkedIn</a>
+            <a className="rounded-lg border border-slate-300 bg-surface px-3 py-2" href={`mailto:?subject=${enc(`Výkres so značkami – ${created.label}`)}&body=${enc(created.url)}`}>Vlastný e-mail</a>
           </div>
           <p className="text-xs text-slate-600">
             E-mailom odoslané: {created.emailed}{created.skipped ? `, vynechaní kolegovia bez prístupu k výkresu: ${created.skipped}` : ""}.

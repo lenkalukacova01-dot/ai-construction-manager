@@ -27,12 +27,12 @@ export function HandoverForm({ projectId, data: d }: { projectId: string; data: 
   return (
     <form action={`/exports/handover/${projectId}`} method="get" className="flex flex-col gap-5">
       <div>
-        <h3 className="mb-1 text-sm font-semibold text-navy-900">Pas budovy</h3>
+        <h3 className="mb-1 text-sm font-semibold text-slate-900">Pas budovy</h3>
         <p className="text-sm text-slate-600">{d.assets === 0 ? "V pase zatiaľ nie sú žiadne zariadenia." : `Zoznam zariadení a revízií v Exceli (${d.assets}) a súbory viditeľné cez QR kód (${d.public_files}${d.public_size ? `, ${mb(d.public_size)}` : ""}) sú v balíku vždy.`}</p>
         {d.internal_files > 0 && <ul>{row("internal", "internal_files", undefined, "Aj súbory, ktoré cez QR kód vidieť nie je", `${d.internal_files} · ${mb(d.internal_size)}`, internal, setInternal)}</ul>}
       </div>
       <div>
-        <h3 className="mb-1 text-sm font-semibold text-navy-900">Dokumenty stavby</h3>
+        <h3 className="mb-1 text-sm font-semibold text-slate-900">Dokumenty stavby</h3>
         <ul className="divide-y divide-slate-100">
           {d.documents.map((x) => row(x.category, "category", x.category, DOC_CATEGORY_LABEL[x.category], x.files ? `${x.files} · ${mb(x.size_bytes)}` : "žiadne",
             cats.includes(x.category), (v) => setCats(v ? [...cats, x.category] : cats.filter((c) => c !== x.category)), x.files === 0))}
@@ -40,7 +40,7 @@ export function HandoverForm({ projectId, data: d }: { projectId: string; data: 
         <p className="mt-1 text-xs text-slate-500">Vždy ide aktuálna verzia dokumentu. Faktúry a korešpondencia sa do balíka nedávajú.</p>
       </div>
       <div>
-        <h3 className="mb-1 text-sm font-semibold text-navy-900">Z aplikácie do PDF</h3>
+        <h3 className="mb-1 text-sm font-semibold text-slate-900">Z aplikácie do PDF</h3>
         <ul className="divide-y divide-slate-100">
           {row("ins", "inspections", undefined, "Dokončené protokoly z kontrol", String(d.inspections), inspections, setInspections, d.inspections === 0)}
           {row("co", "changes", undefined, "Schválené zmenové listy (s cenami pre objednávateľa)", String(d.changes), changes, setChanges, d.changes === 0)}

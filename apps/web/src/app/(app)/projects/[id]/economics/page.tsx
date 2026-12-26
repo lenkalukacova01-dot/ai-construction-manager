@@ -10,9 +10,9 @@ export const metadata: Metadata = { title: "Ekonomika projektu" };
 
 function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "ok" | "warn" | "crit" }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
       <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className={cx("mt-1 text-xl font-bold tabular-nums", tone === "crit" ? "text-crit-600" : tone === "warn" ? "text-warn-600" : "text-navy-900")}>{value}</p>
+      <p className={cx("mt-1 text-xl font-bold tabular-nums", tone === "crit" ? "text-crit-600" : tone === "warn" ? "text-warn-600" : "text-slate-900")}>{value}</p>
       {sub && <p className="mt-0.5 text-xs text-slate-500">{sub}</p>}
     </div>
   );

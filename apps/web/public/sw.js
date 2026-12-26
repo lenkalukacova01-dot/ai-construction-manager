@@ -5,8 +5,8 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 const OFFLINE_HTML = `<!doctype html><html lang="sk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bez pripojenia</title>
-<body style="font-family:system-ui,sans-serif;padding:2rem;color:#0f2a4a"><h1>Bez pripojenia</h1><p>Táto časť aplikácie potrebuje internet. Skladové skenovanie funguje aj bez neho.</p>
-<p><a href="/scan" style="display:inline-block;padding:.8rem 1.2rem;background:#0f2a4a;color:#fff;border-radius:.6rem;text-decoration:none">Skenovať QR</a></p></body></html>`;
+<body style="font-family:system-ui,sans-serif;padding:2rem;color:#14181f;background:#faf8f5"><h1>Bez pripojenia</h1><p>Táto časť aplikácie potrebuje internet. Skladové skenovanie funguje aj bez neho.</p>
+<p><a href="/scan" style="display:inline-block;padding:.8rem 1.2rem;background:#f95704;color:#14181f;font-weight:600;border-radius:.6rem;text-decoration:none">Skenovať QR</a></p></body></html>`;
 
 async function openCached(request, path) {
   const cached = async () => (await caches.open(PAGES[path])).match(path);
@@ -44,7 +44,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(String(data.title || "AI Construction Manager").slice(0, 120), {
       body: String(data.body || "").slice(0, 180),
       tag: String(data.tag || "acm"),
-      icon: "/icons/icon.svg",
+      icon: "/icons/icon-192.png",
       data: { url },
     }),
   );

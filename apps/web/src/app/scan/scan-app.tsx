@@ -11,9 +11,9 @@ import type { Catalog, CatalogMaterial, Operation, OperationKind, OperationResul
 type Mode = "count" | "add" | "sub" | "move";
 const MODES: { id: Mode; label: string; icon: typeof Plus; kinds: OperationKind[]; cls: string }[] = [
   { id: "count", label: "SČÍTAŤ", icon: ClipboardCheck, kinds: [], cls: "bg-navy-800" },
-  { id: "add", label: "PRIDAŤ", icon: Plus, kinds: ["receive", "return", "lend_return"], cls: "bg-ok-600" },
-  { id: "sub", label: "ODČÍTAŤ", icon: Minus, kinds: ["issue", "writeoff", "complaint", "lend"], cls: "bg-crit-600" },
-  { id: "move", label: "PRESUNÚŤ", icon: ArrowLeftRight, kinds: ["transfer"], cls: "bg-accent-600" },
+  { id: "add", label: "PRIDAŤ", icon: Plus, kinds: ["receive", "return", "lend_return"], cls: "bg-ok-solid" },
+  { id: "sub", label: "ODČÍTAŤ", icon: Minus, kinds: ["issue", "writeoff", "complaint", "lend"], cls: "bg-crit-solid" },
+  { id: "move", label: "PRESUNÚŤ", icon: ArrowLeftRight, kinds: ["transfer"], cls: "bg-orange-700" },
 ];
 const MAX_AGE = 7 * 86_400_000;
 const time = (v: string) => new Date(v).toLocaleString("sk-SK", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -156,12 +156,12 @@ export function ScanApp() {
   if (!snap || !catalog) {
     const text = state === "login" ? "Prihláste sa znova. Neodoslané zápisy ostali uložené v telefóne." : state === "denied" ? "Na sklad nemáte oprávnenie." : "Bez pripojenia sa dá skenovať, ak ste stránku otvorili so signálom za posledných 7 dní. Pripojte sa a skúste to znova.";
     return <Shell><Alert tone="warn">{text}</Alert>{queue.length > 0 && <p className="mt-3 text-sm text-slate-600">Neodoslané zápisy: {queue.length}</p>}
-      <div className="mt-4">{state === "login" ? <a href="/login?next=/scan" className="inline-flex min-h-11 items-center rounded-lg bg-accent-600 px-4 text-sm font-semibold text-white">Prihlásiť sa</a> : <Button type="button" onClick={() => location.reload()}>Skúsiť znova</Button>}</div></Shell>;
+      <div className="mt-4">{state === "login" ? <a href="/login?next=/scan" className="inline-flex min-h-11 items-center rounded-lg bg-accent-600 px-4 text-sm font-semibold text-on-accent">Prihlásiť sa</a> : <Button type="button" onClick={() => location.reload()}>Skúsiť znova</Button>}</div></Shell>;
   }
   const can = (m: Mode) => (m === "count" ? catalog.permissions.includes("stock.count") : allowedKinds(catalog.permissions).some((k) => MODES.find((x) => x.id === m)!.kinds.includes(k)));
 
   return (
-    <Shell org={snap.organization} status={<button type="button" onClick={() => sync()} disabled={busy} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs text-slate-200" aria-label="Synchronizovať">
+    <Shell org={snap.organization} status={<button type="button" onClick={() => sync()} disabled={busy} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs text-white/75" aria-label="Synchronizovať">
       {state === "ready" ? <RefreshCw size={16} className={busy ? "animate-spin" : undefined} /> : <CloudOff size={16} />}{state === "ready" ? (busy ? "Synchronizujem" : "Aktuálne") : `Bez spojenia, stav z ${time(snap.catalog.generated_at)}`}</button>}>
       {state === "login" && <div className="mb-3"><Alert tone="warn">Prihlásenie vypršalo, zápisy ostávajú v telefóne. <a className="font-semibold underline" href="/login?next=/scan">Prihlásiť sa</a></Alert></div>}
       {toast && <div className="mb-3 flex items-start gap-2"><div className="flex-1"><Alert tone={toast.tone}>{toast.text}</Alert></div><button type="button" aria-label="Zavrieť správu" className="p-3 text-slate-500" onClick={() => setToast(null)}><X size={18} /></button></div>}
@@ -178,7 +178,7 @@ export function ScanApp() {
         {mode === "count" && catalog.inventories.length > 0 && <div className="mt-3"><Field label="Inventúra" name="inv"><Select id="inv" value={inv?.id ?? ""} onChange={(e) => setInvId(e.target.value)}><option value="">iba kontrola, bez inventúry</option>{catalog.inventories.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</Select></Field></div>}
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <Button type="button" variant="secondary" onClick={() => { setSearch(true); setToast(null); }}><Search size={18} />Vyhľadať položku</Button>
-          {loc && <span className="flex items-center gap-2 rounded-full bg-blue-50 px-3 py-2 text-sm text-accent-700">Pozícia {loc.code}<button type="button" aria-label="Zrušiť pozíciu" onClick={() => setLocId(null)}><X size={16} /></button></span>}
+          {loc && <span className="flex items-center gap-2 rounded-full bg-accent-50 px-3 py-2 text-sm text-accent-700">Pozícia {loc.code}<button type="button" aria-label="Zrušiť pozíciu" onClick={() => setLocId(null)}><X size={16} /></button></span>}
         </div>
       </div>
 
@@ -195,7 +195,7 @@ export function ScanApp() {
           : mode && <OperationForm key={mode} catalog={catalog} material={item} kinds={MODES.find((m) => m.id === mode)!.kinds} warehouseId={loc?.warehouse_id} locationId={loc?.id} submit={submit} onDone={finish} />}
       </ItemPanel>}
 
-      {(waiting.length > 0 || foreign > 0) && !item && !search && <section className="mt-5 rounded-xl border border-slate-200 bg-white p-4 text-sm"><h2 className="font-semibold">Čaká na odoslanie ({waiting.length})</h2>
+      {(waiting.length > 0 || foreign > 0) && !item && !search && <section className="mt-5 rounded-xl border border-slate-200 bg-surface p-4 text-sm"><h2 className="font-semibold">Čaká na odoslanie ({waiting.length})</h2>
         <ul className="mt-2 divide-y divide-slate-100">{waiting.map((i) => <li key={i.id} className="flex justify-between gap-3 py-2"><span>{i.label}{i.status === "photo" && " (fotografia)"}</span><span className="text-slate-500">{time(i.created_at)}</span></li>)}</ul>
         {foreign > 0 && <p className="mt-2 text-slate-500">V telefóne sú aj zápisy iného používateľa alebo firmy ({foreign}). Odošlú sa po jeho prihlásení.</p>}</section>}
     </Shell>
@@ -207,14 +207,14 @@ function Shell({ org, status, children }: { org?: string; status?: React.ReactNo
     <div className="min-h-dvh bg-slate-50 pb-10">
       <header className="sticky top-0 z-10 flex items-center gap-2 bg-navy-900 px-3 py-2 text-white">
         <a href="/stock" aria-label="Späť do skladu" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-white/10"><ArrowLeft size={22} /></a>
-        <div className="min-w-0 flex-1"><h1 className="font-bold leading-tight">Skenovať QR</h1>{org && <p className="truncate text-xs text-slate-300">{org}</p>}</div>{status}
+        <div className="min-w-0 flex-1"><h1 className="font-bold leading-tight">Skenovať QR</h1>{org && <p className="truncate text-xs text-white/75">{org}</p>}</div>{status}
       </header>
       <main className="mx-auto max-w-xl px-3 pt-3">{children}</main>
     </div>
   );
 }
 function Panel({ title, close, children }: { title: string; close: () => void; children: React.ReactNode }) {
-  return <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><header className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{title}</h2><button type="button" aria-label="Zavrieť" onClick={close} className="grid h-11 w-11 place-items-center rounded-lg hover:bg-slate-100"><X size={22} /></button></header>{children}</section>;
+  return <section className="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm"><header className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{title}</h2><button type="button" aria-label="Zavrieť" onClick={close} className="grid h-11 w-11 place-items-center rounded-lg hover:bg-slate-100"><X size={22} /></button></header>{children}</section>;
 }
 function Conflicts({ items, retry, drop }: { items: QueueItem[]; retry: (i: QueueItem) => void; drop: (i: QueueItem) => void }) {
   const [ask, setAsk] = useState<string | null>(null);

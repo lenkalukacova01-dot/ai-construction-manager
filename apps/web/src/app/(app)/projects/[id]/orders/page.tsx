@@ -31,7 +31,7 @@ export default async function ProjectOrdersPage({ params }: { params: Promise<{ 
       <div className="flex flex-col gap-6 xl:col-span-2">
         <div className="grid gap-4 sm:grid-cols-3">
           {tiles.map(([label, v, hint]) => (
-            <div key={label} className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+            <div key={label} className="rounded-xl bg-surface p-4 shadow-sm ring-1 ring-slate-200">
               <div className="text-xs uppercase text-slate-500">{label}</div>
               <div className="mt-1 text-xl font-semibold tabular-nums">{formatMoney(v, cur)}</div>
               <div className="text-xs text-slate-500">{hint}</div>

@@ -43,7 +43,7 @@ export default async function DiaryEntryPage({ params }: { params: Promise<{ id:
         actions={e.status === "signed" ? <Badge tone="ok">Podpísané</Badge> : <Badge tone="warn">Návrh</Badge>}>
         {e.status === "signed" && (
           <div className="mb-4"><Alert tone="info">Podpísal(a) {e.signed_by_name ?? "—"} dňa {formatDateTime(e.signed_at as string)}. {e.can_correct ? `Chybu môžete opraviť do ${formatDateTime(e.correctable_until as string)}, potom už iba doplnkom.` : "Záznam je uzamknutý, opravy sa zapisujú ako doplnky."}{e.revisions.length > 0 && " Záznam bol po podpise opravený, pôvodné znenie je v histórii opráv."}</Alert>
-            {e.signature && <InkImage data={e.signature} alt={`Vlastnoručný podpis: ${e.signed_by_name ?? ""}`} className="mt-3 max-h-24 max-w-60 rounded-lg bg-white object-contain p-2" />}
+            {e.signature && <InkImage data={e.signature} alt={`Vlastnoručný podpis: ${e.signed_by_name ?? ""}`} className="mt-3 max-h-24 max-w-60 rounded-lg bg-surface object-contain p-2" />}
           </div>
         )}
         {e.can_edit ? <DiaryForm projectId={id} entry={e} /> : (
@@ -87,7 +87,7 @@ export default async function DiaryEntryPage({ params }: { params: Promise<{ id:
                   ) : <div className="flex aspect-[4/3] items-center justify-center rounded-lg bg-slate-100 text-xs text-slate-500">náhľad nedostupný</div>}
                   <p className="text-xs text-slate-700">{ph.caption ?? ph.file_name}</p>
                   <p className="text-[11px] text-slate-500">{ph.author_name ?? "—"} · {formatDateTime(ph.created_at)}{ph.after_signing && " · pridané po podpise"}</p>
-                  <Link href={`/projects/${id}/diary/${e.id}/photos/${ph.id}`} className="text-xs font-medium text-accent-600 underline">AI kontrola fotky</Link>
+                  <Link href={`/projects/${id}/diary/${e.id}/photos/${ph.id}`} className="text-xs font-medium text-accent-700 underline">AI kontrola fotky</Link>
                   {e.can_edit && <ActionButton action={deletePhoto} variant="ghost" pendingText="…" confirm="Zmazať fotku?" fields={{ project_id: id, photo_id: ph.id }}>Zmazať</ActionButton>}
                 </li>
               ))}
@@ -116,7 +116,7 @@ export default async function DiaryEntryPage({ params }: { params: Promise<{ id:
                     <Section label="Udalosti, prekážky, úrazy" text={r.content.events} />
                   </dl>
                   <p className="mt-3 text-xs text-slate-500">Podpísal(a) {r.signed_by_name ?? "—"} · {formatDateTime(r.signed_at)}</p>
-                  {r.signature && <InkImage data={r.signature} alt={`Pôvodný podpis: ${r.signed_by_name ?? ""}`} className="mt-2 max-h-20 max-w-52 rounded-lg bg-white object-contain p-2" />}
+                  {r.signature && <InkImage data={r.signature} alt={`Pôvodný podpis: ${r.signed_by_name ?? ""}`} className="mt-2 max-h-20 max-w-52 rounded-lg bg-surface object-contain p-2" />}
                 </details>
               </li>
             ))}

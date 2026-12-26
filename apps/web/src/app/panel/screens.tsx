@@ -33,8 +33,8 @@ const weekday = (v: string) => (new Date(v + "T12:00:00Z").getUTCDay() + 6) % 7;
 const addDays = (v: string, n: number) => new Date(Date.parse(v + "T12:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
 const todayIn = (tz: string) => new Date().toLocaleDateString("en-CA", { timeZone: tz });
 const STATUS: Record<PanelLeave["status"], [string, string]> = {
-  pending: ["Čaká na schválenie", "bg-orange-100 text-orange-800"], approved: ["Schválené", "bg-green-100 text-green-800"],
-  rejected: ["Zamietnuté", "bg-red-100 text-red-700"], cancelled: ["Zrušené", "bg-slate-200 text-slate-700"],
+  pending: ["Čaká na schválenie", "bg-amber-100 text-warn-600"], approved: ["Schválené", "bg-green-100 text-ok-600"],
+  rejected: ["Zamietnuté", "bg-red-100 text-crit-600"], cancelled: ["Zrušené", "bg-slate-200 text-slate-700"],
 };
 function Status({ s }: { s: PanelLeave["status"] }) { return <span className={cx("rounded-full px-4 py-1.5 text-base font-semibold", STATUS[s][1])}>{STATUS[s][0]}</span>; }
 
@@ -45,7 +45,7 @@ function Calendar({ from, to, onPick, min, my }: { from: string | null; to: stri
   const move = (n: number) => setYm(({ y, m }) => { const d = new Date(Date.UTC(y, m + n, 1)); return { y: d.getUTCFullYear(), m: d.getUTCMonth() }; });
   const nav = "grid h-14 w-14 place-items-center rounded-2xl ring-1 ring-slate-200 active:bg-slate-100";
   return (
-    <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+    <div className="rounded-3xl bg-surface p-5 shadow-sm ring-1 ring-slate-200">
       <div className="mb-3 flex items-center justify-between">
         <button type="button" aria-label="Predchádzajúci mesiac" onClick={() => move(-1)} className={nav}><ChevronLeft size={28} /></button>
         <p className="text-xl font-bold capitalize" aria-live="polite">{new Date(Date.UTC(ym.y, ym.m, 1)).toLocaleDateString("sk-SK", { month: "long", year: "numeric", timeZone: "UTC" })}</p>
@@ -62,14 +62,14 @@ function Calendar({ from, to, onPick, min, my }: { from: string | null; to: stri
           return (
             <button key={d} type="button" disabled={d < min} onClick={() => onPick(d)} aria-pressed={on}
               aria-label={`${dmy(d)}${holiday ? `, sviatok ${holiday.name}` : ""}${leave ? `, ${STATUS[leave.status][0]}` : ""}`}
-              className={cx("flex h-14 flex-col items-center justify-center rounded-xl text-lg font-semibold disabled:text-slate-300", on ? "bg-accent-600 text-white" : holiday ? "bg-red-50 text-red-700" : free ? "bg-slate-100 text-slate-500" : "active:bg-blue-100")}>
+              className={cx("flex h-14 flex-col items-center justify-center rounded-xl text-lg font-semibold disabled:text-slate-300", on ? "bg-accent-600 text-on-accent" : holiday ? "bg-red-50 text-crit-600" : free ? "bg-slate-100 text-slate-500" : "active:bg-accent-50")}>
               {i + 1}{leave && <span className={cx("h-1.5 w-6 rounded-full", leave.status === "approved" ? "bg-green-600" : "bg-orange-500")} />}
             </button>
           );
         })}
       </div>
-      <p className="mt-3 flex flex-wrap gap-x-5 text-base text-slate-600"><span>Sivé: víkend</span><span className="text-red-700">Červené: sviatok</span>
-        {my && <><span className="text-green-700">Zelená čiara: schválené voľno</span><span className="text-orange-700">Oranžová čiara: čaká</span></>}</p>
+      <p className="mt-3 flex flex-wrap gap-x-5 text-base text-slate-600"><span>Sivé: víkend</span><span className="text-crit-600">Červené: sviatok</span>
+        {my && <><span className="text-ok-600">Zelená čiara: schválené voľno</span><span className="text-warn-600">Oranžová čiara: čaká</span></>}</p>
     </div>
   );
 }
@@ -99,12 +99,12 @@ export function LeaveForm(p: Props) {
     <Screen title="Požiadať o voľno" onBack={p.back}>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Druh voľna">
         {LEAVE_TYPES.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={type === k} onClick={() => setType(k)}
-          className={cx("min-h-14 rounded-2xl px-5 text-lg font-semibold ring-1", type === k ? "bg-navy-900 text-white ring-navy-900" : "bg-white ring-slate-200")}>{label}</button>)}
+          className={cx("min-h-14 rounded-2xl px-5 text-lg font-semibold ring-1", type === k ? "bg-navy-900 text-white ring-navy-900" : "bg-surface ring-slate-200")}>{label}</button>)}
       </div>
       <div className="grid gap-5 landscape:grid-cols-[3fr_2fr]">
         <Calendar from={r.from} to={r.to} onPick={r.pick} min={type === "sick" || type === "doctor" ? addDays(todayIn(state.timezone), -31) : todayIn(state.timezone)} my={my} />
         <div className="flex flex-col gap-4">
-          <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+          <div className="rounded-3xl bg-surface p-5 shadow-sm ring-1 ring-slate-200">
             {!r.from ? <p className="text-xl">Ťuknite na prvý deň, potom na posledný.</p> : <>
               <p className="text-2xl font-bold">{dmy(r.from)}{!single && ` – ${dmy(end!)}`}</p>
               <p className="mt-1 text-xl text-slate-600">Pracovné dni: <b>{String(days).replace(".", ",")}</b></p>
@@ -133,7 +133,7 @@ export function Requests(p: Props) {
   const { busy, error, run } = useAction(p);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const label = (t: string) => LEAVE_TYPES.find((x) => x[0] === t)?.[1] ?? "Voľno";
-  const card = "rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200";
+  const card = "rounded-3xl bg-surface p-5 shadow-sm ring-1 ring-slate-200";
   return (
     <Screen title="Moje žiadosti" onBack={p.back}>
       {error && <Note tone="bad">{error}</Note>}
@@ -147,9 +147,9 @@ export function Requests(p: Props) {
               <Status s={l.status} />
               {l.status === "pending" && <BigButton tone="white" disabled={busy} onClick={() => run({ action: "leave_cancel", id: l.id }, p.reload)}>Stiahnuť</BigButton>}
             </div>
-            {l.rejection_reason && <p className="mt-3 text-lg text-red-700">Dôvod: {l.rejection_reason}</p>}
+            {l.rejection_reason && <p className="mt-3 text-lg text-crit-600">Dôvod: {l.rejection_reason}</p>}
             {l.question && l.status === "pending" && (
-              <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-orange-50 p-4 text-lg">
+              <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-amber-50 p-4 text-lg">
                 <p><b>Vedúci sa pýta:</b> {l.question}</p>
                 {l.answer ? <p><b>Vaša odpoveď:</b> {l.answer}</p> : (
                   <div className="flex flex-wrap gap-3">
@@ -168,7 +168,7 @@ export function Requests(p: Props) {
               <Status s={t.status} />
               {t.status === "pending" && <BigButton tone="white" disabled={busy} onClick={() => run({ action: "transfer_cancel", id: t.id }, p.reload)}>Stiahnuť</BigButton>}
             </div>
-            {t.rejection_reason && <p className="mt-3 text-lg text-red-700">Dôvod: {t.rejection_reason}</p>}
+            {t.rejection_reason && <p className="mt-3 text-lg text-crit-600">Dôvod: {t.rejection_reason}</p>}
           </li>
         ))}
       </ul>
@@ -191,14 +191,14 @@ export function Hours(p: Props) {
       <p className="text-2xl">Spolu: <b>{hm(total)}</b></p>
       {my.review > 0 && <Note tone="warn">Niektoré záznamy čakajú na kontrolu vedúcim: {my.review}</Note>}
       {my.shifts.length === 0 ? <Note>V tomto mesiaci nie je žiadna smena.</Note> : (
-        <ul className="divide-y divide-slate-100 rounded-3xl bg-white px-5 shadow-sm ring-1 ring-slate-200">
+        <ul className="divide-y divide-slate-100 rounded-3xl bg-surface px-5 shadow-sm ring-1 ring-slate-200">
           {my.shifts.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center gap-x-6 gap-y-1 py-4 text-lg">
               <span className="w-32 font-bold">{dmy(s.work_date)}</span>
               <span className="tabular-nums">{hhmm(s.started_at, tz)} – {hhmm(s.ended_at, tz)}</span>
               <span className="min-w-0 flex-1 truncate text-slate-600">{s.projects}</span>
               {s.break_minutes > 0 && <span className="text-slate-600">prestávka {hm(s.break_minutes)}</span>}
-              <span className={cx("font-bold", s.issue && "text-orange-700")}>{s.issue ? ISSUE_LABEL[s.issue] : s.status === "open" ? "prebieha" : hm(s.minutes)}</span>
+              <span className={cx("font-bold", s.issue && "text-warn-600")}>{s.issue ? ISSUE_LABEL[s.issue] : s.status === "open" ? "prebieha" : hm(s.minutes)}</span>
             </li>
           ))}
         </ul>
@@ -214,7 +214,7 @@ function ProjectList({ state, except, onPick }: { state: PanelState; except: (st
   return (
     <ul className="grid gap-4 landscape:grid-cols-2">
       {list.map((x) => (
-        <li key={x.id}><button type="button" onClick={() => onPick(x.id)} className="w-full rounded-3xl bg-white p-5 text-left shadow-sm ring-1 ring-slate-200 active:bg-blue-50">
+        <li key={x.id}><button type="button" onClick={() => onPick(x.id)} className="w-full rounded-3xl bg-surface p-5 text-left shadow-sm ring-1 ring-slate-200 active:bg-accent-50">
           <span className="block text-xl font-bold">{x.name}</span>
           <span className="mt-1 block text-lg text-slate-600">{[x.number, x.address, x.manager && `vedie ${x.manager}`].filter(Boolean).join(" · ")}</span></button></li>
       ))}
@@ -227,7 +227,7 @@ export function TransferNow(p: Props & { busy: boolean; onPick: (id: string) => 
   return (
     <Screen title={target ? "Potvrďte presun" : "Kam idete?"} onBack={() => (target ? setTo(null) : p.back())}>
       {!target ? <ProjectList state={p.state} except={[p.person.employee.project_id]} onPick={setTo} /> : (
-        <div className="flex flex-col gap-5 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <div className="flex flex-col gap-5 rounded-3xl bg-surface p-6 shadow-sm ring-1 ring-slate-200">
           <p className="text-2xl">Od tejto chvíle sa vám hodiny počítajú na stavbu: <b>{target.name}</b>. Na novej stavbe už príchod nezapisujte.</p>
           <div className="flex flex-wrap gap-4"><BigButton tone="green" disabled={p.busy} onClick={() => p.onPick(target.id)}>Potvrdiť presun</BigButton><BigButton tone="white" onClick={p.back}>Zrušiť</BigButton></div>
         </div>
@@ -279,18 +279,18 @@ export function Info({ state, queue, onBack }: { state: PanelState; queue: Queue
   const name = (id: string) => { const e = state.employees.find((x) => x.id === id); return e ? `${e.last_name} ${e.first_name}` : "Pracovník"; };
   return (
     <Screen title="Ochrana údajov a tablet" onBack={onBack}>
-      <section className="flex flex-col gap-3 rounded-3xl bg-white p-6 text-lg shadow-sm ring-1 ring-slate-200">
+      <section className="flex flex-col gap-3 rounded-3xl bg-surface p-6 text-lg shadow-sm ring-1 ring-slate-200">
         <h2 className="text-xl font-bold">Čo tablet zaznamenáva</h2>
         <p>Vaše meno, čas príchodu, odchodu, prestávok a presunu, stavbu a to, či sa potvrdil PIN. Údaje vidí vedúci stavby, HR a účtovník vašej firmy. Váš PIN si môže zobraziť iba vlastník firmy a každé zobrazenie sa zapíše.</p>
         <p>{state.photo ? `Pri príchode a odchode tablet odfotí tvár. Účel: ${state.photo_purpose}. Fotka sa po ${state.photo_retention_days} dňoch sama zmaže a každé jej zobrazenie sa zapíše. Tvár sa automaticky nerozpoznáva.` : "Tablet nefotí."}</p>
         {state.privacy_notice && <p className="whitespace-pre-line">{state.privacy_notice}</p>}
       </section>
-      <section className="flex flex-col gap-2 rounded-3xl bg-white p-6 text-lg shadow-sm ring-1 ring-slate-200">
+      <section className="flex flex-col gap-2 rounded-3xl bg-surface p-6 text-lg shadow-sm ring-1 ring-slate-200">
         <h2 className="text-xl font-bold">Tento tablet</h2>
         <p>{state.device_name} · {state.project.name}</p>
         <p>Práca bez signálu: {canCache === null ? "zisťujem…" : canCache ? "pripravená" : "zatiaľ nepripravená, nechajte panel otvorený s pripojením"}</p>
         <p>Neodoslané záznamy: {queue.length}</p>
-        <ul>{queue.map((q) => <li key={q.id} className={cx("py-1", q.error && "text-red-700")}>{name(q.body.employee_id)} · {KIND_LABEL[q.body.kind]} · {dmy(q.body.occurred_at)} {hhmm(q.body.occurred_at, state.timezone)}{q.error && ` · ${q.error}`}</li>)}</ul>
+        <ul>{queue.map((q) => <li key={q.id} className={cx("py-1", q.error && "text-crit-600")}>{name(q.body.employee_id)} · {KIND_LABEL[q.body.kind]} · {dmy(q.body.occurred_at)} {hhmm(q.body.occurred_at, state.timezone)}{q.error && ` · ${q.error}`}</li>)}</ul>
         <p className="text-base text-slate-500">Tablet sa odpája alebo presúva na inú stavbu v aplikácii: Dochádzka → Tablety.</p>
       </section>
     </Screen>

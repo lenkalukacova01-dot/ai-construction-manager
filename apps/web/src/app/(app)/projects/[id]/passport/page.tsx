@@ -16,7 +16,7 @@ function HandoverCard({ id }: { id: string }) {
   return (
     <Card title="Odovzdanie stavby">
       <p className="mb-3 text-sm text-slate-600">Pas, dokumenty a protokoly v jednom ZIP pre investora alebo správcu, s kontrolou, čo ešte chýba.</p>
-      <Link className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50" href={`/projects/${id}/passport/handover`}>Pripraviť dokumentáciu</Link>
+      <Link className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-surface px-4 text-sm font-semibold hover:bg-slate-50" href={`/projects/${id}/passport/handover`}>Pripraviť dokumentáciu</Link>
     </Card>
   );
 }
@@ -68,7 +68,7 @@ export default async function ProjectPassportPage({ params }: { params: Promise<
         <Card title="QR kód budovy">
           <div className="flex gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element -- vygenerovaný SVG obrázok */}
-            <img src={p.code.qr} alt="QR kód budovy" className="h-32 w-32 shrink-0" />
+            <img src={p.code.qr} alt="QR kód budovy" className="h-32 w-32 shrink-0 bg-white" />
             <div className="min-w-0 text-sm text-slate-600">
               <p>Zobrazí zoznam všetkých zariadení v budove. Kód na zariadení zobrazí iba to jedno zariadenie.</p>
               {p.is_published && <a className="mt-2 inline-block font-semibold text-accent-700 hover:underline" href={p.code.url} target="_blank" rel="noreferrer">Pozrieť očami správcu</a>}

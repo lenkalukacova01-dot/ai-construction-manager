@@ -11,7 +11,7 @@ export function HitList({ projectId, hits, highlight = [] }: { projectId: string
   return (
     <ol className="flex flex-col gap-3">
       {hits.map((h) => (
-        <li key={`${h.version_id}-${h.n}`} className={`rounded-lg p-3 text-sm ring-1 ${highlight.includes(h.n) ? "bg-blue-50 ring-blue-200" : "ring-slate-200"}`}>
+        <li key={`${h.version_id}-${h.n}`} className={`rounded-lg p-3 text-sm ring-1 ${highlight.includes(h.n) ? "bg-accent-50 ring-accent-600" : "ring-slate-200"}`}>
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="font-semibold text-slate-500">[{h.n}]</span>
             <Link className="font-medium text-accent-700 hover:underline" href={`/projects/${projectId}/documents/${h.document_id}`}>{h.title}</Link>
@@ -40,7 +40,7 @@ export function AskForm({ projectId }: { projectId: string }) {
       {r && (
         <div className="flex flex-col gap-3">
           {r.answer && (
-            <div className="rounded-lg bg-white p-4 ring-1 ring-slate-200">
+            <div className="rounded-lg bg-surface p-4 ring-1 ring-slate-200">
               <p className="whitespace-pre-line text-sm text-slate-800">{r.answer}</p>
               <p className="mt-2 text-xs text-slate-500">Odpoveď vytvoril AI model ({r.model ?? r.provider}) iba z úryvkov nižšie. Overte ju v zdrojových dokumentoch; AI nepotvrdzuje statiku ani súlad s predpismi.</p>
             </div>

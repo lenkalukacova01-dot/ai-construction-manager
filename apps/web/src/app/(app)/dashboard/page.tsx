@@ -21,9 +21,9 @@ const OPEN = new Set(["preparation", "offer", "approved", "contracted", "ready",
 
 function Kpi({ label, value, href, note }: { label: string; value: string; href: string; note?: string }) {
   return (
-    <Link href={href} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-accent-600">
+    <Link href={href} className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm transition hover:border-accent-600">
       <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-navy-900">{value}</p>
+      <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
       {note && <p className="mt-1 text-xs text-slate-400">{note}</p>}
     </Link>
   );
@@ -121,11 +121,11 @@ function EconomySection({ economy, scopeKey }: { economy: CompanyOverview; scope
   return (
     <section className="mt-8 flex flex-col gap-6" aria-labelledby="economy-h">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="economy-h" className="text-lg font-bold text-navy-900">Ekonomika projektov</h2>
+        <h2 id="economy-h" className="text-lg font-bold text-slate-900">Ekonomika projektov</h2>
         <nav aria-label="Rozsah projektov" className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
           {Object.entries(SCOPES).map(([k, v]) => (
             <Link key={k} href={k === "open" ? "/dashboard" : `/dashboard?scope=${k}`} aria-current={k === scopeKey ? "page" : undefined}
-              className={cx("rounded-md px-3 py-1.5", k === scopeKey ? "bg-white font-semibold shadow-sm" : "text-slate-600 hover:text-slate-900")}>{v.label}</Link>
+              className={cx("rounded-md px-3 py-1.5", k === scopeKey ? "bg-surface font-semibold shadow-sm" : "text-slate-600 hover:text-slate-900")}>{v.label}</Link>
           ))}
         </nav>
       </div>

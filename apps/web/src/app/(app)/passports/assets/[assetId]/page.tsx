@@ -74,7 +74,7 @@ export default async function PassportAssetPage({ params }: { params: Promise<{ 
           <Card title="QR kód">
             <div className="flex gap-4">
               {/* eslint-disable-next-line @next/next/no-img-element -- vygenerovaný SVG obrázok */}
-              <img src={a.code.qr} alt={`QR kód: ${a.name}`} className="h-32 w-32 shrink-0" />
+              <img src={a.code.qr} alt={`QR kód: ${a.name}`} className="h-32 w-32 shrink-0 bg-white" />
               <div className="min-w-0 text-sm text-slate-600">
                 <p>Naskenované: {a.code.scan_count}×{a.code.last_scan_at ? `, naposledy ${formatDateTime(a.code.last_scan_at)}` : ""}</p>
                 {a.is_published && !a.archived ? <a className="mt-2 inline-block font-semibold text-accent-700 hover:underline" href={a.code.url} target="_blank" rel="noreferrer">Pozrieť očami správcu</a>

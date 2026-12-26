@@ -166,15 +166,15 @@ export function MarkupEditor(p: EditorProps) {
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
       <div className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2" role="toolbar" aria-label="Nástroje značenia">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-surface p-2" role="toolbar" aria-label="Nástroje značenia">
           {TOOLS.map((t) => (
             <button key={t.id} type="button" title={t.label} aria-label={t.label} aria-pressed={tool === t.id} onClick={() => setTool(t.id)}
-              className={cx("h-10 min-w-10 rounded-lg px-2 text-lg", tool === t.id ? "bg-accent-600 text-white" : "hover:bg-slate-100")}>{t.icon}</button>
+              className={cx("h-10 min-w-10 rounded-lg px-2 text-lg", tool === t.id ? "bg-accent-600 text-on-accent" : "hover:bg-slate-100")}>{t.icon}</button>
           ))}
           <span className="mx-1 h-6 w-px bg-slate-200" />
           {MARKUP_COLORS.map((c) => (
             <button key={c} type="button" aria-label={`Farba ${c}`} aria-pressed={color === c} onClick={() => setColor(c)}
-              className={cx("h-7 w-7 rounded-full border-2", color === c ? "border-slate-900" : "border-white")} style={{ background: c }} />
+              className={cx("h-7 w-7 rounded-full border-2", color === c ? "border-navy-900" : "border-white")} style={{ background: c }} />
           ))}
           <span className="mx-1 h-6 w-px bg-slate-200" />
           <Input aria-label="Text / poznámka" placeholder="Text / poznámka" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} className="h-10 w-56" />
@@ -219,7 +219,7 @@ export function MarkupEditor(p: EditorProps) {
       </div>
 
       <aside className="flex flex-col gap-4">
-        <section className="rounded-xl border border-slate-200 bg-white p-4">
+        <section className="rounded-xl border border-slate-200 bg-surface p-4">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="font-semibold">Značky na strane {page}</h2>
             <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} /> aj vyriešené</label>
@@ -229,8 +229,8 @@ export function MarkupEditor(p: EditorProps) {
               {onPage.map((m) => (
                 <li key={m.id}>
                   <button type="button" onClick={() => { setSelected(m.id); setTool("select"); }}
-                    className={cx("w-full rounded-lg px-2 py-1.5 text-left text-sm", m.id === selected ? "bg-blue-50 ring-1 ring-accent-600" : "hover:bg-slate-50")}>
-                    <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-xs text-white">{numbers.get(m.id)}</span>
+                    className={cx("w-full rounded-lg px-2 py-1.5 text-left text-sm", m.id === selected ? "bg-accent-50 ring-1 ring-accent-600" : "hover:bg-slate-50")}>
+                    <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-navy-900 text-xs text-white">{numbers.get(m.id)}</span>
                     <span style={{ color: m.color }}>■</span> {KIND_LABEL[m.kind]}{m.text ? `: ${m.text.slice(0, 40)}` : ""}
                     {m.status === "resolved" && <> <Badge tone="ok">vyriešená</Badge></>}
                     {m.photo_url && " 📷"}{m.issue_id && " ⚠"}{m.task_id && " ☑"}
@@ -242,7 +242,7 @@ export function MarkupEditor(p: EditorProps) {
         </section>
 
         {sel && (
-          <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+          <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-surface p-4 text-sm">
             <h2 className="font-semibold">{KIND_LABEL[sel.kind]} č. {numbers.get(sel.id)}</h2>
             <p className="text-xs text-slate-500">{sel.created_by_name ?? "používateľ"}{sel.carried_from ? " · prenesená zo staršej verzie" : ""}</p>
             {sel.text && <p className="whitespace-pre-wrap">{sel.text}</p>}
@@ -252,8 +252,8 @@ export function MarkupEditor(p: EditorProps) {
                 <img src={sel.photo_url} alt="Fotka pri značke" className="max-h-48 rounded-lg border border-slate-200" />
               </a>
             )}
-            {sel.issue_id && <a className="text-accent-600 underline" href={`/projects/${p.projectId}/quality`}>Nedostatok ({sel.issue_status})</a>}
-            {sel.task_id && <a className="text-accent-600 underline" href={`/projects/${p.projectId}/tasks`}>Úloha ({sel.task_status})</a>}
+            {sel.issue_id && <a className="text-accent-700 underline" href={`/projects/${p.projectId}/quality`}>Nedostatok ({sel.issue_status})</a>}
+            {sel.task_id && <a className="text-accent-700 underline" href={`/projects/${p.projectId}/tasks`}>Úloha ({sel.task_status})</a>}
             {sel.can_edit && (
               <>
                 <div className="flex flex-wrap gap-2">
@@ -297,7 +297,7 @@ export function MarkupEditor(p: EditorProps) {
         )}
 
         {p.olderVersions.length > 0 && (
-          <form className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm" onSubmit={(e) => { e.preventDefault(); void carry(new FormData(e.currentTarget)); }}>
+          <form className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-surface p-4 text-sm" onSubmit={(e) => { e.preventDefault(); void carry(new FormData(e.currentTarget)); }}>
             <h2 className="font-semibold">Preniesť značky do verzie {p.versionNo}</h2>
             <Select name="from" aria-label="Zo staršej verzie">{p.olderVersions.map((v) => <option key={v.id} value={v.id}>z verzie {v.version_no}</option>)}</Select>
             <label className="flex items-center gap-2"><input type="checkbox" name="include_resolved" /> aj vyriešené značky</label>

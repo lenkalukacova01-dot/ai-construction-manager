@@ -156,7 +156,7 @@ export default async function OrderPage({ params }: { params: Promise<{ orderId:
           </Card>
           <Card title="Dodávateľ">
             <div className="flex flex-col gap-3">
-              <a href={`/orders/${o.id}/pdf`} className="inline-flex min-h-11 items-center self-start rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50">Stiahnuť PDF</a>
+              <a href={`/orders/${o.id}/pdf`} className="inline-flex min-h-11 items-center self-start rounded-lg border border-slate-300 bg-surface px-4 text-sm font-semibold hover:bg-slate-50">Stiahnuť PDF</a>
               {send && <SendPanel kind="purchase_order" subjectId={o.id} options={send} openLabel="Poslať objednávku" />}
             </div>
             {send ? <SendHistory items={send.history} /> : !issued && o.status !== "cancelled" && <p className="mt-2 text-xs text-slate-500">Dodávateľovi sa dá poslať po schválení.</p>}

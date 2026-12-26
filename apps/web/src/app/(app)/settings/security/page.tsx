@@ -52,7 +52,7 @@ export default async function SecurityPage() {
           )}
           {verified.length > 0 ? (
             <details>
-              <summary className="cursor-pointer text-sm text-navy-700 underline">Pridať záložné zariadenie</summary>
+              <summary className="cursor-pointer text-sm text-slate-900 underline">Pridať záložné zariadenie</summary>
               <div className="mt-4"><EnrollTotp /></div>
             </details>
           ) : (
@@ -86,7 +86,7 @@ export default async function SecurityPage() {
             Stiahnite si kópiu svojich osobných údajov v aplikácii (účet, členstvá, dochádzka, dovolenky, správy, konverzácie s AI, bezpečnostné udalosti).
             Údaje firmy, ktoré ste zadali v rámci práce (rozpočty, faktúry, denníky), patria firme a nie sú súčasťou exportu.
           </p>
-          <a href="/settings/security/export" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium hover:bg-slate-50">
+          <a href="/settings/security/export" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-surface px-4 text-sm font-medium hover:bg-slate-50">
             Stiahnuť moje údaje (JSON)
           </a>
           <p className="mt-3 text-xs text-slate-500">Žiadosť o vymazanie účtu posúdi správca firmy; záznamy, ktoré musí firma uchovávať zo zákona, sa nemažú pred uplynutím lehoty.</p>

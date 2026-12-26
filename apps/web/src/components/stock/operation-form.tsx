@@ -140,7 +140,7 @@ export function OperationForm({ catalog, material: preset, warehouseId, location
       {!preset && <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span><strong>{material.code}</strong> · {material.name}</span><button type="button" className="text-accent-700" onClick={() => setPicked(undefined)}>Zmeniť</button></div>}
       <div role="group" aria-label="Operácia" className="flex flex-wrap gap-2">
         {options.map((k) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => { setKind(k); setError(null); }}
-          className={`min-h-10 rounded-full px-3 text-sm ${k === kind ? "bg-accent-600 font-semibold text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>{OPERATION[k]}</button>)}
+          className={`min-h-10 rounded-full px-3 text-sm ${k === kind ? "bg-accent-600 font-semibold text-on-accent" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>{OPERATION[k]}</button>)}
       </div>
       <Field label={kind === "transfer" ? "Zo skladu" : isLoanBack ? "Vrátiť do skladu" : "Sklad"} name="op-wh">
         <Select id="op-wh" value={wh} onChange={(e) => { setWh(e.target.value); { const next = { ...f }; delete next.location_id; setF(next); } }}>{catalog.warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name} ({qty(stockAt(catalog, material.id, w.id))} {material.unit})</option>)}</Select>

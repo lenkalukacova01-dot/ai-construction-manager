@@ -54,7 +54,7 @@ function SendForm({ kind, subjectId, token, period, o, close }: { kind: SendKind
       <div className="flex flex-col gap-3">
         {result.status === "queued" ? <Alert tone="ok">E-mail pre {result.to} odchádza z firemnej pošty.</Alert> : result.link ? <>
           <p className="text-sm text-slate-600">Správa pre <b className="text-slate-900">{result.to}</b> je pripravená. Otvorte ju a odošlite.</p>
-          <a className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent-600 px-4 text-sm font-semibold text-white hover:bg-accent-700" href={result.link}
+          <a className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent-600 px-4 text-sm font-semibold text-on-accent hover:bg-accent-500" href={result.link}
             {...(via === "whatsapp" ? { target: "_blank", rel: "noreferrer" } : {})}>{OPEN_LABEL[via]}</a>
           {result.qr && <div className="hidden items-center gap-4 sm:flex">
             {/* eslint-disable-next-line @next/next/no-img-element -- obrázok je priamo v odpovedi */}
@@ -77,7 +77,7 @@ function SendForm({ kind, subjectId, token, period, o, close }: { kind: SendKind
       <div role="group" aria-label="Ako poslať" className="flex flex-wrap gap-1">
         {CHANNELS.filter(([c]) => o.has_link || c !== "link").map(([c, label]) => (
           <button key={c} type="button" aria-pressed={channel === c} onClick={() => setChannel(c)}
-            className={cx("min-h-10 rounded-full px-3 text-sm", channel === c ? "bg-accent-600 font-semibold text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200")}>{label}</button>
+            className={cx("min-h-10 rounded-full px-3 text-sm", channel === c ? "bg-accent-600 font-semibold text-on-accent" : "bg-slate-100 text-slate-700 hover:bg-slate-200")}>{label}</button>
         ))}
       </div>
       <FormMessage state={state?.ok === false ? state : undefined} />

@@ -40,10 +40,10 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Link href="/fleet/vehicles" className="text-sm text-accent-700">← Vozidlá</Link><h2 className="text-xl font-bold text-navy-900">{v.code} · {v.name}</h2>
+        <Link href="/fleet/vehicles" className="text-sm text-accent-700">← Vozidlá</Link><h2 className="text-xl font-bold text-slate-900">{v.code} · {v.name}</h2>
         <Badge tone={TECH_TONE[v.tech_state]}>{TECH[v.tech_state]}</Badge>{!v.is_active && <Badge>Vyradené</Badge>}{v.can_locate && <Link href={`/fleet/map?v=${id}`} className="ml-auto text-sm font-semibold text-accent-700">Na mape</Link>}
       </div>
-      <nav aria-label="Časti karty vozidla" className="mb-5 flex flex-wrap gap-2">{tabs.map(([k, l]) => <Link key={k} href={`?tab=${k}`} aria-current={k === tab ? "page" : undefined} className={cx("rounded-full px-3 py-1.5 text-sm", k === tab ? "bg-accent-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200")}>{l}</Link>)}</nav>
+      <nav aria-label="Časti karty vozidla" className="mb-5 flex flex-wrap gap-2">{tabs.map(([k, l]) => <Link key={k} href={`?tab=${k}`} aria-current={k === tab ? "page" : undefined} className={cx("rounded-full px-3 py-1.5 text-sm", k === tab ? "bg-accent-600 text-on-accent" : "bg-slate-100 text-slate-700 hover:bg-slate-200")}>{l}</Link>)}</nav>
       {tab === "card" && <CardTab v={v} manage={manage} projects={projects} employees={employees} />}
       {tab === "trips" && <Two main={<Card title="Jazdy za 90 dní"><TripTable vehicle={false} trips={await api<Trip[]>(`/organizations/${orgId}/fleet/trips`, { query: { ...q, date_from: ago(90) } })} /></Card>} side={write && <Card title="Zapísať jazdu"><TripForm vehicleId={id} projects={projects} /></Card>} />}
       {tab === "fuel" && <Two main={<><Card title="Tankovania"><FuelTable vehicle={false} rows={await api<Fuel[]>(`/organizations/${orgId}/fleet/fuel`, { query: q })} manage={manage} upload={write} /></Card>

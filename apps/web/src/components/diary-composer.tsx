@@ -12,7 +12,7 @@ export function DiaryComposer({ projectId, voice, people }: { projectId: string;
   const tab = (m: typeof mode, label: string, Icon: typeof Mic) => (
     <button type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
       className={cx("inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition sm:flex-none",
-        mode === m ? "bg-white text-accent-700 shadow-sm" : "text-slate-600 hover:text-slate-900")}>
+        mode === m ? "bg-surface text-accent-700 shadow-sm" : "text-slate-600 hover:text-slate-900")}>
       <Icon className="h-4 w-4" aria-hidden /> {label}
     </button>
   );

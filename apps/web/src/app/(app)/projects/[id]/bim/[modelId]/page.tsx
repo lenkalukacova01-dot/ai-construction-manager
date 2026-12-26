@@ -111,7 +111,7 @@ export default async function BimModelPage({ params, searchParams }: { params: P
             <option value="">s prepojením aj bez</option><option value="no">bez prepojenia</option><option value="yes">prepojené</option>
           </Select>
           <Input name="q" aria-label="Hľadať" placeholder="Názov, typ, materiál, GlobalId" defaultValue={sp.q ?? ""} className="w-64" />
-          <button className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50">Filtrovať</button>
+          <button className="min-h-11 rounded-lg border border-slate-300 bg-surface px-4 text-sm font-semibold hover:bg-slate-50">Filtrovať</button>
           {((sp.storey !== undefined && sp.storey !== "__all") || sp.cls || sp.q || sp.linked) && <Link href={base} className="px-2 text-sm text-accent-700 hover:underline">Zrušiť filter</Link>}
         </form>
         <BimElementTable projectId={id} modelId={modelId} items={els.items} canManage={s.can_manage} canBudget={s.can_budget} canSchedule={s.can_schedule} />

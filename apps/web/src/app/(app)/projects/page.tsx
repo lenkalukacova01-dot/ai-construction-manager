@@ -43,7 +43,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                 {data.items.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50">
                     <td className="py-3 pr-4 font-mono text-xs">{p.project_number}</td>
-                    <td className="py-3 pr-4"><Link href={`/projects/${p.id}`} className="font-semibold text-navy-900 hover:text-accent-700">{p.name}</Link>
+                    <td className="py-3 pr-4"><Link href={`/projects/${p.id}`} className="font-semibold text-slate-900 hover:text-accent-700">{p.name}</Link>
                       {p.site_address && <p className="text-xs text-slate-500">{p.site_address}</p>}</td>
                     <td className="py-3 pr-4">{p.client_name ?? "—"}</td>
                     <td className="py-3 pr-4"><Badge tone={projectStatusTone(p.status)}>{t(`projectStatus.${p.status}`)}</Badge></td>

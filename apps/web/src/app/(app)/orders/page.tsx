@@ -32,7 +32,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <nav aria-label="Filtrovať podľa stavu" className="mb-4 flex flex-wrap gap-2">
         {[undefined, ...PO_STATUSES].map((s) => (
           <a key={s ?? "all"} href={s ? `?status=${s}` : "?"} aria-current={s === status ? "page" : undefined}
-            className={cx("rounded-full px-3 py-1 text-sm", s === status ? "bg-accent-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200")}>
+            className={cx("rounded-full px-3 py-1 text-sm", s === status ? "bg-accent-600 text-on-accent" : "bg-slate-100 text-slate-700 hover:bg-slate-200")}>
             {s ? PO_STATUS_LABEL[s] : "Všetky"}
           </a>
         ))}

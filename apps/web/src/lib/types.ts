@@ -1,4 +1,8 @@
-export type Membership = { organization_id: string; organization_name: string; logo_path?: string | null; roles: string[]; permissions: string[]; mfa_blocked?: boolean };
+export const LOGO_ANIMATIONS = ["zoom-out", "bounce", "none"] as const;
+export type LogoAnimation = (typeof LOGO_ANIMATIONS)[number];
+export const LOGO_CLASS: Record<LogoAnimation, string> = { "zoom-out": "logo-zoom-out", bounce: "logo-bounce", none: "" };
+
+export type Membership = { organization_id: string; organization_name: string; logo_path?: string | null; logo_animation?: LogoAnimation; roles: string[]; permissions: string[]; mfa_blocked?: boolean };
 export type Me = { id: string; email: string; full_name: string; memberships: Membership[] };
 
 export type Organization = {

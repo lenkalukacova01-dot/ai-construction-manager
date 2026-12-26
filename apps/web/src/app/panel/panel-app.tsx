@@ -191,7 +191,7 @@ export function PanelApp() {
 }
 
 function Shell({ header, children }: { header?: React.ReactNode; children: React.ReactNode }) {
-  return <div className="flex min-h-dvh touch-manipulation select-none flex-col bg-slate-100 text-navy-950">{header}<main className="flex flex-1 flex-col">{children}</main></div>;
+  return <div className="flex min-h-dvh touch-manipulation select-none flex-col bg-slate-100 text-slate-900">{header}<main className="flex flex-1 flex-col">{children}</main></div>;
 }
 
 function Header({ state, online, waiting, skew }: { state: PanelState; online: boolean; waiting: number; skew: React.RefObject<number> }) {
@@ -205,15 +205,15 @@ function Header({ state, online, waiting, skew }: { state: PanelState; online: b
   return (
     <header className="flex flex-wrap items-center gap-x-6 gap-y-2 bg-navy-950 px-6 py-4 text-white">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm text-slate-300">{state.organization}</p>
+        <p className="truncate text-sm text-white/75">{state.organization}</p>
         <p className="flex items-center gap-2 truncate text-2xl font-bold"><MapPin size={22} className="shrink-0 text-blue-300" aria-hidden />{state.project.name}</p>
       </div>
-      <p role="status" className={cx("flex items-center gap-2 rounded-full px-4 py-2 text-base font-semibold", online && !waiting ? "bg-white/10 text-green-300" : "bg-orange-500 text-navy-950")}>
+      <p role="status" className={cx("flex items-center gap-2 rounded-full px-4 py-2 text-base font-semibold", online && !waiting ? "bg-white/10 text-green-300" : "bg-orange-500 text-slate-900")}>
         {online ? <Wifi size={20} aria-hidden /> : <CloudOff size={20} aria-hidden />}{online ? (waiting ? `Odosielam: ${waiting}` : "Pripojené") : waiting ? `Bez signálu, čaká ${waiting}` : "Bez signálu"}
       </p>
       <div className="text-right">
         <p className="text-4xl font-bold tabular-nums leading-none">{now ? now.toLocaleTimeString("sk-SK", { hour: "2-digit", minute: "2-digit", timeZone: tz }) : "–:–"}</p>
-        <p className="mt-1 text-base text-slate-300">{now?.toLocaleDateString("sk-SK", { weekday: "long", day: "numeric", month: "long", timeZone: tz })}</p>
+        <p className="mt-1 text-base text-white/75">{now?.toLocaleDateString("sk-SK", { weekday: "long", day: "numeric", month: "long", timeZone: tz })}</p>
       </div>
     </header>
   );
@@ -244,11 +244,11 @@ function Home({ state, onPick, onInfo }: { state: PanelState; onPick: (e: PanelE
           <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
             {list.map((e) => (
               <li key={e.id}>
-                <button type="button" onClick={() => onPick(e)} className="flex min-h-24 w-full items-center gap-4 rounded-3xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 active:bg-blue-50">
+                <button type="button" onClick={() => onPick(e)} className="flex min-h-24 w-full items-center gap-4 rounded-3xl bg-surface p-4 text-left shadow-sm ring-1 ring-slate-200 active:bg-accent-50">
                   <Avatar e={e} />
                   <span className="min-w-0 flex-1">
                     <span className="block break-words text-xl font-bold leading-tight">{e.last_name} {e.first_name}</span>
-                    <span className={cx("mt-1 block text-base", e.state === "in" ? "font-semibold text-green-700" : e.state === "break" ? "font-semibold text-orange-700" : "text-slate-500")}>
+                    <span className={cx("mt-1 block text-base", e.state === "in" ? "font-semibold text-ok-600" : e.state === "break" ? "font-semibold text-warn-600" : "text-slate-500")}>
                       {STATE_LABEL[e.state]}{e.since && ` od ${hhmm(e.since, state.timezone)}`}</span>
                   </span>
                 </button>
@@ -264,7 +264,7 @@ function Home({ state, onPick, onInfo }: { state: PanelState; onPick: (e: PanelE
 function Avatar({ e, big }: { e: PanelEmployee; big?: boolean }) {
   return (
     <span aria-hidden className={cx("grid shrink-0 place-items-center rounded-full font-bold text-white", big ? "h-24 w-24 text-4xl" : "h-14 w-14 text-xl",
-      e.state === "in" ? "bg-green-700" : e.state === "break" ? "bg-orange-600" : "bg-slate-400")}>{e.first_name[0]}{e.last_name[0]}</span>
+      e.state === "in" ? "bg-green-700" : e.state === "break" ? "bg-orange-600" : "bg-navy-700")}>{e.first_name[0]}{e.last_name[0]}</span>
   );
 }
 
@@ -274,7 +274,7 @@ export function PinPad({ employee, title, busy, message, onBack, onEnter }: {
   const [pin, setPin] = useState("");
   const press = (n: string) => setPin((p) => (p.length < 6 ? p + n : p));
   const submit = () => { if (pin.length >= 4 && !busy) { onEnter(pin); setPin(""); } };
-  const key = "grid min-h-18 place-items-center rounded-2xl bg-white text-3xl font-bold shadow-sm ring-1 ring-slate-200 active:bg-blue-100 disabled:opacity-40";
+  const key = "grid min-h-18 place-items-center rounded-2xl bg-surface text-3xl font-bold shadow-sm ring-1 ring-slate-200 active:bg-accent-50 disabled:opacity-40";
   return (
     <div className="m-auto flex w-full max-w-4xl flex-col items-center gap-8 p-6 landscape:flex-row landscape:justify-center landscape:gap-16">
       <div className="flex max-w-sm flex-col items-center gap-4 text-center">
@@ -307,11 +307,11 @@ function PersonScreen({ person, state, busy, message, confirmOut, onStart, onVie
   const asked = my?.leaves.filter((l) => l.status === "pending" && l.question && !l.answer).length ?? 0;
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 p-6">
-      <section className="flex items-center gap-5 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+      <section className="flex items-center gap-5 rounded-3xl bg-surface p-5 shadow-sm ring-1 ring-slate-200">
         <Avatar e={e} big />
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-bold">{e.first_name} {e.last_name}</h1>
-          <p className={cx("mt-1 text-xl font-semibold", e.state === "in" ? "text-green-700" : e.state === "break" ? "text-orange-700" : "text-slate-600")}>
+          <p className={cx("mt-1 text-xl font-semibold", e.state === "in" ? "text-ok-600" : e.state === "break" ? "text-warn-600" : "text-slate-600")}>
             {STATE_LABEL[e.state]}{e.since && ` od ${hhmm(e.since, state.timezone)}`}{at && ` · ${at.name}`}</p>
         </div>
         <button type="button" onClick={onBack} className="min-h-16 rounded-2xl px-5 text-xl font-semibold text-slate-600 ring-1 ring-slate-200 active:bg-slate-100">Hotovo</button>
@@ -320,7 +320,7 @@ function PersonScreen({ person, state, busy, message, confirmOut, onStart, onVie
       {!my && <Note tone="warn">Tablet je bez signálu. Dochádzku môžete zapísať, PIN sa overí po odoslaní. Žiadosti budú dostupné po pripojení.</Note>}
       {asked > 0 && <button type="button" onClick={() => onView("requests")} className="text-left"><Note tone="warn">Vedúci sa pýta na vašu žiadosť. Ťuknite a odpovedzte.</Note></button>}
       {confirmOut ? (
-        <section className="flex flex-col gap-5 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-orange-300">
+        <section className="flex flex-col gap-5 rounded-3xl bg-surface p-6 shadow-sm ring-1 ring-amber-300">
           <p className="text-2xl font-semibold">{confirmOut}</p>
           <div className="flex flex-wrap gap-4"><BigButton tone="red" disabled={busy} onClick={() => onStart("out", undefined, true)}>Zapísať odchod</BigButton><BigButton tone="white" onClick={onBack}>Zrušiť</BigButton></div>
         </section>
@@ -342,8 +342,8 @@ function PersonScreen({ person, state, busy, message, confirmOut, onStart, onVie
       {my && (
         <nav aria-label="Moje údaje" className="grid grid-cols-2 gap-4 md:grid-cols-5">
           {([["leave", "Požiadať o voľno", CalendarPlus], ["requests", "Moje žiadosti", CalendarDays], ["hours", "Moja dochádzka", History], ["transfer", "Požiadať o preloženie", MapPin], ["newpin", "Zmeniť PIN", KeyRound]] as const).map(([v, label, Icon]) => (
-            <button key={v} type="button" onClick={() => onView(v)} className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-white p-3 text-lg font-semibold shadow-sm ring-1 ring-slate-200 active:bg-slate-100 md:flex-col md:gap-1">
-              <Icon size={28} className="shrink-0 text-accent-600" aria-hidden />{label}</button>
+            <button key={v} type="button" onClick={() => onView(v)} className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-surface p-3 text-lg font-semibold shadow-sm ring-1 ring-slate-200 active:bg-slate-100 md:flex-col md:gap-1">
+              <Icon size={28} className="shrink-0 text-accent-700" aria-hidden />{label}</button>
           ))}
         </nav>
       )}
@@ -372,7 +372,7 @@ function Pair({ pending, onPaired }: { pending: number; onPaired: () => Promise<
     try { await call("pair", { code: code.trim() }); await onPaired(); } catch (x) { setError(x instanceof Error ? x.message : "Skúste to znova."); } finally { setBusy(false); }
   }
   return (
-    <form onSubmit={submit} className="m-auto flex w-full max-w-lg flex-col gap-5 rounded-3xl bg-white p-8 shadow-sm">
+    <form onSubmit={submit} className="m-auto flex w-full max-w-lg flex-col gap-5 rounded-3xl bg-surface p-8 shadow-sm">
       <h1 className="text-3xl font-bold">Dochádzkový panel</h1>
       <p className="text-lg text-slate-600">Tablet ešte nie je spárovaný. V aplikácii otvorte <b>Dochádzka → Tablety</b>, pridajte tablet a prepíšte sem kód.</p>
       <label className="flex flex-col gap-2 text-lg font-semibold">Párovací kód

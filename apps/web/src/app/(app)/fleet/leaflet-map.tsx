@@ -77,7 +77,7 @@ export default function LeafletMap({ markers = [], route, selected, onSelect, cl
   return (
     <div className="relative">
       <div ref={el} className={`z-0 w-full rounded-lg bg-slate-100 ${className}`} role="region" aria-label="Mapa" />
-      {tileError && <p className="absolute left-14 top-2 z-[500] rounded bg-white/95 px-2 py-1 text-xs text-warn-600 shadow">Mapový podklad sa nenačítal, polohy sú však správne.</p>}
+      {tileError && <p className="absolute left-14 top-2 z-[500] rounded bg-surface/95 px-2 py-1 text-xs text-warn-600 shadow">Mapový podklad sa nenačítal, polohy sú však správne.</p>}
     </div>
   );
 }

@@ -6,9 +6,9 @@ export function cx(...c: (string | false | null | undefined)[]) {
 }
 
 const btn = {
-  primary: "bg-accent-600 text-white hover:bg-accent-700 disabled:bg-slate-300",
-  secondary: "bg-white text-slate-800 border border-slate-300 hover:bg-slate-50 disabled:text-slate-400",
-  danger: "bg-crit-600 text-white hover:bg-red-700 disabled:bg-slate-300",
+  primary: "bg-accent-600 text-on-accent hover:bg-accent-500 disabled:bg-slate-200 disabled:text-slate-500",
+  secondary: "bg-surface text-slate-800 border border-slate-300 hover:bg-slate-50 disabled:text-slate-400",
+  danger: "bg-crit-solid text-white hover:bg-crit-solid/90 disabled:bg-slate-200 disabled:text-slate-500",
   ghost: "text-slate-700 hover:bg-slate-100",
 };
 
@@ -16,13 +16,13 @@ export function Button({ variant = "primary", className, ...p }: ComponentProps<
   return (
     <button
       {...p}
-      className={cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition disabled:cursor-not-allowed", btn[variant], className)}
+      className={cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed", btn[variant], className)}
     />
   );
 }
 
 export function ButtonLink({ variant = "primary", className, ...p }: ComponentProps<typeof Link> & { variant?: keyof typeof btn }) {
-  return <Link {...p} className={cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition", btn[variant], className)} />;
+  return <Link {...p} className={cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition active:scale-[0.98]", btn[variant], className)} />;
 }
 
 export function Field({ label, name, error, hint, children }: { label: string; name: string; error?: string; hint?: string; children?: ReactNode }) {
@@ -36,7 +36,7 @@ export function Field({ label, name, error, hint, children }: { label: string; n
   );
 }
 
-const inputCls = "min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm shadow-sm focus:border-accent-600 focus:outline-none aria-[invalid=true]:border-crit-600";
+const inputCls = "min-h-11 w-full rounded-lg border border-slate-300 bg-surface px-3 text-sm shadow-sm focus:border-accent-600 focus:outline-none aria-[invalid=true]:border-crit-600";
 
 export function Input({ className, ...p }: ComponentProps<"input">) {
   return <input id={p.id ?? p.name} {...p} className={cx(inputCls, className)} />;
@@ -50,7 +50,7 @@ export function Textarea({ className, ...p }: ComponentProps<"textarea">) {
 
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm", className)}>
+    <section className={cx("min-w-0 rounded-xl border border-slate-200/70 bg-surface shadow-sm", className)}>
       {(title || actions) && (
         <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
@@ -66,10 +66,10 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold text-navy-900">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem] text-slate-900">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
@@ -77,9 +77,9 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 const tones = {
   neutral: "bg-slate-100 text-slate-700",
   ok: "bg-green-50 text-ok-600 ring-1 ring-green-200",
-  warn: "bg-orange-50 text-warn-600 ring-1 ring-orange-200",
+  warn: "bg-amber-50 text-warn-600 ring-1 ring-amber-200",
   crit: "bg-red-50 text-crit-600 ring-1 ring-red-200",
-  info: "bg-blue-50 text-accent-700 ring-1 ring-blue-200",
+  info: "bg-blue-50 text-blue-700 ring-1 ring-blue-200",
 };
 export function Badge({ tone = "neutral", children }: { tone?: keyof typeof tones; children: ReactNode }) {
   return <span className={cx("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", tones[tone])}>{children}</span>;

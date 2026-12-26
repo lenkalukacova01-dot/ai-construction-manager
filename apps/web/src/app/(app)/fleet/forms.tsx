@@ -336,7 +336,7 @@ function Token({ state }: { state: a.TokenState | undefined }) {
   return (
     <Alert tone="warn">
       <p>{state.message}</p>
-      <code className="mt-2 block select-all break-all rounded bg-white p-2 text-xs text-slate-900">{state.token}</code>
+      <code className="mt-2 block select-all break-all rounded bg-surface p-2 text-xs text-slate-900">{state.token}</code>
       <Button type="button" variant="secondary" className="mt-2 min-h-9 text-xs" onClick={() => navigator.clipboard.writeText(state.token ?? "")}>Kopírovať</Button>
     </Alert>
   );

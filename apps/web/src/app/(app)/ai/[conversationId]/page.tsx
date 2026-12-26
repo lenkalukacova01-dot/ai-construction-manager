@@ -45,9 +45,9 @@ export default async function ConversationPage({ params }: { params: Promise<{ c
             AI nič v aplikácii nemení a nepotvrdzuje statickú bezpečnosť ani zákonnú zhodu.</p></Card>
         )}
         {c.messages.map((msg) => msg.role === "user" ? (
-          <div key={msg.id} className="self-end rounded-2xl rounded-br-sm bg-accent-600 px-4 py-2 text-sm text-white whitespace-pre-line">{msg.content}</div>
+          <div key={msg.id} className="self-end rounded-2xl rounded-br-sm bg-accent-600 px-4 py-2 text-sm text-on-accent whitespace-pre-line">{msg.content}</div>
         ) : (
-          <div key={msg.id} className="rounded-2xl rounded-bl-sm bg-white px-4 py-3 text-sm shadow-sm ring-1 ring-slate-200">
+          <div key={msg.id} className="rounded-2xl rounded-bl-sm bg-surface px-4 py-3 text-sm shadow-sm ring-1 ring-slate-200">
             <div className="whitespace-pre-line text-slate-800">{msg.content}</div>
             <div className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-500">
               Zdroje: {msg.sources.map((s) => s.label).join(" · ") || "—"}

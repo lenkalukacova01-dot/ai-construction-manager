@@ -28,7 +28,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <Stat label="Pridelení bez príchodu" value={o.expected_missing.length} tone={o.expected_missing.length ? "warn" : undefined} />
       </div>
       {o.attention + o.review + o.sync_issues > 0 && (
-        <p className="mb-6 rounded-lg bg-orange-50 px-4 py-3 text-sm text-warn-600 ring-1 ring-orange-200">Treba skontrolovať:{" "}
+        <p className="mb-6 rounded-lg bg-amber-50 px-4 py-3 text-sm text-warn-600 ring-1 ring-amber-200">Treba skontrolovať:{" "}
           {o.attention > 0 && <Link className="font-semibold underline" href="/attendance/shifts?attention=1">smeny s chybou ({o.attention})</Link>}
           {o.attention > 0 && o.review + o.sync_issues > 0 && ", "}
           {o.review + o.sync_issues > 0 && <Link className="font-semibold underline" href="/attendance/review">sporné záznamy ({o.review + o.sync_issues})</Link>}</p>

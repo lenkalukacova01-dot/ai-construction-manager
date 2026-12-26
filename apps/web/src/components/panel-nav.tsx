@@ -19,7 +19,7 @@ export function PanelNav({ m, active, counts = {} }: { m: Membership; active: (t
       {LINKS.filter(([k]) => (k !== "photos" || seesPhotos(m)) && (k !== "pins" || seesPins(m))).map(([k, href, label]) => (
         <Link key={k} href={href} aria-current={k === active ? "page" : undefined}
           className={cx("-mb-px flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-semibold", k === active ? "border-accent-600 text-accent-700" : "border-transparent text-slate-600 hover:text-slate-900")}>
-          {label}{!!counts[k] && <span className="rounded-full bg-orange-100 px-2 text-xs text-warn-600">{counts[k]}</span>}</Link>
+          {label}{!!counts[k] && <span className="rounded-full bg-amber-100 px-2 text-xs text-warn-600">{counts[k]}</span>}</Link>
       ))}
     </nav>
   );

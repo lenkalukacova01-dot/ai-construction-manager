@@ -17,9 +17,9 @@ export const metadata: Metadata = { title: "Harmonogram stavby" };
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "crit" | "warn" }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+    <div className="rounded-lg border border-slate-200 bg-surface px-4 py-3">
       <p className="text-xs text-slate-500">{label}</p>
-      <p className={tone === "crit" ? "text-lg font-semibold text-crit-600" : tone === "warn" ? "text-lg font-semibold text-warn-600" : "text-lg font-semibold text-navy-900"}>{value}</p>
+      <p className={tone === "crit" ? "text-lg font-semibold text-crit-600" : tone === "warn" ? "text-lg font-semibold text-warn-600" : "text-lg font-semibold text-slate-900"}>{value}</p>
     </div>
   );
 }

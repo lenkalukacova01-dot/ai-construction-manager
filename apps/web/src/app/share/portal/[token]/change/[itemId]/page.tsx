@@ -21,10 +21,10 @@ export default async function PortalChangePage({ params }: { params: Promise<{ t
       <Link prefetch={false} href={base} className="text-sm text-accent-700 underline">Späť na stavbu</Link>
       <header>
         <p className="text-sm text-slate-500">{r.portal.name}</p>
-        <h1 className="text-2xl font-bold text-navy-900 [overflow-wrap:anywhere]">Zmenový list {c.code}: {c.title}</h1>
+        <h1 className="text-2xl font-bold text-slate-900 [overflow-wrap:anywhere]">Zmenový list {c.code}: {c.title}</h1>
         <p className="mt-1 text-slate-600">{formatMoney(c.total_net, c.currency)} bez DPH · {daysText(c.days_extension)}</p>
       </header>
-      <a href={`${base}/files/${c.id}`} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center justify-center rounded-lg bg-accent-600 px-4 font-semibold text-white hover:bg-accent-700">Otvoriť PDF</a>
+      <a href={`${base}/files/${c.id}`} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center justify-center rounded-lg bg-accent-600 px-4 font-semibold text-on-accent hover:bg-accent-500">Otvoriť PDF</a>
       {c.can_respond ? <Card title="Vaše vyjadrenie"><ConsentForm action={answerChange} hidden={{ token, item_id: c.id }} /></Card>
         : <Alert tone="ok">Odpoveď je odoslaná: <b>{c.response === "approved" ? "zmenu ste schválili" : "zmenu ste zamietli"}</b> ({c.response_name}, {formatDateTime(c.responded_at)}).</Alert>}
     </main>

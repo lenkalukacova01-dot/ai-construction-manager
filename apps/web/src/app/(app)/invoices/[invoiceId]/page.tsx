@@ -150,7 +150,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ invoic
           {!received && (
             <Card title="PDF faktúry">
               {/* Bežný odkaz: ide o stiahnutie súboru, nie o prechod v aplikácii. */}
-              <a href={`/invoices/${inv.id}/pdf`} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold hover:bg-slate-50">
+              <a href={`/invoices/${inv.id}/pdf`} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-surface px-4 text-sm font-semibold hover:bg-slate-50">
                 {draft ? "Stiahnuť návrh v PDF" : "Stiahnuť PDF"}
               </a>
               {!draft && !inv.partner_address && <p className="mt-2 text-xs text-slate-500">Faktúra nemá zapísanú adresu odberateľa, v PDF bude chýbať.</p>}

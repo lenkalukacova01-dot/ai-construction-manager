@@ -1,19 +1,21 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { signInWithGoogle, signInWithPassword } from "../actions";
 import { Field, Input } from "@/components/ui";
+import { PasswordInput } from "@/components/password-input";
 import { SubmitButton } from "@/components/submit-button";
 import { FormMessage } from "@/components/form-message";
 import { dropSnapshot } from "@/lib/scan-store";
 
 export function LoginForm({ next, error, google }: { next: string; error?: string; google: boolean }) {
   const [state, action] = useActionState(signInWithPassword, undefined);
+  const [email, setEmail] = useState(""); // po chybnom hesle ostane e-mail vyplnený
   // Po odhlásení neostane v telefóne katalóg skladu; neodoslané zápisy čakajú na svojho autora.
   useEffect(() => { if ("indexedDB" in window) dropSnapshot().catch(() => undefined); }, []);
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-xl font-bold text-navy-900">Prihlásenie</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Prihlásenie</h1>
       {error === "oauth" && <FormMessage state={{ ok: false, message: "Prihlásenie cez Google sa nepodarilo. Skúste to znova." }} />}
       {error === "callback" && <FormMessage state={{ ok: false, message: "Odkaz na prihlásenie je neplatný alebo vypršal." }} />}
       {google && <>
@@ -30,16 +32,16 @@ export function LoginForm({ next, error, google }: { next: string; error?: strin
         <input type="hidden" name="next" value={next} />
         <FormMessage state={state} />
         <Field label="E-mail" name="email" error={state?.errors?.email}>
-          <Input name="email" type="email" autoComplete="email" required aria-invalid={!!state?.errors?.email} />
+          <Input name="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!state?.errors?.email} />
         </Field>
         <Field label="Heslo" name="password" error={state?.errors?.password}>
-          <Input name="password" type="password" autoComplete="current-password" required aria-invalid={!!state?.errors?.password} />
+          <PasswordInput name="password" autoComplete="current-password" required aria-invalid={!!state?.errors?.password} />
         </Field>
-        <SubmitButton pendingText="Prihlasujem…">Prihlásiť sa</SubmitButton>
+        <SubmitButton pendingText="Prihlasujem…" className="min-h-12 w-full text-base">Prihlásiť sa</SubmitButton>
       </form>
-      <div className="flex justify-between text-sm">
-        <Link href="/reset-password" className="text-accent-700 hover:underline">Zabudnuté heslo</Link>
-        <Link href={`/signup?next=${encodeURIComponent(next)}`} className="text-accent-700 hover:underline">Vytvoriť účet</Link>
+      <div className="flex flex-wrap justify-between gap-x-4 text-sm font-medium">
+        <Link href="/reset-password" className="inline-flex min-h-11 items-center text-accent-700 hover:underline">Zabudnuté heslo</Link>
+        <Link href={`/signup?next=${encodeURIComponent(next)}`} className="inline-flex min-h-11 items-center text-accent-700 hover:underline">Vytvoriť účet</Link>
       </div>
     </div>
   );

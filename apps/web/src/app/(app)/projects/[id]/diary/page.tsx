@@ -30,7 +30,7 @@ export default async function DiaryPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="grid gap-6">
       {voice && (
-        <details className="rounded-xl border border-slate-200 bg-white shadow-sm" open={entries.length === 0}>
+        <details className="rounded-xl border border-slate-200 bg-surface shadow-sm" open={entries.length === 0}>
           <summary className="cursor-pointer px-5 py-3 font-semibold text-slate-900">Nový denný záznam</summary>
           <div className="border-t border-slate-100 p-5"><DiaryComposer projectId={id} voice={voice} people={people} /></div>
         </details>

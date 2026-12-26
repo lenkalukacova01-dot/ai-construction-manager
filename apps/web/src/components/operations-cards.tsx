@@ -10,7 +10,7 @@ function Row({ label, value, warn, note, sub }: { label: string; value: string; 
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
       <dt className={`text-sm text-slate-600 ${sub ? "pl-4 text-xs" : ""}`}>{label}{note && <span className="ml-1 text-xs text-slate-400">{note}</span>}</dt>
-      <dd className={`flex items-center gap-1 font-semibold tabular-nums ${warn ? "text-crit-600" : "text-navy-900"}`}>
+      <dd className={`flex items-center gap-1 font-semibold tabular-nums ${warn ? "text-crit-600" : "text-slate-900"}`}>
         {warn && <AlertTriangle size={14} aria-label="upozornenie" />}{value}
       </dd>
     </div>

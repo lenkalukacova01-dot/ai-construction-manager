@@ -10,7 +10,7 @@ export function Choice({ name, value, options, onChange }: { name: string; value
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1 text-sm font-medium text-slate-700">Vaša odpoveď</legend>
       {options.map(([v, label]) => (
-        <label key={v} className="flex min-h-12 items-center gap-3 rounded-lg border border-slate-300 bg-white px-3 text-sm has-checked:border-accent-600 has-checked:bg-accent-50">
+        <label key={v} className="flex min-h-12 items-center gap-3 rounded-lg border border-slate-300 bg-surface px-3 text-sm has-checked:border-accent-600 has-checked:bg-accent-50">
           <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} className="h-4 w-4" />{label}
         </label>
       ))}

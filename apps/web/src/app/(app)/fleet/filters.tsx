@@ -4,7 +4,7 @@ import { Button, Input, Select } from "@/components/ui";
 
 /** Filtre v adrese (GET formulár): dajú sa zdieľať a fungujú bez JavaScriptu. */
 export function Filters({ children }: { children: ReactNode }) {
-  return <form method="get" className="mb-5 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3">{children}<Button variant="secondary">Filtrovať</Button></form>;
+  return <form method="get" className="mb-5 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-surface p-3">{children}<Button variant="secondary">Filtrovať</Button></form>;
 }
 export function FSelect({ name, label, value, options, all }: { name: string; label: string; value?: string; options: Option[] | Record<string, string>; all?: string }) {
   const list = Array.isArray(options) ? options : Object.entries(options).map(([id, l]) => ({ id, label: l }));

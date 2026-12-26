@@ -21,7 +21,7 @@ export function LeaveList({ items, showEmployee = true }: { items: LeaveRequest[
             <p className="mt-0.5 text-sm text-slate-600">{period(r)} · {formatNumber(r.days, 1)} prac. {Number(r.days) === 1 ? "deň" : "dní"}</p>
             {r.note && <p className="mt-1 text-sm text-slate-600">„{r.note}“</p>}
             {r.question && (r.status === "pending" || r.answer) && (
-              <div className="mt-2 rounded-lg bg-orange-50 px-3 py-2 text-sm text-slate-700">
+              <div className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-slate-700">
                 <p><b>Treba doplniť:</b> {r.question}</p>
                 {r.answer ? <p><b>Odpoveď:</b> {r.answer}</p> : r.own ? <AnswerForm leaveId={r.id} /> : <p className="text-xs text-slate-500">Čaká sa na odpoveď pracovníka.</p>}
               </div>

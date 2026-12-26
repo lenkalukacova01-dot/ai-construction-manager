@@ -270,7 +270,7 @@ export function DiaryVoice({ projectId, info, people, visible }: { projectId: st
         <div role="group" aria-label="Jazyk diktovania" className="flex gap-2">
           {info.languages.map((l) => (
             <button key={l} type="button" lang={l} aria-pressed={lang === l} disabled={busy} onClick={() => setLang(l)}
-              className={cx("min-h-11 rounded-lg border px-4 text-sm font-semibold", lang === l ? "border-accent-600 bg-blue-50 text-accent-700" : "border-slate-300 text-slate-700 hover:bg-slate-50")}>{LANG[l].label}</button>
+              className={cx("min-h-11 rounded-lg border px-4 text-sm font-semibold", lang === l ? "border-accent-600 bg-accent-50 text-accent-700" : "border-slate-300 text-slate-700 hover:bg-slate-50")}>{LANG[l].label}</button>
           ))}
         </div>
       )}
