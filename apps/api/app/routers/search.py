@@ -49,7 +49,7 @@ PROJECTS = """
 INVOICES = """
     SELECT i.id::text, coalesce(i.number, 'Faktúra bez čísla') || ' ' || i.partner_name AS title,
            concat_ws(', ', CASE i.direction WHEN 'received' THEN 'prijatá' ELSE 'vydaná' END,
-             replace(to_char(i.total_gross, 'FM999999999990.00'), '.', ',') || ' ' || i.currency,
+             replace(ltrim(to_char(i.total_gross, '999 999 999 990.00')), '.', ',') || ' ' || replace(i.currency, 'EUR', '€'),
              'splatná ' || to_char(i.due_date, 'FMDD. FMMM. YYYY'), p.name) AS detail,
            '/invoices/' || i.id AS link, NULL::text AS status, to_char(current_date - i.issue_date + 100000, 'FM0000000') AS ord,
            concat_ws(' ', i.number, i.partner_name, i.variable_symbol, p.project_number, p.name) AS hay

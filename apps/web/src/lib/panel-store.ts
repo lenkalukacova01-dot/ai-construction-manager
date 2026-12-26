@@ -1,3 +1,4 @@
+import { openStore } from "./idb";
 import type { EventKind, PanelEventResult, PanelLogo, PanelRefusal, PanelState } from "./types-panel";
 
 /** Úložisko v tablete: posledný zoznam pracovníkov a záznamy čakajúce na odoslanie. PIN sa ukladá iba zašifrovaný kľúčom servera. */
@@ -6,24 +7,7 @@ export type Queued = {
   body: { id: string; employee_id: string; kind: EventKind; project_id: string; to_project_id?: string; occurred_at: string; pin_enc?: string };
 };
 
-let opened: Promise<IDBDatabase> | null = null;
-function db(): Promise<IDBDatabase> {
-  return (opened ??= new Promise((resolve, reject) => {
-    const r = indexedDB.open("acm-panel", 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("kv"); r.result.createObjectStore("queue", { keyPath: "id" }); };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => { opened = null; reject(r.error); };
-  }));
-}
-async function tx<T>(store: "kv" | "queue", mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const d = await db();
-  return new Promise((resolve, reject) => {
-    const t = d.transaction(store, mode);
-    const r = run(t.objectStore(store));
-    t.oncomplete = () => resolve(r.result);
-    t.onerror = t.onabort = () => reject(t.error);
-  });
-}
+const tx = openStore("acm-panel");
 export const loadState = () => tx<PanelState | undefined>("kv", "readonly", (s) => s.get("state"));
 export const saveState = (v: PanelState) => tx("kv", "readwrite", (s) => s.put(v, "state"));
 export const loadLogo = () => tx<PanelLogo | undefined>("kv", "readonly", (s) => s.get("logo"));

@@ -1,11 +1,12 @@
-/* Service worker: push notifikácie a otvorenie skenovania a dochádzkového panela bez signálu.
+/* Service worker: push notifikácie a otvorenie skenovania, zápisu do denníka a dochádzkového panela bez signálu.
    Z vyrovnávacej pamäte podáva iba tieto stránky (neobsahujú údaje firmy) a ich skripty; napĺňajú ju samy stránky. */
-const PAGES = { "/scan": "acm-scan-v1", "/panel": "acm-panel-v1" };
+const PAGES = { "/scan": "acm-scan-v1", "/diary": "acm-diary-v1", "/panel": "acm-panel-v1" };
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 const OFFLINE_HTML = `<!doctype html><html lang="sk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bez pripojenia</title>
-<body style="font-family:system-ui,sans-serif;padding:2rem;color:#14181f;background:#faf8f5"><h1>Bez pripojenia</h1><p>Táto časť aplikácie potrebuje internet. Skladové skenovanie funguje aj bez neho.</p>
+<body style="font-family:system-ui,sans-serif;padding:2rem;color:#14181f;background:#faf8f5"><h1>Bez pripojenia</h1><p>Táto časť aplikácie potrebuje internet. Zápis do denníka a skladové skenovanie fungujú aj bez neho.</p>
+<p><a href="/diary" style="display:inline-block;padding:.8rem 1.2rem;background:#f95704;color:#14181f;font-weight:600;border-radius:.6rem;text-decoration:none">Zápis do denníka</a></p>
 <p><a href="/scan" style="display:inline-block;padding:.8rem 1.2rem;background:#f95704;color:#14181f;font-weight:600;border-radius:.6rem;text-decoration:none">Skenovať QR</a></p></body></html>`;
 
 async function openCached(request, path) {

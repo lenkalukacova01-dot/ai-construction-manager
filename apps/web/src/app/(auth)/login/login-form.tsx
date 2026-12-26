@@ -6,13 +6,14 @@ import { Field, Input } from "@/components/ui";
 import { PasswordInput } from "@/components/password-input";
 import { SubmitButton } from "@/components/submit-button";
 import { FormMessage } from "@/components/form-message";
+import { dropSnapshot as dropDiary } from "@/lib/diary-store";
 import { dropSnapshot } from "@/lib/scan-store";
 
 export function LoginForm({ next, error, google }: { next: string; error?: string; google: boolean }) {
   const [state, action] = useActionState(signInWithPassword, undefined);
   const [email, setEmail] = useState(""); // po chybnom hesle ostane e-mail vyplnený
-  // Po odhlásení neostane v telefóne katalóg skladu; neodoslané zápisy čakajú na svojho autora.
-  useEffect(() => { if ("indexedDB" in window) dropSnapshot().catch(() => undefined); }, []);
+  // Po odhlásení neostane v telefóne katalóg skladu ani zoznam stavieb; neodoslané zápisy čakajú na svojho autora.
+  useEffect(() => { if ("indexedDB" in window) { dropSnapshot().catch(() => undefined); dropDiary().catch(() => undefined); } }, []);
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Prihlásenie</h1>

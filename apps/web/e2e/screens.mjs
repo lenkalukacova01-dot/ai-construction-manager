@@ -11,7 +11,7 @@ const SHOTS = process.env.SHOTS;
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const LOGO = process.env.LOGO ?? fileURLToPath(new URL("../public/icons/icon-192.png", import.meta.url));
 const PASSWORD = "Ukazka-heslo-2026";
-const PAGES = ["/dashboard", "/projects", "/invoices", "/cash-flow", "/attendance", "/employees", "/stock", "/orders", "/suppliers", "/leave", "/fleet/vehicles", "/quality", "/approvals", "/settings/organization", "/settings/users", "/audit"];
+const PAGES = ["/diary", "/dashboard", "/projects", "/invoices", "/cash-flow", "/attendance", "/employees", "/stock", "/orders", "/suppliers", "/leave", "/fleet/vehicles", "/quality", "/approvals", "/settings/organization", "/settings/users", "/audit"];
 const problems = [];
 
 const browser = await chromium.launch();
@@ -141,7 +141,7 @@ await finance.click();
 await wide.getByRole("link", { name: "Cash flow" }).first().click();
 await wide.waitForURL("**/cash-flow");
 await wide.goto(`${BASE}/dashboard`);
-await wide.getByRole("link", { name: "Bytový dom Záhrady" }).first().click();
+await wide.getByRole("link", { name: "Bytový dom Záhrady", exact: true }).first().click();
 await wide.getByRole("heading", { name: "Bytový dom Záhrady", level: 2 }).waitFor();
 
 // Bez obmedzenia pohybu sa na prihlásení prehrá slučka

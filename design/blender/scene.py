@@ -653,12 +653,25 @@ def i_audit():
     beam((1.08, -0.45, 0.72), (1.45, -0.45, 0.4), 0.18, INK)
 
 
+def i_diary():
+    box(0.05, 0.1, 0.42, 1.85, 0.5, 2.35, WALL, 0.03)          # listy
+    box(0, -0.2, 0.34, 2.0, 0.14, 2.5, ORANGE, 0.07)           # obálka
+    box(0, 0.4, 0.34, 2.0, 0.14, 2.5, ORANGE, 0.07)
+    box(-0.98, 0.1, 0.34, 0.16, 0.72, 2.5, INK, 0.06)          # chrbát
+    box(0.1, -0.3, 1.75, 1.2, 0.06, 0.62, WALL, 0.02)          # štítok
+    box(0.1, -0.35, 2.0, 0.8, 0.04, 0.12, INK, 0.01)
+    beam((0.35, -0.75, 0.62), (1.35, -0.75, 1.75), 0.24, INK)  # ceruzka
+    beam((0.16, -0.75, 0.405), (0.35, -0.75, 0.62), 0.13, WOOD)
+    beam((1.35, -0.75, 1.75), (1.47, -0.75, 1.885), 0.25, ORANGE)
+
+
 ICONS = {   # meno súboru: (funkcia, natočenie čela ku kamere v stupňoch)
     "dashboard": (i_dashboard, 24), "projekty": (icon_projects, None), "chat": (i_chat, 24), "caka-na-mna": (i_approvals, 24), "ai": (i_ai, 24),
     "dochadzka": (i_attendance, 24), "nepritomnosti": (i_leave, 24), "zamestnanci": (i_employees, 62), "faktury": (i_invoices, 24),
     "cash-flow": (i_cash_flow, 24), "objednavky": (i_orders, 16), "dodavatelia": (i_suppliers, 0), "kvalita": (i_quality, 24),
     "pasy-budov": (i_passports, 12), "vozovy-park": (van, 0), "sklad": (i_stock, 16), "skenovat": (i_scan, 24), "pouzivatelia": (i_users, 24),
     "firma": (i_organization, 12), "postupy": (i_workflows, 24), "nastavenie-ai": (i_ai_settings, 24), "audit": (i_audit, 24),
+    "dennik": (i_diary, 24),
 }
 
 

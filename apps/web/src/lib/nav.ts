@@ -41,6 +41,7 @@ export function moduleItems(m: Membership): ModuleItem[] {
     can(m, "supplier.read") && { group: "stock", href: "/suppliers", label: "Dodávatelia", icon: "dodavatelia" },
     canAny(m, ...QUALITY_NAV_PERMISSIONS) && { group: "quality", href: "/quality", label: "Kvalita a BOZP", icon: "kvalita" },
     canAny(m, "passport.read.all", "passport.read.assigned") && { group: "quality", href: "/passports", label: "Pasy budov", icon: "pasy-budov" },
+    canAny(m, "diary.write.all", "diary.write.assigned") && { group: "more", href: "/diary", label: "Zápis do denníka", icon: "dennik" },
     can(m, "ai.use") && { group: "more", href: "/ai", label: "AI asistent", icon: "ai" },
     canAny(m, "fleet.read.all", "fleet.read.assigned", "fleet.own") && { group: "more", href: "/fleet", label: "Vozový park", icon: "vozovy-park" },
     can(m, "users.read") && { group: "more", href: "/settings/users", label: "Používatelia", icon: "pouzivatelia" },

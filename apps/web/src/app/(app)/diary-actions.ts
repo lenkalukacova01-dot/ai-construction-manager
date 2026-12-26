@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { api, ApiError, toFormState, type FormState } from "@/lib/api";
+import { diaryBody, text } from "@/lib/diary-body";
 import type { DiaryEntry } from "@/lib/types-diary";
 
 const UUID = /^[0-9a-f-]{36}$/;
@@ -10,24 +11,6 @@ function id(fd: FormData, key: string): string {
   if (!UUID.test(v)) throw new Error("Neplatný identifikátor.");
   return v;
 }
-function text(fd: FormData, key: string): string | null {
-  const v = String(fd.get(key) ?? "").trim();
-  return v === "" ? null : v;
-}
-function num(fd: FormData, key: string): string | null {
-  const raw = String(fd.get(key) ?? "").replace(/[\s\u00a0]/g, "").replace(",", ".");
-  return raw === "" ? null : raw;
-}
-function diaryBody(fd: FormData) {
-  const workers = String(fd.get("workers_count") ?? "").trim();
-  return {
-    entry_date: text(fd, "entry_date"), work_description: text(fd, "work_description") ?? "", weather: text(fd, "weather"),
-    temperature_min: num(fd, "temperature_min"), temperature_max: num(fd, "temperature_max"),
-    workers_count: workers === "" ? null : Number(workers), materials: text(fd, "materials"), machinery: text(fd, "machinery"),
-    inspections: text(fd, "inspections"), events: text(fd, "events"),
-  };
-}
-
 export async function createDiaryEntry(_: FormState | undefined, fd: FormData): Promise<FormState> {
   const projectId = id(fd, "project_id");
   let e: DiaryEntry;

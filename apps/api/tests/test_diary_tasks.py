@@ -1,5 +1,7 @@
 """MVP 2 / modul 2: stavebný denník a úlohy.
 Overuje podpis a nemennosť denníka, doplnky, oprávnenia rolí a pravidlá úloh."""
+from uuid import uuid4
+
 import psycopg
 import pytest
 
@@ -173,3 +175,29 @@ async def test_tasks_roles_and_assignee_rules(client):
         conn.execute("SELECT set_config('request.jwt.claims', %s, true)", [f'{{"sub": "{colleague.id}"}}'])
         with pytest.raises(psycopg.Error, match="nemenný|iba stav"):
             conn.execute("UPDATE tasks.tasks SET title = 'hack' WHERE id = %s", [t["id"]])
+
+
+async def test_diary_entry_from_phone_is_not_doubled(client):
+    """Záznam napísaný bez signálu: opakované odoslanie vráti ten istý záznam, cudzí záznam za deň ostáva konflikt."""
+    owner = Actor(unique_email("dp-owner"), "Ema Offline")
+    oid = (await register(client, owner, 6100077))["id"]
+    p, other = await new_project(client, owner, oid, "OF-1"), await new_project(client, owner, oid, "OF-2")
+    foreman = await invite_and_join(client, owner, oid, "foreman", [p["id"]])
+    worker = await invite_and_join(client, owner, oid, "employee", [p["id"]])
+
+    async def writable(actor):
+        r = await client.get(f"{API}/organizations/{oid}/diary/projects", headers=actor.headers)
+        assert r.status_code == 200, r.text
+        return {x["name"] for x in r.json()}
+    assert await writable(owner) == {p["name"], other["name"]}
+    assert await writable(foreman) == {p["name"]}
+    assert await writable(worker) == set()
+
+    mine = str(uuid4())
+    first = await entry(client, foreman, p["id"], "2026-12-10", id=mine)
+    again = await entry(client, foreman, p["id"], "2026-12-10", id=mine)
+    assert first["id"] == again["id"] == mine and again["version"] == first["version"]
+    await entry(client, foreman, p["id"], "2026-12-10", expect=409, id=str(uuid4()))
+    await entry(client, owner, other["id"], "2026-12-11", expect=409, id=mine)   # číslo patrí inej stavbe
+    r = await client.get(f"{API}/projects/{p['id']}/diary", headers=foreman.headers)
+    assert len(r.json()) == 1

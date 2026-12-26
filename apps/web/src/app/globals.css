@@ -245,3 +245,8 @@ html:has(.action-sheet:popover-open) { overflow: hidden; }
   main :is(td, li, dd, h2, h3, header) > a:not([class*="flex"], [class*="block"], [class*="grid"]), main :is(td, li, p, header, div) > a[class*="text-accent"]:not([class*="flex"], [class*="block"], [class*="grid"]), main summary:not([class*="flex"], [class*="block"], [class*="grid"]) { padding-block: 0.5rem; margin-block: -0.5rem; }
   main :is(td, li, dd, h2, h3, header) > a:not([class*="flex"], [class*="block"], [class*="grid"]), main :is(td, li, p, header, div) > a[class*="text-accent"]:not([class*="flex"], [class*="block"], [class*="grid"]) { display: inline-block; }
 }
+.search-box { transition: opacity 0.2s, translate 0.28s cubic-bezier(0.22, 1, 0.36, 1), display 0.28s allow-discrete, overlay 0.28s allow-discrete; }
+.search-box:not([open]) { opacity: 0; translate: 0 -2rem; }
+@starting-style { .search-box[open] { opacity: 0; translate: 0 -2rem; } }
+.search-box::backdrop { background: rgb(10 12 16 / 0.5); }
+html:has(.search-box[open]) { overflow: hidden; }

@@ -2,10 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { Bell, ListChecks, LogOut, MessageCircle, ShieldCheck } from "lucide-react";
 import { LOGO_CLASS, type Me, type Membership } from "@/lib/types";
+import { canAny } from "@/lib/permissions";
 import { mainItems, moduleItems } from "@/lib/nav";
 import { RememberBrand } from "./remember-brand";
 import { ThemeSwitch } from "./theme";
 import { BottomBar } from "./bottom-bar";
+import { DiarySync } from "./diary-sync";
+import { GlobalSearch } from "./global-search";
 import { TopNav } from "./top-nav";
 import { cx } from "./ui";
 import { switchOrganization, logoutEverywhere } from "@/app/(app)/actions";
@@ -51,6 +54,7 @@ export function AppShell({ me, membership, unread = 0, inbox = 0, waiting = 0, c
           )}
           <TopNav main={main.slice(0, 2)} modules={modules} />
           <div className="ml-auto flex items-center gap-1">
+            <GlobalSearch modules={[...main, ...modules]} />
             <HeaderLink href="/chat" label="Chat" count={unread} what="neprečítaných" className="hidden lg:flex"><MessageCircle size={20} aria-hidden /></HeaderLink>
             <HeaderLink href="/approvals" label="Čaká na mňa" count={waiting} what="čaká na vybavenie" className="hidden lg:flex"><ListChecks size={20} aria-hidden /></HeaderLink>
             <HeaderLink href="/notifications" label="Upozornenia" count={inbox} what="neprečítaných" className="flex"><Bell size={20} aria-hidden /></HeaderLink>
@@ -76,7 +80,10 @@ export function AppShell({ me, membership, unread = 0, inbox = 0, waiting = 0, c
             </details>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 lg:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 lg:px-8">
+          {canAny(membership, "diary.write.all", "diary.write.assigned") && <DiarySync owner={`${me.id}:${membership.organization_id}`} />}
+          {children}
+        </main>
       <BottomBar main={main} modules={modules} />
     </div>
   );

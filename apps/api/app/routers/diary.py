@@ -23,6 +23,7 @@ from ..schemas_diary import (
     DiaryCreate,
     DiaryEntry,
     DiaryEntryDetail,
+    DiaryProject,
     DiaryUpdate,
     Photo,
     PhotoUploadStart,
@@ -99,6 +100,15 @@ def _values(model, fields) -> dict:
 
 
 # ------------------------------------------------------------ stavebný denník
+@router.get("/organizations/{org_id}/diary/projects", response_model=list[DiaryProject],
+            summary="Stavby, do ktorých denníka smiem zapisovať")
+async def writable_projects(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[DiaryProject]:
+    rows = await (await conn.execute(
+        "SELECT id, project_number, name FROM projects.projects WHERE organization_id = %s AND record_status = 'active'"
+        " AND core.has_project_permission(id, 'diary.write') ORDER BY project_number DESC LIMIT 500", [org_id])).fetchall()
+    return [DiaryProject(**r) for r in rows]
+
+
 @router.get("/projects/{project_id}/diary", response_model=list[DiaryEntry], summary="Denné záznamy stavby")
 async def list_entries(project_id: UUID, date_from: date | None = None, date_to: date | None = None,
                        limit: int = Query(100, ge=1, le=400), conn: AsyncConnection = USER_DB) -> list[DiaryEntry]:
@@ -138,7 +148,11 @@ async def get_entry(entry_id: UUID, conn: AsyncConnection = USER_DB) -> DiaryEnt
 async def create_entry(project_id: UUID, body: DiaryCreate, conn: AsyncConnection = USER_DB) -> DiaryEntry:
     org = await _project_org(conn, project_id)
     vals = _values(body, DIARY_FIELDS)
-    new_id = uuid4()
+    new_id = body.id or uuid4()
+    # Telefón bez signálu nevie, či prvý pokus prešiel. Ten istý záznam sa preto pri opakovaní iba vráti.
+    if body.id and await (await conn.execute(
+            "SELECT 1 FROM diary.entries WHERE id = %s AND project_id = %s", [body.id, project_id])).fetchone():
+        return await _entry(conn, body.id)
     cols = ["id", "organization_id", "project_id", *vals.keys()]
     q = sql.SQL("INSERT INTO diary.entries ({}) VALUES ({})").format(
         sql.SQL(", ").join(map(sql.Identifier, cols)), sql.SQL(", ").join(sql.Placeholder() * len(cols)))

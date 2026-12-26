@@ -42,6 +42,7 @@ class DiaryFields(StrictModel):
 
 
 class DiaryCreate(DiaryFields):
+    id: UUID | None = Field(None, description="Číslo záznamu z telefónu; opakované odoslanie potom záznam nezdvojí")
     entry_date: date
     work_description: str = Field(min_length=1, max_length=10000)
 
@@ -50,6 +51,13 @@ class DiaryUpdate(DiaryFields):
     entry_date: date | None = None
     work_description: str | None = Field(None, min_length=1, max_length=10000)
     version: int
+
+
+class DiaryProject(BaseModel):
+    """Stavba, do ktorej denníka smie používateľ zapisovať."""
+    id: UUID
+    project_number: str
+    name: str
 
 
 class Addendum(BaseModel):

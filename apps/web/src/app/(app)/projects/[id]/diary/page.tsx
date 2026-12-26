@@ -5,7 +5,8 @@ import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/i18n";
 import type { VoiceInfo } from "@/lib/types-diary-voice";
 import { WEATHER_LABEL, type DiaryEntry, type Share } from "@/lib/types-diary";
-import { Badge, Button, Card, EmptyState, Field, Input } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Field, Input, cx } from "@/components/ui";
+import { ActionCard } from "@/components/action-card";
 import { ActionButton } from "@/components/action-button";
 import { DiaryComposer } from "@/components/diary-composer";
 import { ShareForm } from "@/components/share-form";
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Stavebný denník" };
 
 export default async function DiaryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { may } = await loadProject(id);
+  const { may, project, meId, membership } = await loadProject(id);
   if (!may("diary.read")) notFound();
   const canShare = may("diary.share");
   const canWrite = may("diary.write");
@@ -29,11 +30,11 @@ export default async function DiaryPage({ params }: { params: Promise<{ id: stri
   const unsigned = entries.filter((e) => e.status === "draft").length;
   return (
     <div className="grid gap-6">
+      <div className={cx("grid items-start gap-6", voice && "xl:grid-cols-2")}>
       {voice && (
-        <details className="rounded-xl border border-slate-200 bg-surface shadow-sm" open={entries.length === 0}>
-          <summary className="cursor-pointer px-5 py-3 font-semibold text-slate-900">Nový denný záznam</summary>
-          <div className="border-t border-slate-100 p-5"><DiaryComposer projectId={id} voice={voice} people={people} /></div>
-        </details>
+        <ActionCard title="Nový denný záznam" className="xl:order-2">
+          <DiaryComposer projectId={id} voice={voice} people={people} phone={{ key: `${meId}:${membership.organization_id}`, project: project.name }} />
+        </ActionCard>
       )}
       <Card title={`Denné záznamy (${entries.length})`} actions={unsigned > 0 ? <Badge tone="warn">Nepodpísané: {unsigned}</Badge> : undefined}>
         {entries.length === 0 ? <EmptyState title="Denník je zatiaľ prázdny" text="Denný záznam po podpise stavbyvedúcim už nie je možné meniť, opravy sa zapisujú ako doplnky." /> : (
@@ -58,6 +59,7 @@ export default async function DiaryPage({ params }: { params: Promise<{ id: stri
           </ul>
         )}
       </Card>
+      </div>
       <div className="grid gap-6 xl:grid-cols-3">
         <Card title="Export do PDF">
           <form action={`/projects/${id}/diary/export`} method="get" className="flex flex-col gap-3">

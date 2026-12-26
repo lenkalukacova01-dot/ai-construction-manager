@@ -12,12 +12,14 @@ import { Alert, Badge, Card, EmptyState, ButtonLink, PageHeader, cx } from "@/co
 import { MonthlyBars } from "@/components/monthly-bars";
 import { TaskList } from "@/components/task-list";
 import type { Task } from "@/lib/types-diary";
+import type { Briefing } from "@/lib/types-briefing";
 import type { CashFlow } from "@/lib/types-finance";
 import { loadSite } from "@/lib/site-data";
 import { Kpi } from "@/components/kpi";
 import { approves, isStorekeeper, moduleItems, type ModuleItem } from "@/lib/nav";
 import { CashFlowChart } from "@/components/cash-flow-chart";
 import { InvoiceBars, OverdueInvoices } from "@/components/invoice-bars";
+import { MorningBrief } from "@/components/morning-brief";
 import { QuickActions } from "@/components/quick-actions";
 import { SiteCard, type SiteData } from "@/components/site-card";
 import type { Operations } from "@/lib/types-ops";
@@ -45,7 +47,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const qs = new URLSearchParams(scope.statuses.map((s) => ["status", s])).toString();
   const month = new Date().toISOString().slice(0, 7);
   const monthStart = (back: number) => { const [y, m] = month.split("-").map(Number); return new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10); };
-  const [projects, members, economy, myTasks, ops, cash] = await Promise.all([
+  const [projects, members, economy, myTasks, ops, cash, brief] = await Promise.all([
     api<Page<Project>>(`/organizations/${orgId}/projects`, { query: { limit: "200" } }),
     can(membership, "users.read") ? api<Member[]>(`/organizations/${orgId}/members`) : Promise.resolve(null),
     seesEconomy ? api<CompanyOverview>(`/organizations/${orgId}/dashboard/economics${qs ? "?" + qs : ""}`) : Promise.resolve(null),
@@ -54,6 +56,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     // Graf je doplnok; jeho výpadok nesmie zhodiť dashboard.
     canAny(membership, "invoice.read.all", "dashboard.finance.read")
       ? api<CashFlow>(`/organizations/${orgId}/cash-flow`, { query: { date_from: monthStart(5), date_to: monthStart(0) } }).catch(() => null) : Promise.resolve(null),
+    api<Briefing>(`/organizations/${orgId}/briefing`).catch(() => null),
   ]);
   const items = projects.items;
   const active = items.filter((p) => ACTIVE.has(p.status));
@@ -78,13 +81,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const modules = moduleItems(membership);
   const pick = (href: string) => modules.find((m) => m.href === href) ?? null;
   const big = isStorekeeper(membership) ? pick("/scan") : approves(membership) ? null : pick("/attendance");
-  const quick = ["/attendance", "/invoices", "/scan", "/stock", "/ai", "/leave", "/orders"].map(pick).filter((x) => x !== null && x.href !== big?.href).slice(0, 4) as ModuleItem[];
+  const quick = ["/attendance", "/diary", "/invoices", "/scan", "/stock", "/ai", "/leave", "/orders"].map(pick).filter((x) => x !== null && x.href !== big?.href).slice(0, 4) as ModuleItem[];
 
   return (
     <>
       <PageHeader title={`Dobrý deň${me.full_name ? ", " + me.full_name.split(" ")[0] : ""}`} subtitle={membership.organization_name}
         actions={can(membership, "project.create") ? <ButtonLink href="/projects/new">Nový projekt</ButtonLink> : undefined} />
       <QuickActions big={big} items={quick} />
+      {brief && <MorningBrief brief={brief} />}
       <div className="mb-6 grid gap-5 xl:grid-cols-3">
         <div className={cx("min-w-0", site ? "xl:col-span-2" : "hidden")}>
           {site && <SiteCard project={site} sites={active.slice(0, 8)} data={siteData} links={siteLinks}

@@ -36,7 +36,7 @@ const days = (n: number) => many(n, "deň", "dni", "dní");
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { project, team, membership, assigned, may, pages } = await loadProject(id);
+  const { project, team, membership, assigned, pages } = await loadProject(id);
   const org = `/organizations/${project.organization_id}`, base = `/projects/${id}`;
   const sees = new Set<string>(pages);
   // Výpadok jednej časti nesmie zhodiť celý prehľad, preto sa chýbajúca časť iba nezobrazí.

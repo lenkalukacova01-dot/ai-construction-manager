@@ -7,7 +7,7 @@ import { DiaryVoice } from "./diary-voice";
 import { cx } from "./ui";
 
 /** Nový denný záznam: hlasom alebo ručne, podľa situácie. Prepnutím sa rozpísaný text nestratí. */
-export function DiaryComposer({ projectId, voice, people }: { projectId: string; voice: VoiceInfo; people: { user_id: string; full_name: string }[] }) {
+export function DiaryComposer({ projectId, voice, people, phone }: { projectId: string; phone: { key: string; project: string }; voice: VoiceInfo; people: { user_id: string; full_name: string }[] }) {
   const [mode, setMode] = useState<"voice" | "manual">("manual");
   const tab = (m: typeof mode, label: string, Icon: typeof Mic) => (
     <button type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
@@ -23,7 +23,7 @@ export function DiaryComposer({ projectId, voice, people }: { projectId: string;
         {tab("manual", "Písať ručne", Keyboard)}
       </div>
       <div hidden={mode !== "voice"}><DiaryVoice projectId={projectId} info={voice} people={people} visible={mode === "voice"} /></div>
-      <div hidden={mode !== "manual"}><DiaryForm projectId={projectId} /></div>
+      <div hidden={mode !== "manual"}><DiaryForm projectId={projectId} phone={phone} /></div>
     </div>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowLeftRight, ClipboardCheck, CloudOff, Minus, Plus, RefreshCw, Search, X } from "lucide-react";
+import { ArrowLeftRight, ClipboardCheck, CloudOff, Minus, Plus, RefreshCw, Search, X } from "lucide-react";
 import { MaterialPicker, OperationForm } from "@/components/stock/operation-form";
 import { Scanner } from "@/components/stock/scanner";
+import { OfflineShell } from "@/components/offline-shell";
 import { Alert, Button, Field, Input, Select, cx } from "@/components/ui";
 import { allowedKinds, newId, parseQty, qrToken, qty, round4, stockAt } from "@/lib/stock-client";
 import { applyOperation, cacheForOffline, dropItem, dropSnapshot, loadQueue, loadSnapshot, postJson, putItem, saveSnapshot, sendItem, sendPhoto, withQueue, type QueueItem, type Snapshot } from "@/lib/scan-store";
@@ -202,16 +203,8 @@ export function ScanApp() {
   );
 }
 
-function Shell({ org, status, children }: { org?: string; status?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="min-h-dvh bg-slate-50 pb-10">
-      <header className="sticky top-0 z-10 flex items-center gap-2 bg-navy-900 px-3 py-2 text-white">
-        <a href="/stock" aria-label="Späť do skladu" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-white/10"><ArrowLeft size={22} /></a>
-        <div className="min-w-0 flex-1"><h1 className="font-bold leading-tight">Skenovať QR</h1>{org && <p className="truncate text-xs text-white/75">{org}</p>}</div>{status}
-      </header>
-      <main className="mx-auto max-w-xl px-3 pt-3">{children}</main>
-    </div>
-  );
+function Shell(p: { org?: string; status?: React.ReactNode; children: React.ReactNode }) {
+  return <OfflineShell title="Skenovať QR" back="/stock" backLabel="Späť do skladu" {...p} />;
 }
 function Panel({ title, close, children }: { title: string; close: () => void; children: React.ReactNode }) {
   return <section className="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm"><header className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{title}</h2><button type="button" aria-label="Zavrieť" onClick={close} className="grid h-11 w-11 place-items-center rounded-lg hover:bg-slate-100"><X size={22} /></button></header>{children}</section>;
