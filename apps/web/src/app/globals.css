@@ -39,6 +39,10 @@
   --color-amber-100: #fdeeb0;
   --color-amber-200: #f3dc8a;
 
+  /* Grafy: farby overené na farbosleposť a kontrast na povrchu karty */
+  --color-chart-1: #0a7fa8;
+  --color-chart-2: #f95704;
+
   --radius-lg: 0.75rem;
   --radius-xl: 1.25rem;
   --shadow-sm: 0 1px 2px rgb(60 45 25 / 0.05), 0 6px 20px -8px rgb(60 45 25 / 0.1);
@@ -62,6 +66,8 @@
     --color-slate-800: #e3e6ea;
     --color-slate-900: #f4f5f7;
     --color-navy-900: #0a0d11;
+    --color-chart-1: #2a9db0;
+    --color-chart-2: #f2691f;
     --color-accent-50: #3a2114;
     --color-accent-700: #ff9a5c;
     --color-ok-600: #6ee79b;
@@ -84,10 +90,12 @@
 }
 
 html { color-scheme: light; }
+html[data-theme="dark"] .dark-bar { fill: #29303b; }
 /* Tmavé logo by na tmavej hlavičke zaniklo. */
 html[data-theme="dark"] .dark-logo { background: #fff; padding: 2px 6px; }
-.auth-scene { background: radial-gradient(120% 70% at 30% 20%, #fffaf3, #f6e9d8 60%, #efdcc4); }
-html[data-theme="dark"] .auth-scene { background: radial-gradient(120% 70% at 30% 20%, #2b323d, #171c23 60%, #0f1318); }
+/* Horná polovica je jednofarebná: rovnaká farba je zapečená vo videu (design/make_video.py), inak by bolo vidno jeho okraj. */
+.auth-scene { background: linear-gradient(#fbf2e6 50%, #efdcc4); }
+html[data-theme="dark"] .auth-scene { background: linear-gradient(#20262f 50%, #0f1318); }
 body { @apply bg-slate-50 text-slate-900 antialiased; font-size: 15px; }
 @media (max-width: 640px) { body { font-size: 16px; } }
 

@@ -1,9 +1,10 @@
 """Nízkopolygónová izometrická stavba pre AI Construction Manager.
 
 Spustenie:  python -I scene.py site  <vystup.png> [šírka výška vzorky]
-            python -I scene.py icon:projects <vystup.png> [šírka výška vzorky]
+            python -I scene.py icon:projekty <vystup.png> [šírka výška vzorky]
             python -I scene.py glb <vystup.glb>      (stavba bez svetiel; fázy sú samostatné objekty)
             python -I scene.py blend <vystup.blend>
+            python -I scene.py anim <priecinok> [šírka výška vzorky]   (zábery pre video na prihlásenie)
 Etapy budovy: stage_1_zaklady, stage_2_skelet, stage_3_steny, stage_4_strecha.
 """
 import math
@@ -356,6 +357,324 @@ def icon_projects():
             crane(0, 0, 3.1, math.radians(34), 3.1, 1.0)
 
 
+
+def ball(x, y, z, r, m, sz=1.0):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=16, radius=r, location=(x, y, z))
+    o = bpy.context.object
+    o.scale = (1, 1, sz)
+    bpy.ops.object.shade_smooth()
+    return finish(o, m, 0)
+
+
+def disc(x, y, z, r, t, m, v=40, bevel=0.03):
+    """Kotúč postavený čelom dopredu (k -y)."""
+    bpy.ops.mesh.primitive_cylinder_add(vertices=v, radius=r, depth=t, location=(x, y, z), rotation=(math.pi / 2, 0, 0))
+    return finish(bpy.context.object, m, bevel)
+
+
+def ring(x, y, z, r, t, m, stand=True):
+    bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=t, major_segments=40, minor_segments=12, location=(x, y, z),
+                                     rotation=(math.pi / 2, 0, 0) if stand else (0, 0, 0))
+    bpy.ops.object.shade_smooth()
+    return finish(bpy.context.object, m, 0)
+
+
+def plate(points, y, t, m, bevel=0.05):
+    """Rovinný tvar z bodov (x, z) vytiahnutý do hĺbky t."""
+    n = len(points)
+    v = [(px, y - t / 2, pz) for px, pz in points] + [(px, y + t / 2, pz) for px, pz in points]
+    f = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(k, k + n, (k + 1) % n + n, (k + 1) % n) for k in range(n)]
+    me = bpy.data.meshes.new("tvar")
+    me.from_pydata(v, [], f)
+    me.update()
+    o = bpy.data.objects.new("tvar", me)
+    S.collection.objects.link(o)
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return finish(o, m, bevel)
+
+
+def check(x, y, z, s, m):
+    beam((x - 0.42 * s, y, z), (x - 0.1 * s, y, z - 0.34 * s), 0.17 * s, m)
+    beam((x - 0.14 * s, y, z - 0.36 * s), (x + 0.48 * s, y, z + 0.38 * s), 0.17 * s, m)
+
+
+def helmet(x, y, z, s=1.0):
+    with group("prilba", (x, y, z)) as g:
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=36, ring_count=20, radius=1, location=(0, 0, 0))
+        o = bpy.context.object
+        o.scale = (0.98, 1.12, 0.92)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        bm = o.modifiers.new("rez", "BOOLEAN")
+        bpy.ops.mesh.primitive_cube_add(size=4, location=(0, 0, -2))
+        cut = bpy.context.object
+        bm.object, bm.operation = cut, "DIFFERENCE"
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier="rez")
+        bpy.data.objects.remove(cut)
+        for p in o.data.polygons:
+            p.use_smooth = p.normal.z > -0.9
+        finish(o, ORANGE, 0)
+        cyl(0, -0.1, -0.03, 1.16, 0.1, ORANGE, 40).scale = (1, 1.16, 1)
+        for dx, w in ((0, 0.26), (-0.42, 0.13), (0.42, 0.13)):
+            for i in range(9):
+                a = math.radians(18 + i * 18)
+                r = 1 if dx == 0 else 0.9
+                box(dx, -math.cos(a) * 1.12 * r, math.sin(a) * 0.92 * r - 0.03, w, 0.36, 0.1, ORANGE_D if dx == 0 else ORANGE, 0.03)\
+                    .rotation_euler.x = math.pi / 2 - a
+        g.scale = (s, s, s)
+
+
+def person(x, y, m, s=1.0, hat=False):
+    with group("osoba", (x, y, 0.34)) as g:
+        cyl(0, 0, 0, 0.5, 0.95, m, 24, 0.34, 0.1)
+        ball(0, 0, 1.28, 0.36, mat("pokozka", "#F0C39A", 0.7))
+        if hat:
+            helmet(0, 0, 1.36, 0.38)
+        g.scale = (s, s, s)
+
+
+def paper(w=1.9, h=2.4, lines=4, z=0.42):
+    box(0, 0, z, w, 0.14, h, WALL, 0.05)
+    for i in range(lines):
+        box(-0.12 if i else -0.3, -0.09, z + h - 0.42 - i * 0.34, w * (0.62 if i else 0.4), 0.05, 0.1, ORANGE if i == 0 else CONC_D, 0.01)
+
+
+def coin(x, y, z, r=0.42, n=1):
+    for i in range(n):
+        cyl(x + (i % 2) * 0.03, y, z + i * 0.17, r, 0.15, mat("minca", "#F5B52E", 0.3, 0.4), 32, bevel=0.03)
+
+
+def gear(x, y, z, r, t, m, teeth=8):
+    disc(x, y, z, r, t, m)
+    for i in range(teeth):
+        a = 2 * math.pi * i / teeth
+        o = box(x + math.cos(a) * r, y, z + math.sin(a) * r - 0.16, 0.34, t, 0.32, m, 0.05)
+        o.rotation_euler.y = -a
+
+
+def qr(x, y, z, s, m=INK):
+    p = ["1110111", "1010101", "1110111", "0001010", "1110110", "1010011", "1110101"]
+    for r, row in enumerate(p):
+        for c, v in enumerate(row):
+            if v == "1":
+                box(x + (c - 3) * s, y, z + (3 - r) * s, s * 0.98, 0.05, s * 0.98, m, 0)
+
+
+def van():
+    with group("dodavka", (0, 0, 0.34)):
+        box(-0.3, 0, 0.32, 2.0, 1.15, 1.35, ORANGE, 0.12)
+        box(1.0, 0, 0.32, 0.8, 1.12, 0.78, ORANGE, 0.12)
+        plate([(0.62, 1.0), (1.25, 1.0), (0.75, 1.62), (0.62, 1.62)], 0, 1.06, GLASS, 0.03)
+        box(-0.35, -0.59, 0.72, 1.25, 0.05, 0.3, WALL, 0.01)
+        box(1.41, 0, 0.42, 0.05, 0.95, 0.14, INK, 0.01)
+        for wx in (-0.75, 0.9):
+            for s in (-0.55, 0.55):
+                disc(wx, s, 0.32, 0.33, 0.22, INK)
+                disc(wx, s * 1.03, 0.32, 0.15, 0.22, CONC, 20, 0)
+
+
+def i_dashboard():
+    box(0, 0, 0.42, 2.8, 0.16, 1.95, INK_L, 0.1)
+    for i, h in enumerate((0.55, 0.95, 0.7, 1.35)):
+        box(-0.9 + i * 0.6, -0.17, 0.62, 0.38, 0.22, h, ORANGE if i == 3 else WALL, 0.04)
+
+
+def i_chat():
+    for x, y, z, m, d in ((-0.35, 0.3, 1.25, INK_L, 1), (0.35, -0.35, 0.72, ORANGE, -1)):
+        box(x, y, z, 2.0, 0.42, 1.15, m, 0.2)
+        plate([(x + d * 0.35, z + 0.08), (x + d * 0.85, z + 0.08), (x + d * 0.8, z - 0.34)], y, 0.34, m)
+        for k in (-0.5, 0, 0.5):
+            ball(x + k, y - 0.22, z + 0.58, 0.13, WALL)
+
+
+def i_approvals():
+    box(0, 0, 0.42, 2.0, 0.2, 2.5, INK_L, 0.1)
+    box(0, -0.13, 0.55, 1.72, 0.08, 2.1, WALL, 0.03)
+    box(0, -0.14, 2.62, 0.8, 0.3, 0.3, ORANGE, 0.07)
+    for i in range(3):
+        check(-0.52, -0.22, 2.14 - i * 0.62, 0.5, ORANGE)
+        box(0.28, -0.19, 2.04 - i * 0.62, 0.8, 0.05, 0.14, CONC_D, 0.01)
+
+
+def i_ai():
+    def star(x, y, z, r, m):
+        pts = []
+        for i in range(8):
+            a = math.pi / 4 * i + math.pi / 2
+            q = r if i % 2 == 0 else r * 0.34
+            pts.append((x + math.cos(a) * q, z + math.sin(a) * q))
+        plate(pts, y, 0.42, m, 0.06)
+    star(-0.2, 0, 1.6, 1.25, ORANGE)
+    star(0.95, -0.25, 2.55, 0.5, CYAN)
+    star(0.95, -0.35, 0.95, 0.45, WALL)
+
+
+def i_attendance():
+    disc(0, 0, 1.72, 1.3, 0.34, ORANGE)
+    disc(0, -0.14, 1.72, 1.06, 0.2, WALL)
+    beam((0, -0.28, 1.72), (0, -0.28, 2.42), 0.13, INK)
+    beam((0, -0.28, 1.72), (0.5, -0.28, 1.45), 0.13, INK)
+    disc(0, -0.3, 1.72, 0.14, 0.14, ORANGE_D, 20)
+    for a in range(0, 360, 90):
+        box(math.cos(math.radians(a)) * 0.88, -0.26, 1.67 + math.sin(math.radians(a)) * 0.88, 0.12, 0.05, 0.12, INK_L, 0.01)
+
+
+def i_leave():
+    box(0, 0, 0.42, 2.4, 0.3, 2.1, WALL, 0.08)
+    box(0, -0.01, 2.0, 2.44, 0.34, 0.6, ORANGE, 0.08)
+    for x in (-0.65, 0.65):
+        cyl(x, -0.02, 2.45, 0.09, 0.42, INK, 14)
+    for r in range(3):
+        for c in range(4):
+            box(-0.78 + c * 0.52, -0.17, 1.5 - r * 0.43, 0.3, 0.06, 0.26, ORANGE if (r, c) in ((1, 1), (1, 2)) else CONC, 0.02)
+
+
+def i_employees():
+    helmet(0, 0, 0.72, 1.28)
+
+
+def i_invoices():
+    paper(2.0, 2.5, 5)
+    coin(0.95, -0.75, 0.34, 0.45, 4)
+    coin(0.2, -0.95, 0.34, 0.45, 2)
+
+
+def i_cash_flow():
+    for i, n in enumerate((2, 4, 7)):
+        coin(-1.0 + i * 0.95, -0.2, 0.34, 0.44, n)
+    with group("sipka", (0, 0.55, 0)):
+        for a, b in (((-1.25, 0, 1.0), (-0.4, 0, 1.6)), ((-0.4, 0, 1.6), (0.15, 0, 1.4)), ((0.15, 0, 1.4), (1.15, 0, 2.55))):
+            beam(a, b, 0.17, ORANGE)
+        plate([(0.75, 2.75), (1.42, 2.88), (1.3, 2.2)], 0, 0.2, ORANGE)
+
+
+def i_orders():
+    plate([(-0.95, 2.15), (1.3, 2.15), (1.05, 1.05), (-0.72, 1.05)], 0, 1.2, ORANGE, 0.08)
+    for k in range(4):
+        box(-0.55 + k * 0.47, -0.62, 1.2, 0.08, 0.06, 0.8, ORANGE_D, 0.01)
+    beam((-1.5, 0, 2.6), (-0.98, 0, 2.5), 0.13, INK)
+    beam((-0.98, 0, 2.55), (-0.62, 0, 0.8), 0.13, INK)
+    beam((-0.66, 0, 0.82), (1.05, 0, 0.82), 0.13, INK)
+    for x in (-0.45, 0.9):
+        for y in (-0.42, 0.42):
+            disc(x, y, 0.57, 0.22, 0.16, INK)
+    box(-0.25, 0, 1.7, 0.8, 0.8, 0.8, WOOD, 0.05)
+    box(0.62, 0, 1.7, 0.62, 0.7, 0.62, CONC, 0.05)
+
+
+def i_suppliers():
+    with group("auto", (0.1, 0, 0.24)) as g:
+        truck(0, 0)
+        g.scale = (1.2, 1.2, 1.2)
+
+
+def i_quality():
+    def sh(k):
+        return [(-1.05 * k, 1.75 + 0.85 * k), (0, 1.75 + 1.2 * k), (1.05 * k, 1.75 + 0.85 * k), (1.0 * k, 1.75 - 0.2 * k), (0.62 * k, 1.75 - 0.92 * k),
+                (0, 1.75 - 1.35 * k), (-0.62 * k, 1.75 - 0.92 * k), (-1.0 * k, 1.75 - 0.2 * k)]
+    plate(sh(1), 0, 0.4, ORANGE, 0.08)
+    plate(sh(0.8), -0.2, 0.1, WALL, 0.03)
+    check(0, -0.32, 1.78, 1.2, INK)
+
+
+def i_passports():
+    box(-0.35, 0.2, 0.34, 1.6, 1.3, 2.5, WALL, 0.05)
+    box(-0.35, 0.2, 2.84, 1.75, 1.45, 0.14, INK_L, 0.03)
+    for r in range(3):
+        for c in range(3):
+            box(-0.85 + c * 0.5, -0.46, 2.2 - r * 0.62, 0.3, 0.06, 0.38, GLASS, 0.01)
+    box(0.8, -0.75, 0.42, 1.35, 0.14, 1.35, ORANGE, 0.07)
+    box(0.8, -0.84, 0.52, 1.15, 0.06, 1.15, WALL, 0.02)
+    qr(0.8, -0.89, 1.02, 0.145)
+
+
+def i_stock():
+    for x in (-1.3, 1.3):
+        for y in (-0.5, 0.5):
+            box(x, y, 0.34, 0.12, 0.12, 2.6, INK_L, 0.01)
+    for z in (0.5, 1.4, 2.3):
+        box(0, 0, z, 2.75, 1.15, 0.1, ORANGE, 0.02)
+    for x, z, s, m in ((-0.8, 0.6, 0.7, WOOD), (0.05, 0.6, 0.6, CONC), (0.82, 0.6, 0.72, WOOD), (-0.7, 1.5, 0.62, CONC), (0.5, 1.5, 0.75, WOOD), (-0.4, 2.4, 0.7, WOOD), (0.62, 2.4, 0.55, BRICK)):
+        box(x, 0, z, s, 0.8, s * 0.95, m, 0.03)
+
+
+def i_scan():
+    box(0, 0, 0.42, 1.5, 0.22, 2.7, INK_L, 0.14)
+    box(0, -0.12, 0.62, 1.28, 0.06, 2.3, WALL, 0.05)
+    qr(0, -0.17, 1.68, 0.15)
+    box(0, -0.3, 1.72, 1.95, 0.08, 0.09, ORANGE, 0.02)
+
+
+def i_users():
+    person(-0.75, 0.45, INK_L, 0.95)
+    person(0.8, 0.4, WALL, 0.95)
+    person(0.05, -0.4, ORANGE, 1.12)
+
+
+def i_organization():
+    box(-0.45, 0.1, 0.34, 1.5, 1.4, 2.7, ORANGE, 0.05)
+    box(0.75, 0.0, 0.34, 1.0, 1.2, 1.6, WALL, 0.05)
+    for r in range(4):
+        for c in range(2):
+            box(-0.8 + c * 0.7, -0.61, 2.45 - r * 0.6, 0.4, 0.06, 0.34, WALL, 0.01)
+    for r in range(2):
+        box(0.75, -0.61, 1.35 - r * 0.5, 0.6, 0.06, 0.26, GLASS, 0.01)
+    box(-0.45, 0.1, 3.04, 1.62, 1.52, 0.12, INK_L, 0.03)
+
+
+def i_workflows():
+    beam((0, 0, 2.35), (0, 0, 1.55), 0.13, INK_L)
+    beam((-0.9, 0, 1.55), (0.9, 0, 1.55), 0.13, INK_L)
+    for x in (-0.9, 0.9):
+        beam((x, 0, 1.6), (x, 0, 0.9), 0.13, INK_L)
+        box(x, 0, 0.45, 0.95, 0.6, 0.75, WALL, 0.08)
+    box(0, 0, 2.05, 1.15, 0.65, 0.85, ORANGE, 0.09)
+    check(0, -0.36, 2.5, 0.6, WALL)
+    check(-0.9, -0.33, 0.84, 0.5, ORANGE)
+    check(0.9, -0.33, 0.84, 0.5, ORANGE)
+
+
+def i_ai_settings():
+    gear(0, 0, 1.72, 1.08, 0.42, ORANGE)
+    box(0, -0.2, 1.3, 0.86, 0.14, 0.86, INK, 0.06)
+    box(0, -0.29, 1.5, 0.46, 0.06, 0.46, CYAN, 0.04)
+
+
+def i_audit():
+    with group("zvitok", (-0.15, 0.15, 0)):
+        paper(1.9, 2.5, 5)
+    ring(0.7, -0.45, 1.05, 0.52, 0.1, ORANGE)
+    disc(0.7, -0.45, 1.05, 0.48, 0.05, GLASS, 32, 0)
+    beam((1.08, -0.45, 0.72), (1.45, -0.45, 0.4), 0.18, INK)
+
+
+ICONS = {   # meno súboru: (funkcia, natočenie čela ku kamere v stupňoch)
+    "dashboard": (i_dashboard, 24), "projekty": (icon_projects, None), "chat": (i_chat, 24), "caka-na-mna": (i_approvals, 24), "ai": (i_ai, 24),
+    "dochadzka": (i_attendance, 24), "nepritomnosti": (i_leave, 24), "zamestnanci": (i_employees, 62), "faktury": (i_invoices, 24),
+    "cash-flow": (i_cash_flow, 24), "objednavky": (i_orders, 16), "dodavatelia": (i_suppliers, 0), "kvalita": (i_quality, 24),
+    "pasy-budov": (i_passports, 12), "vozovy-park": (van, 0), "sklad": (i_stock, 16), "skenovat": (i_scan, 24), "pouzivatelia": (i_users, 24),
+    "firma": (i_organization, 12), "postupy": (i_workflows, 24), "nastavenie-ai": (i_ai_settings, 24), "audit": (i_audit, 24),
+}
+
+
+def icon(name):
+    global THICK
+    fn, turn = ICONS[name]
+    if turn is None:
+        return fn()
+    THICK = 1.25
+    with group("podstavec"):
+        cyl(0, 0, 0.12, 1.5, 0.22, INK, 56, bevel=0.08)
+    with group("ikona") as g:
+        fn()
+        g.rotation_euler.z = math.radians(turn)
+
+
 def light(loc, size, power, color, target=(0, 0, 1)):
     bpy.ops.object.light_add(type="AREA", location=loc)
     o = bpy.context.object
@@ -375,8 +694,8 @@ def camera(scale, target):
 
 
 if MODE.startswith("icon:"):
-    {"projects": icon_projects}[MODE[5:]]()
-    camera(7.0, (0.1, 0, 2.55))
+    icon(MODE[5:])
+    camera(*((7.0, (0.1, 0, 2.55)) if MODE[5:] == "projekty" else (4.35, (0, 0, 1.68))))
     k = 0.35
 else:
     site()
@@ -384,6 +703,35 @@ else:
     k = 1.0
 
 if MODE == "glb":
+    # Menej objektov = plynulejšie vykresľovanie: všetko v skupine sa spojí, samostatné ostanú iba etapy a otočné časti.
+    KEEP = ("stage_1_zaklady", "stage_2_skelet", "stage_3_steny", "stage_4_strecha", "zeriav", "zeriav_otoc", "macka", "nakladne_auto", "lesenie", "stavba")
+    groups = {}
+    for o in [o for o in bpy.data.objects if o.type == "MESH"]:
+        p = o.parent
+        while p.name not in KEEP:
+            p = p.parent
+        groups.setdefault(p.name, []).append(o)
+    bpy.context.view_layer.update()
+    for name, objs in groups.items():
+        p = bpy.data.objects[name]
+        for o in objs:
+            w = o.matrix_world.copy()
+            for m in [m for m in o.modifiers if m.type == "BEVEL"]:
+                m.segments = 1
+            o.parent = None
+            o.matrix_world = w
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in objs:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        bpy.ops.object.convert(target="MESH")
+        bpy.ops.object.join()
+        o = bpy.context.object
+        o.name = name + "_tvar"
+        o.parent = p
+        o.matrix_parent_inverse = p.matrix_world.inverted()
+    for o in [o for o in bpy.data.objects if o.type == "EMPTY" and o.name not in KEEP and not o.children]:
+        bpy.data.objects.remove(o)
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(filepath=OUT, export_apply=True, export_cameras=False, export_lights=False)
     sys.exit()
@@ -403,6 +751,20 @@ S.view_settings.view_transform = "Standard"  # presná oranžová značky
 S.view_settings.exposure = -0.4
 if MODE == "blend":
     bpy.ops.wm.save_as_mainfile(filepath=OUT)
+elif MODE == "anim":
+    # Slučka: žeriav sa kýva po sínusovke, preto stačí polovica záberov a druhá polovica je tá istá pospiatky.
+    N = 70
+    S.render.image_settings.file_format = "PNG"
+    S.render.image_settings.color_mode = "RGBA"
+    S.render.use_persistent_data = True
+    arm, trolley = bpy.data.objects["zeriav_otoc"], bpy.data.objects["macka"]
+    a0, x0 = arm.rotation_euler.z, trolley.location.x
+    for f in range(N + 1):
+        k = -math.cos(math.pi * f / N)
+        arm.rotation_euler.z = a0 + math.radians(17) * k
+        trolley.location.x = x0 + 0.55 * k
+        S.render.filepath = f"{OUT}/{f:03d}.png"
+        bpy.ops.render.render(write_still=True)
 else:
     S.render.image_settings.file_format = "PNG"
     S.render.image_settings.color_mode = "RGBA"

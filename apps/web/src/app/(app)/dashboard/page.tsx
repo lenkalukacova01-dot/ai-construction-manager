@@ -10,7 +10,15 @@ import type { CompanyOverview } from "@/lib/types-economy";
 import { Alert, Badge, Card, EmptyState, ButtonLink, PageHeader, cx } from "@/components/ui";
 import { MonthlyBars } from "@/components/monthly-bars";
 import { TaskList } from "@/components/task-list";
-import type { Task } from "@/lib/types-diary";
+import type { DiaryEntry, DiaryEntryDetail, Task } from "@/lib/types-diary";
+import type { CashFlow } from "@/lib/types-finance";
+import type { Schedule } from "@/lib/types-schedule";
+import { approves, isStorekeeper, moduleItems, type ModuleItem } from "@/lib/nav";
+import { CashFlowChart } from "@/components/cash-flow-chart";
+import { InvoiceBars, OverdueInvoices } from "@/components/invoice-bars";
+import { ModuleIcon } from "@/components/module-icon";
+import { QuickActions } from "@/components/quick-actions";
+import { SiteCard, type SiteData } from "@/components/site-card";
 import type { Operations } from "@/lib/types-ops";
 import { OperationsCards } from "@/components/operations-cards";
 
@@ -19,11 +27,24 @@ export const metadata: Metadata = { title: "Dashboard" };
 const ACTIVE = new Set(["in_progress", "handover"]);
 const OPEN = new Set(["preparation", "offer", "approved", "contracted", "ready", "in_progress", "suspended", "handover", "warranty_claim"]);
 
-function Kpi({ label, value, href, note }: { label: string; value: string; href: string; note?: string }) {
+const NO_SITE: SiteData & { canDiary: boolean } = { progress: null, overdue: 0, finish: null, diary: null, photo: null, canDiary: false };
+/** Údaje karty stavby. Čo používateľ nesmie vidieť alebo čo sa nepodarí načítať, na karte jednoducho chýba. */
+async function loadSite(id: string): Promise<typeof NO_SITE> {
+  const [schedule, diary] = await Promise.all([
+    api<Schedule>(`/projects/${id}/schedule`).catch(() => null),
+    api<DiaryEntry[]>(`/projects/${id}/diary`, { query: { limit: "1" } }).catch(() => null),
+  ]);
+  const last = diary?.[0] ?? null;
+  const detail = last ? await api<DiaryEntryDetail>(`/diary/${last.id}`).catch(() => null) : null;
+  return { progress: schedule?.progress_pct ?? null, overdue: schedule?.overdue ?? 0, finish: schedule?.project_finish ?? null,
+    diary: last, photo: detail?.photos.findLast((p) => p.url) ?? null, canDiary: diary !== null };
+}
+
+function Kpi({ label, value, href, note, icon }: { label: string; value: string; href: string; note?: string; icon?: string }) {
   return (
-    <Link href={href} className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm transition hover:border-accent-600">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
+    <Link href={href} className="flex min-w-0 flex-col rounded-xl border border-slate-200/70 bg-surface p-4 shadow-sm transition hover:border-accent-600">
+      <div className="flex items-start justify-between gap-2"><p className="text-sm text-slate-500">{label}</p>{icon && <span className="-mr-1 -mt-1 shrink-0"><ModuleIcon name={icon} size={52} /></span>}</div>
+      <p className="mt-auto pt-2 text-xl font-semibold tracking-tight tabular-nums text-slate-900 sm:text-2xl">{value}</p>
       {note && <p className="mt-1 text-xs text-slate-400">{note}</p>}
     </Link>
   );
@@ -36,19 +57,25 @@ const SCOPES: Record<string, { label: string; statuses: string[] }> = {
 };
 const neg = (v: string | null) => v !== null && v.trim().startsWith("-");
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ scope?: string }> }) {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ scope?: string; site?: string }> }) {
   const { me, membership } = await getActiveMembership();
   const orgId = membership.organization_id;
-  const scopeKey = (await searchParams).scope ?? "open";
+  const sp = await searchParams;
+  const scopeKey = sp.scope ?? "open";
   const scope = SCOPES[scopeKey] ?? SCOPES.open;
   const seesEconomy = canAny(membership, "controlling.read.all", "controlling.read.assigned");
   const qs = new URLSearchParams(scope.statuses.map((s) => ["status", s])).toString();
-  const [projects, members, economy, myTasks, ops] = await Promise.all([
+  const month = new Date().toISOString().slice(0, 7);
+  const monthStart = (back: number) => { const [y, m] = month.split("-").map(Number); return new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10); };
+  const [projects, members, economy, myTasks, ops, cash] = await Promise.all([
     api<Page<Project>>(`/organizations/${orgId}/projects`, { query: { limit: "200" } }),
     can(membership, "users.read") ? api<Member[]>(`/organizations/${orgId}/members`) : Promise.resolve(null),
     seesEconomy ? api<CompanyOverview>(`/organizations/${orgId}/dashboard/economics${qs ? "?" + qs : ""}`) : Promise.resolve(null),
     can(membership, "tasks.own") ? api<Task[]>(`/organizations/${orgId}/my-tasks`) : Promise.resolve(null),
     api<Operations>(`/organizations/${orgId}/dashboard/operations`),
+    // Graf je doplnok; jeho výpadok nesmie zhodiť dashboard.
+    canAny(membership, "invoice.read.all", "dashboard.finance.read")
+      ? api<CashFlow>(`/organizations/${orgId}/cash-flow`, { query: { date_from: monthStart(5), date_to: monthStart(0) } }).catch(() => null) : Promise.resolve(null),
   ]);
   const items = projects.items;
   const active = items.filter((p) => ACTIVE.has(p.status));
@@ -59,19 +86,56 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const contractTotal = sumMoney(eurWithValue.map((p) => p.contract_value as string));
   const byStatus = PROJECT_STATUSES.map((s) => ({ s, n: items.filter((p) => p.status === s).length })).filter((x) => x.n > 0);
   const max = Math.max(1, ...byStatus.map((x) => x.n));
+  const cashCurrency = cash?.rows.some((x) => x.currency === "EUR") ? "EUR" : cash?.rows[0]?.currency;
+
+  const site = active.find((p) => p.id === sp.site) ?? active[0] ?? null;
+  const siteData = site ? await loadSite(site.id) : NO_SITE;
+  const siteLinks = site ? [
+    ...(siteData.canDiary ? [{ href: `/projects/${site.id}/diary`, label: "Denník" }] : []),
+    { href: `/projects/${site.id}/tasks`, label: "Úlohy" },
+    ...(siteData.progress !== null ? [{ href: `/projects/${site.id}/schedule`, label: "Harmonogram" }] : []),
+  ] : [];
+
+  const modules = moduleItems(membership);
+  const pick = (href: string) => modules.find((m) => m.href === href) ?? null;
+  const big = isStorekeeper(membership) ? pick("/scan") : approves(membership) ? null : pick("/attendance");
+  const quick = ["/attendance", "/invoices", "/scan", "/stock", "/ai", "/leave", "/orders"].map(pick).filter((x) => x !== null && x.href !== big?.href).slice(0, 4) as ModuleItem[];
 
   return (
     <>
       <PageHeader title={`Dobrý deň${me.full_name ? ", " + me.full_name.split(" ")[0] : ""}`} subtitle={membership.organization_name}
         actions={can(membership, "project.create") ? <ButtonLink href="/projects/new">Nový projekt</ButtonLink> : undefined} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label="Aktívne stavby" value={String(active.length)} href="/projects?status=in_progress" note="Realizácia a odovzdávanie" />
-        <Kpi label="Rozpracované zákazky" value={String(open.length)} href="/projects" />
-        {withValue.length > 0 && (
-          <Kpi label="Zmluvná hodnota rozpracovaných" value={formatMoney(contractTotal)} href="/projects" note={`${eurWithValue.length} z ${open.length} zákaziek s cenou v EUR`} />
-        )}
-        {members && <Kpi label="Používatelia" value={String(members.filter((m) => m.status === "active").length)} href="/settings/users" note="aktívne členstvá" />}
+      <QuickActions big={big} items={quick} />
+      <div className="mb-6 grid gap-5 xl:grid-cols-3">
+        <div className={cx("min-w-0", site ? "xl:col-span-2" : "hidden")}>
+          {site && <SiteCard project={site} sites={active.slice(0, 8)} data={siteData} links={siteLinks}
+            hrefFor={(id) => `/dashboard?${new URLSearchParams({ ...(scopeKey !== "open" ? { scope: scopeKey } : {}), site: id })}`} />}
+        </div>
+        <div className={cx("grid grid-cols-1 gap-3 min-[340px]:grid-cols-2 lg:grid-cols-4 lg:gap-4", site ? "xl:grid-cols-2" : "xl:col-span-3")}>
+          <Kpi label="Aktívne stavby" value={String(active.length)} href="/projects?status=in_progress" note="Realizácia a odovzdávanie" icon="projekty" />
+          <Kpi label="Rozpracované zákazky" value={String(open.length)} href="/projects" note="vrátane ponúk a príprav" icon="postupy" />
+          {withValue.length > 0 && (
+            <Kpi label="Zmluvná hodnota" value={formatMoney(contractTotal)} href="/projects" note={`${eurWithValue.length} z ${open.length} zákaziek s cenou v EUR`} icon="cash-flow" />
+          )}
+          {members && <Kpi label="Používatelia" value={String(members.filter((m) => m.status === "active").length)} href="/settings/users" note="aktívne členstvá" icon="pouzivatelia" />}
+        </div>
       </div>
+
+      {(ops.invoices || cash) && (
+        <div className="mb-6 grid gap-5 lg:grid-cols-2">
+          {ops.invoices && ops.invoices.totals.length > 0 && (
+            <Card title={ops.invoices.company_wide ? "Neuhradené faktúry" : "Neuhradené faktúry vašich stavieb"} actions={<Link href="/invoices" className="text-sm font-medium text-accent-700 hover:underline">Faktúry</Link>}>
+              <div className="flex flex-col gap-6">{ops.invoices.totals.map((x) => <InvoiceBars key={x.currency} t={x} />)}</div>
+              <OverdueInvoices items={ops.invoices.overdue} />
+            </Card>
+          )}
+          {cash && cashCurrency && (
+            <Card title="Cash flow za 6 mesiacov" actions={<Link href="/cash-flow" className="text-sm font-medium text-accent-700 hover:underline">Podrobne</Link>}>
+              <CashFlowChart rows={cash.rows.filter((x) => x.currency === cashCurrency)} currency={cashCurrency} />
+            </Card>
+          )}
+        </div>
+      )}
 
       <OperationsCards ops={ops} />
 
@@ -110,7 +174,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <Card title={`Moje úlohy (${myTasks.length})`} className="mt-6"><TaskList tasks={myTasks} showProject /></Card>
       )}
       {economy && <EconomySection economy={economy} scopeKey={SCOPES[scopeKey] ? scopeKey : "open"} />}
-      <p className="mt-6 text-xs text-slate-400">Cash flow a faktúry sa zobrazia po spustení ďalších modulov.</p>
     </>
   );
 }
@@ -124,7 +187,7 @@ function EconomySection({ economy, scopeKey }: { economy: CompanyOverview; scope
         <h2 id="economy-h" className="text-lg font-bold text-slate-900">Ekonomika projektov</h2>
         <nav aria-label="Rozsah projektov" className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
           {Object.entries(SCOPES).map(([k, v]) => (
-            <Link key={k} href={k === "open" ? "/dashboard" : `/dashboard?scope=${k}`} aria-current={k === scopeKey ? "page" : undefined}
+            <Link key={k} scroll={false} href={k === "open" ? "/dashboard" : `/dashboard?scope=${k}`} aria-current={k === scopeKey ? "page" : undefined}
               className={cx("rounded-md px-3 py-1.5", k === scopeKey ? "bg-surface font-semibold shadow-sm" : "text-slate-600 hover:text-slate-900")}>{v.label}</Link>
           ))}
         </nav>

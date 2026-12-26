@@ -4,12 +4,10 @@ import { formatDate, formatMoney, formatNumber } from "@/lib/i18n";
 import type { Operations } from "@/lib/types-ops";
 import { Card } from "./ui";
 
-const late = (v: string) => Number(v) > 0; // iba na zvýraznenie, nie na výpočty
-
-function Row({ label, value, warn, note, sub }: { label: string; value: string; warn?: boolean; note?: string; sub?: boolean }) {
+function Row({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <dt className={`text-sm text-slate-600 ${sub ? "pl-4 text-xs" : ""}`}>{label}{note && <span className="ml-1 text-xs text-slate-400">{note}</span>}</dt>
+      <dt className="text-sm text-slate-600">{label}</dt>
       <dd className={`flex items-center gap-1 font-semibold tabular-nums ${warn ? "text-crit-600" : "text-slate-900"}`}>
         {warn && <AlertTriangle size={14} aria-label="upozornenie" />}{value}
       </dd>
@@ -25,37 +23,17 @@ export function OperationsCards({ ops }: { ops: Operations }) {
     || (invoices && invoices.drafts_to_approve > 0) || (hr && hr.leave_to_approve > 0);
   if (!invoices && !stock && !attendance && !diary && !hr) return null;
   return (
-    <div className="mb-6 grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
+    <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,18.5rem),1fr))] gap-5">
       {invoices && (
-        <Card title={invoices.company_wide ? "Faktúry a peniaze" : "Faktúry vašich stavieb"}
+        <Card title="Peniaze tento mesiac"
           actions={<Link href="/invoices" className="text-sm text-accent-700 hover:underline">Faktúry</Link>}>
           {invoices.totals.length === 0 ? <p className="text-sm text-slate-500">Žiadne otvorené faktúry ani úhrady v tomto mesiaci.</p> :
             invoices.totals.map((t) => (
               <dl key={t.currency} className="divide-y divide-slate-100">
-                <Row label="Pohľadávky" value={formatMoney(t.receivables_open, t.currency)} />
-                <Row sub label="z toho po splatnosti" value={formatMoney(t.receivables_overdue, t.currency)} warn={late(t.receivables_overdue)} />
-                <Row label="Záväzky" value={formatMoney(t.payables_open, t.currency)} />
-                <Row sub label="z toho po splatnosti" value={formatMoney(t.payables_overdue, t.currency)} warn={late(t.payables_overdue)} />
-                <Row label="Prijaté tento mesiac" value={formatMoney(t.income_month, t.currency)} />
-                <Row label="Zaplatené tento mesiac" value={formatMoney(t.expense_month, t.currency)} />
+                <Row label="Prijaté" value={formatMoney(t.income_month, t.currency)} />
+                <Row label="Zaplatené" value={formatMoney(t.expense_month, t.currency)} />
               </dl>
             ))}
-          {invoices.overdue.length > 0 && (
-            <div className="mt-3 border-t border-slate-200 pt-3">
-              <p className="mb-1 text-xs font-semibold uppercase text-slate-500">Najdlhšie po splatnosti</p>
-              <ul className="text-sm">
-                {invoices.overdue.map((i) => (
-                  <li key={i.id} className="flex justify-between gap-2 py-0.5">
-                    <Link href={`/invoices/${i.id}`} className="truncate text-accent-700 hover:underline">
-                      {i.direction === "issued" ? "↗" : "↘"} {i.partner_name} {i.number ? `· ${i.number}` : ""}
-                    </Link>
-                    <span className="whitespace-nowrap tabular-nums text-slate-600">{formatDate(i.due_date)} · {formatMoney(i.remaining, i.currency)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {invoices.company_wide && <p className="mt-3 text-sm"><Link href="/cash-flow" className="text-accent-700 hover:underline">Cash flow po mesiacoch →</Link></p>}
         </Card>
       )}
       {stock && (
@@ -86,7 +64,7 @@ export function OperationsCards({ ops }: { ops: Operations }) {
           </dl>
           {hr.absent_names.length > 0 && <p className="mt-2 text-sm text-slate-600">{hr.absent_names.join(", ")}{hr.absent_today > hr.absent_names.length ? " …" : ""}</p>}
           {hr.documents_expired !== null && (hr.documents_expired > 0 || (hr.documents_expiring ?? 0) > 0) && (
-            <p className="mt-2 text-sm"><Link href="/employees" className="text-accent-700 hover:underline">Zobraziť doklady →</Link></p>
+            <p className="mt-2 text-sm"><Link href="/employees" className="text-accent-700 hover:underline">Zobraziť doklady</Link></p>
           )}
         </Card>
       )}

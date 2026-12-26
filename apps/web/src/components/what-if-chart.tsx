@@ -7,7 +7,7 @@ const MONTHS = ["jan", "feb", "mar", "apr", "máj", "jún", "júl", "aug", "sep"
 const label = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(2, 4)}`;
 // Základ je kontext (sivá, prerušovaná), scenár je to, na čo sa pozeráme (modrá, plná). Rozlíšenie nie je iba farbou.
 const BASE = "#64748b";
-const SCENARIO = "#257de0";
+const SCENARIO = "var(--color-chart-1)";
 
 /** Hotovosť stavby na konci mesiaca: teraz a po zmene. Čísla slúžia iba na polohu bodov, sumy sa zobrazujú z API. */
 export function WhatIfCashChart({ months, currency }: { months: CashMonth[]; currency: string }) {

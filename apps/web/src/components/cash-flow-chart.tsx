@@ -3,10 +3,10 @@ import type { CashFlowRow } from "@/lib/types-finance";
 
 const MONTHS = ["jan", "feb", "mar", "apr", "máj", "jún", "júl", "aug", "sep", "okt", "nov", "dec"];
 const label = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(2, 4)}`;
-// Kategórie: príjmy = slot 1 (modrá), výdavky = slot 2 (oranžová). Očakávané = rovnaký odtieň so šrafovaním.
-const INCOME = "#257de0";
-const EXPENSE = "#f47230";
-const hatch = (c: string) => `repeating-linear-gradient(45deg, ${c} 0 2px, ${c}33 2px 6px)`;
+// Kategórie: príjmy = slot 1 (petrolejová), výdavky = slot 2 (oranžová). Očakávané = rovnaký odtieň so šrafovaním.
+const INCOME = "var(--color-chart-1)";
+const EXPENSE = "var(--color-chart-2)";
+const hatch = (c: string) => `repeating-linear-gradient(45deg, ${c} 0 2px, color-mix(in srgb, ${c} 20%, transparent) 2px 6px)`;
 
 /** Mesačné príjmy a výdavky (skutočné + očakávané), dva stĺpce na mesiac, tooltip a tabuľka ako alternatíva. */
 export function CashFlowChart({ rows, currency }: { rows: CashFlowRow[]; currency: string }) {
@@ -23,7 +23,7 @@ export function CashFlowChart({ rows, currency }: { rows: CashFlowRow[]; currenc
       <div className="mb-3 flex flex-wrap gap-4 text-xs text-slate-600">
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: INCOME }} />Príjmy</span>
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: EXPENSE }} />Výdavky</span>
-        <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm border border-slate-500" style={{ background: hatch("#64748b") }} />Očakávané (neuhradené faktúry)</span>
+        <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm border border-slate-500" style={{ background: hatch("var(--color-slate-500)") }} />Očakávané (neuhradené faktúry)</span>
       </div>
       <div className="relative h-56 border-b border-slate-300 pt-5" role="img" aria-label={`Príjmy a výdavky po mesiacoch v ${currency}`}>
         <span aria-hidden className="absolute left-0 top-0 text-[11px] text-slate-400">{formatMoney(String(max), currency)}</span>

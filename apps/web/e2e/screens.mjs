@@ -95,7 +95,55 @@ await worker.locator("header img[alt^='Logo ']").waitFor();
 await worker.goto(`${BASE}/settings/organization`);
 await worker.waitForURL("**/dashboard");
 
-// 3. Všetky hlavné stránky v oboch režimoch
+// 3. Spodná lišta, panel Viac a horné menu
+const nav = page.getByRole("navigation", { name: "Hlavné menu" });
+await page.goto(`${BASE}/dashboard`);
+for (const [label, path] of [["Projekty", "/projects"], ["Chat", "/chat"], ["Čaká na mňa", "/approvals"], ["Dashboard", "/dashboard"]]) {
+  const link = nav.getByRole("link", { name: label });
+  const size = await link.boundingBox();
+  assert.ok(size.width >= 48 && size.height >= 48, `${label}: dotyková plocha ${size.width}×${size.height}`);
+  await link.click();
+  await page.waitForURL(`**${path}`);
+  assert.equal(await link.getAttribute("aria-current"), "page");
+}
+await nav.getByRole("button", { name: "Viac" }).click();
+const sheet = page.getByRole("dialog", { name: "Všetky moduly" });
+await sheet.getByRole("link", { name: "Sklad", exact: true }).waitFor();
+await audit(page, "panel Viac");
+await shot(page, "viac-telefon");
+const vibrate = sheet.getByRole("checkbox", { name: "Jemné zavibrovanie pri ťuknutí" });
+await vibrate.uncheck();
+assert.equal(await page.evaluate(() => localStorage.getItem("acm-vibrate")), "0");
+await page.keyboard.press("Escape");
+await sheet.waitFor({ state: "hidden" });
+await nav.getByRole("button", { name: "Viac" }).click();
+await sheet.getByRole("link", { name: "Sklad", exact: true }).click();
+await page.waitForURL("**/stock");
+await sheet.waitFor({ state: "hidden" });
+await page.goto(`${BASE}/settings/organization`);
+
+const wide = await open("horné menu", desktop, null, state);
+await wide.goto(`${BASE}/dashboard`);
+assert.ok(!(await wide.locator("nav [aria-haspopup=dialog]").isVisible()), "spodná lišta na počítači nie je");
+const finance = wide.getByRole("button", { name: "Financie" });
+await finance.click();
+await audit(wide, "horné menu");
+await shot(wide, "menu-pocitac");
+await wide.keyboard.press("Escape");
+assert.equal(await finance.getAttribute("aria-expanded"), "false");
+await finance.click();
+await wide.getByRole("link", { name: "Cash flow" }).first().click();
+await wide.waitForURL("**/cash-flow");
+await wide.goto(`${BASE}/dashboard`);
+await wide.getByRole("link", { name: "Bytový dom Záhrady" }).first().click();
+await wide.getByRole("heading", { name: "Bytový dom Záhrady", level: 2 }).waitFor();
+
+// Bez obmedzenia pohybu sa na prihlásení prehrá slučka
+const motion = await (await browser.newContext({ viewport: phone, locale: "sk-SK" })).newPage();
+await motion.goto(`${BASE}/login`);
+await motion.waitForFunction(() => document.querySelector("video")?.currentTime > 0, null, { timeout: 15000 });
+
+// 4. Všetky hlavné stránky v oboch režimoch
 const views = [["telefón", phone], ["počítač", desktop]].flatMap(([n, v]) => ["light", "dark"].map((t) => [n, v, t]));
 await Promise.all(views.map(async ([n, v, t]) => {
   const p = await open(n, v, t, state);

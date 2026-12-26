@@ -13,7 +13,7 @@ export function FuelChart({ level, tank }: { level: FuelLevel; tank: string | nu
       <svg viewBox="0 0 640 185" className="w-full" role="img" aria-label={`Hladina paliva, posledná hodnota ${formatNumber(pts[pts.length - 1].l, 0)} litrov`}>
         <g transform="translate(36,5)">
           {[0, 0.5, 1].map((k) => <g key={k}><line x1="0" x2="600" y1={y(max * k)} y2={y(max * k)} stroke="var(--color-slate-200)" /><text x="-6" y={y(max * k) + 4} textAnchor="end" fontSize="11" fill="var(--color-slate-500)">{Math.round(max * k)}</text></g>)}
-          <polyline fill="none" stroke="#1e5eff" strokeWidth="2" strokeLinejoin="round" points={pts.map((p) => `${x(p.t).toFixed(1)},${y(p.l).toFixed(1)}`).join(" ")} />
+          <polyline fill="none" stroke="var(--color-chart-1)" strokeWidth="2" strokeLinejoin="round" points={pts.map((p) => `${x(p.t).toFixed(1)},${y(p.l).toFixed(1)}`).join(" ")} />
           <text x="0" y="178" fontSize="11" fill="var(--color-slate-500)">{formatDateTime(new Date(t0).toISOString())}</text><text x="600" y="178" fontSize="11" textAnchor="end" fill="var(--color-slate-500)">{formatDateTime(new Date(t1).toISOString())}</text>
         </g>
       </svg>
