@@ -11,13 +11,13 @@ import type { CompanyOverview } from "@/lib/types-economy";
 import { Alert, Badge, Card, EmptyState, ButtonLink, PageHeader, cx } from "@/components/ui";
 import { MonthlyBars } from "@/components/monthly-bars";
 import { TaskList } from "@/components/task-list";
-import type { DiaryEntry, DiaryEntryDetail, Task } from "@/lib/types-diary";
+import type { Task } from "@/lib/types-diary";
 import type { CashFlow } from "@/lib/types-finance";
-import type { Schedule } from "@/lib/types-schedule";
+import { loadSite } from "@/lib/site-data";
+import { Kpi } from "@/components/kpi";
 import { approves, isStorekeeper, moduleItems, type ModuleItem } from "@/lib/nav";
 import { CashFlowChart } from "@/components/cash-flow-chart";
 import { InvoiceBars, OverdueInvoices } from "@/components/invoice-bars";
-import { ModuleIcon } from "@/components/module-icon";
 import { QuickActions } from "@/components/quick-actions";
 import { SiteCard, type SiteData } from "@/components/site-card";
 import type { Operations } from "@/lib/types-ops";
@@ -27,29 +27,6 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 const ACTIVE = new Set(["in_progress", "handover"]);
 const OPEN = new Set(["preparation", "offer", "approved", "contracted", "ready", "in_progress", "suspended", "handover", "warranty_claim"]);
-
-const NO_SITE: SiteData & { canDiary: boolean } = { progress: null, overdue: 0, finish: null, diary: null, photo: null, canDiary: false };
-/** Údaje karty stavby. Čo používateľ nesmie vidieť alebo čo sa nepodarí načítať, na karte jednoducho chýba. */
-async function loadSite(id: string): Promise<typeof NO_SITE> {
-  const [schedule, diary] = await Promise.all([
-    api<Schedule>(`/projects/${id}/schedule`).catch(() => null),
-    api<DiaryEntry[]>(`/projects/${id}/diary`, { query: { limit: "1" } }).catch(() => null),
-  ]);
-  const last = diary?.[0] ?? null;
-  const detail = last ? await api<DiaryEntryDetail>(`/diary/${last.id}`).catch(() => null) : null;
-  return { progress: schedule?.progress_pct ?? null, overdue: schedule?.overdue ?? 0, finish: schedule?.project_finish ?? null,
-    diary: last, photo: detail?.photos.findLast((p) => p.url) ?? null, canDiary: diary !== null };
-}
-
-function Kpi({ label, value, href, note, icon }: { label: string; value: string; href: string; note?: string; icon?: string }) {
-  return (
-    <Link href={href} className="flex min-w-0 flex-col rounded-xl border border-slate-200/70 bg-surface p-4 shadow-sm transition hover:border-accent-600">
-      <div className="flex items-start justify-between gap-2"><p className="text-sm text-slate-500">{label}</p>{icon && <span className="-mr-1 -mt-1 shrink-0"><ModuleIcon name={icon} size={52} /></span>}</div>
-      <p className="mt-auto pt-2 text-xl font-semibold tracking-tight tabular-nums text-slate-900 sm:text-2xl">{value}</p>
-      {note && <p className="mt-1 text-xs text-slate-400">{note}</p>}
-    </Link>
-  );
-}
 
 const SCOPES: Record<string, { label: string; statuses: string[] }> = {
   open: { label: "Rozpracované", statuses: [...OPEN] },
@@ -90,9 +67,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const cashCurrency = cash?.rows.some((x) => x.currency === "EUR") ? "EUR" : cash?.rows[0]?.currency;
 
   const site = active.find((p) => p.id === sp.site) ?? active[0] ?? null;
-  const siteData = site ? await loadSite(site.id) : NO_SITE;
+  const info = site ? await loadSite(site.id) : null;
+  const siteData: SiteData = { progress: info?.schedule?.progress_pct ?? null, overdue: info?.schedule?.overdue ?? 0, finish: info?.schedule?.project_finish ?? null, diary: info?.diary ?? null, photo: info?.photo ?? null };
   const siteLinks = site ? [
-    ...(siteData.canDiary ? [{ href: `/projects/${site.id}/diary`, label: "Denník" }] : []),
+    ...(info?.canDiary ? [{ href: `/projects/${site.id}/diary`, label: "Denník" }] : []),
     { href: `/projects/${site.id}/tasks`, label: "Úlohy" },
     ...(siteData.progress !== null ? [{ href: `/projects/${site.id}/schedule`, label: "Harmonogram" }] : []),
   ] : [];

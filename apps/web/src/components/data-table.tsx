@@ -56,9 +56,9 @@ export function Stat({ label, value, note, tone }: { label: string; value: React
     </div>
   );
 }
-export function Dl({ items }: { items: [string, ReactNode][] }) {
+export function Dl({ items, one }: { items: [string, ReactNode][]; one?: boolean }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+    <dl className={cx("grid grid-cols-1 gap-x-6 gap-y-2 text-sm", !one && "sm:grid-cols-2")}>
       {items.map(([k, v]) => (
         <div key={k} className="flex justify-between gap-3 border-b border-slate-100 py-1.5">
           <dt className="text-slate-500">{k}</dt><dd className="text-right font-medium text-slate-800">{v ?? "—"}</dd>

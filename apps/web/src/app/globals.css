@@ -220,23 +220,25 @@ html[data-theme="dark"] .panel-bubble { border-color: color-mix(in oklab, var(--
 table:not(.fold) .row-toggle { display: none !important; }
 @media print, (min-width: 640px) { .row-toggle { display: none; } }
 
-/* Formulár hlavnej akcie (ActionCard): do 1279 px panel vysunutý zdola, inak obyčajná karta. */
+/* Formulár hlavnej akcie (ActionCard): do 1279 px panel vysunutý zdola. */
 .action-open { background: var(--color-accent-600); color: var(--color-on-accent); }
 .action-open ~ .action-open { background: var(--color-surface); color: var(--color-slate-900); border: 1px solid var(--color-slate-300); }
-@media (min-width: 80rem) {
-  .action-sheet { display: block; position: static; inset: auto; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; }
-}
+.action-sheet { position: fixed; padding: 0 0 env(safe-area-inset-bottom); overflow-y: auto; overscroll-behavior: contain; transition: translate 0.36s cubic-bezier(0.22, 1, 0.36, 1), display 0.36s allow-discrete, overlay 0.36s allow-discrete; }
+.action-sheet::backdrop { background: rgb(10 12 16 / 0.5); opacity: 0; transition: opacity 0.3s, display 0.36s allow-discrete, overlay 0.36s allow-discrete; }
+.action-sheet:popover-open::backdrop { opacity: 1; }
+@starting-style { .action-sheet:popover-open::backdrop { opacity: 0; } }
+html:has(.action-sheet:popover-open) { overflow: hidden; }
 @media (max-width: 79.99rem) {
-  .action-sheet {
-    position: fixed; inset: auto 0 0; width: 100%; max-width: 40rem; max-height: 90dvh; margin: 0 auto; padding: 0 0 env(safe-area-inset-bottom); overflow-y: auto; overscroll-behavior: contain;
-    border-radius: 1.75rem 1.75rem 0 0; translate: 0 100%;
-    transition: translate 0.36s cubic-bezier(0.22, 1, 0.36, 1), display 0.36s allow-discrete, overlay 0.36s allow-discrete;
-  }
-  .action-sheet:popover-open { translate: 0 0; }
-  .action-sheet::backdrop { background: rgb(10 12 16 / 0.5); opacity: 0; transition: opacity 0.3s, display 0.36s allow-discrete, overlay 0.36s allow-discrete; }
-  .action-sheet:popover-open::backdrop { opacity: 1; }
-  @starting-style { .action-sheet:popover-open { translate: 0 100%; } .action-sheet:popover-open::backdrop { opacity: 0; } }
-  html:has(.action-sheet:popover-open) { overflow: hidden; }
+  .action-sheet { inset: auto 0 0; width: 100%; max-width: 40rem; max-height: 90dvh; margin: 0 auto; border-radius: 1.75rem 1.75rem 0 0; }
+  .action-sheet:not(:popover-open) { translate: 0 100%; }
+  @starting-style { .action-sheet:popover-open { translate: 0 100%; } }
+}
+/* Na počítači sa zriedkavá úprava (.drawer) vysunie sprava, ostatné formuláre sú obyčajné karty na stránke. */
+@media (min-width: 80rem) {
+  .action-sheet.drawer { inset: 0 0 0 auto; width: 40rem; height: 100dvh; max-height: none; margin: 0; border-radius: 1.25rem 0 0 1.25rem; }
+  .action-sheet.drawer:not(:popover-open) { translate: 100% 0; }
+  @starting-style { .action-sheet.drawer:popover-open { translate: 100% 0; } }
+  .action-sheet:not(.drawer) { display: block; position: static; inset: auto; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; }
 }
 /* Odkazy v tabuľkách, zoznamoch a hlavičkách kariet: na telefóne väčšia plocha na ťuknutie bez zmeny vzhľadu. */
 @media (max-width: 63.99rem) {
