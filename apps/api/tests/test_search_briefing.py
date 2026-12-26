@@ -43,8 +43,8 @@ async def get(client, actor, path, expect=200, **params):
 @pytest.mark.asyncio
 async def test_search_respects_permissions(client):
     owner, other = Actor(unique_email("se-owner")), Actor(unique_email("se-other"))
-    oid = (await register(client, owner, 9500001))["id"]
-    foreign = (await register(client, other, 9500002))["id"]
+    oid = (await register(client, owner, 9731001))["id"]
+    foreign = (await register(client, other, 9731002))["id"]
     p = await new_project(client, owner, oid, "SE-1", site_address="Jarná 8, Košice")
     await new_project(client, owner, oid, "SE-2")
     await new_project(client, other, foreign, "SE-9", site_address="Jarná 9, Košice")
@@ -74,7 +74,7 @@ async def test_search_respects_permissions(client):
 @pytest.mark.asyncio
 async def test_briefing(client, monkeypatch):
     owner = Actor(unique_email("br-owner"))
-    oid = (await register(client, owner, 9500003))["id"]
+    oid = (await register(client, owner, 9731003))["id"]
     p = await new_project(client, owner, oid, "BR-1")
     worker = await invite_and_join(client, owner, oid, "employee", [p["id"]])
     r = await client.post(
