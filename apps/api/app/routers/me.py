@@ -16,13 +16,15 @@ async def me(conn: AsyncConnection = Depends(user_db)) -> Me:
     rows = await (await conn.execute(
         """
         SELECT o.id AS organization_id, o.name AS organization_name, o.logo_path,
+               coalesce(l.animation, 'zoom-out') AS logo_animation,
                array_agg(DISTINCT r.code ORDER BY r.code) AS roles,
                core.my_permissions(o.id) AS permissions
         FROM core.user_roles ur
         JOIN core.organizations o ON o.id = ur.organization_id
         JOIN core.roles r ON r.id = ur.role_id
+        LEFT JOIN core.organization_logos l ON l.organization_id = o.id
         WHERE ur.user_id = auth.uid() AND ur.status = 'active' AND ur.record_status = 'active'
-        GROUP BY o.id, o.name, o.logo_path ORDER BY o.name
+        GROUP BY o.id, o.name, o.logo_path, l.animation ORDER BY o.name
         """)).fetchall()
     # Firmy s povinným 2FA, kde relácia nie je overená druhým faktorom: bez rolí a oprávnení, iba aby UI vyzvalo na overenie.
     blocked = await (await conn.execute("SELECT organization_id, organization_name FROM core.my_mfa_blocked_orgs()")).fetchall()

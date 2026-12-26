@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 
 from ..deps import user_db
 from ..images import STAMP_MAX_UPLOAD, clean_stamp
-from ..schemas import Member, MemberUpdate, Organization, OrganizationCreate, OrganizationUpdate, Role
+from ..schemas import LogoSettings, Member, MemberUpdate, Organization, OrganizationCreate, OrganizationUpdate, Role
 from ..sqlutil import versioned_update
 
 router = APIRouter(tags=["Organizácie"])
@@ -145,6 +145,17 @@ async def upload_logo(org_id: UUID, file: UploadFile = File(...), conn: AsyncCon
     await conn.execute("UPDATE core.organizations SET logo_path = %s WHERE id = %s",
                        [f"db:{int(time.time())}", org_id])
     return await _get_org(conn, org_id)
+
+
+@router.patch("/organizations/{org_id}/logo", status_code=204, summary="Animácia loga pri načítaní")
+async def update_logo_settings(org_id: UUID, body: LogoSettings, conn: AsyncConnection = Depends(user_db)) -> Response:
+    await _require_settings(conn, org_id)
+    cur = await conn.execute(
+        "UPDATE core.organization_logos SET animation = %s, updated_at = now(), updated_by = auth.uid() WHERE organization_id = %s",
+        [body.animation.value, org_id])
+    if cur.rowcount == 0:
+        raise HTTPException(404, "Najprv nahrajte logo firmy.")
+    return Response(status_code=204)
 
 
 @router.delete("/organizations/{org_id}/logo", response_model=Organization, summary="Odstrániť logo firmy")

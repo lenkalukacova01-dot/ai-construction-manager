@@ -70,3 +70,30 @@ async def test_org_logo(client):
     assert (await client.get(f"{API}/organizations/{oid}/logo", headers=owner.headers)).status_code == 404
     r = await client.get(f"{API}/projects/{p['id']}/report", headers=owner.headers, params={"format": "pdf"})
     assert b"/Subtype /Image" not in r.content
+
+
+async def test_logo_animation(client):
+    owner = Actor(unique_email("anim-owner"))
+    oid = (await register(client, owner, 8901403))["id"]
+    p = await new_project(client, owner, oid, "LA-1")
+    foreman = await invite_and_join(client, owner, oid, "foreman", [p["id"]])
+    outsider = Actor(unique_email("anim-out"))
+    await register(client, outsider, 8901404, "Cudzia s.r.o.")
+
+    async def change(actor, value):
+        return (await client.patch(f"{API}/organizations/{oid}/logo", headers=actor.headers, json={"animation": value})).status_code
+
+    async def shown(actor):
+        me = (await client.get(f"{API}/me", headers=actor.headers)).json()
+        return next(m["logo_animation"] for m in me["memberships"] if m["organization_id"] == oid)
+
+    assert await change(owner, "bounce") == 404                      # bez loga niet čo nastaviť
+    assert await shown(owner) == "zoom-out"
+    assert (await put_logo(client, owner, oid, image("PNG"))).status_code == 200
+    assert await change(owner, "spin") == 422
+    assert await change(foreman, "none") == 403 and await change(outsider, "none") == 403
+    assert await change(owner, "bounce") == 204
+    assert await shown(foreman) == "bounce"
+    # Výmena loga voľbu animácie nezmení.
+    assert (await put_logo(client, owner, oid, image("PNG", (300, 200)))).status_code == 200
+    assert await shown(owner) == "bounce"
