@@ -38,7 +38,7 @@ export default async function DevicesPage() {
           <div className="flex flex-col gap-3 text-sm">
             <p>Adresa pre príjem polôh (HTTPS, metóda POST, telo JSON):</p><code className="break-all rounded bg-slate-100 p-2 text-xs">https://{host}/api/gps/ingest</code>
             <p>Hlavička: <code className="rounded bg-slate-100 px-1">Authorization: Bearer gps_…</code> s tokenom zariadenia alebo brány.</p>
-            <pre className="overflow-x-auto rounded bg-slate-100 p-2 text-xs">{`{"device_id": "350000000000011", "positions": [
+            <pre className="overflow-x-auto rounded max-sm:whitespace-pre-wrap max-sm:break-words bg-slate-100 p-2 text-xs">{`{"device_id": "350000000000011", "positions": [
   {"recorded_at": "2026-12-22T08:15:00Z", "lat": 48.1486, "lng": 17.1077,
    "speed_kmh": 52, "heading": 90, "ignition": true, "odometer_km": 125430.2, "fuel_liters": 41}
 ]}`}</pre>

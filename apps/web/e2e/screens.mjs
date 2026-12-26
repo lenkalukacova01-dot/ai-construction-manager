@@ -11,7 +11,7 @@ const SHOTS = process.env.SHOTS;
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const LOGO = process.env.LOGO ?? fileURLToPath(new URL("../public/icons/icon-192.png", import.meta.url));
 const PASSWORD = "Ukazka-heslo-2026";
-const PAGES = ["/diary", "/dashboard", "/projects", "/invoices", "/cash-flow", "/attendance", "/employees", "/stock", "/orders", "/suppliers", "/leave", "/fleet/vehicles", "/quality", "/approvals", "/settings/organization", "/settings/users", "/audit"];
+const PAGES = ["/diary", "/dashboard", "/projects", "/invoices", "/cash-flow", "/attendance", "/employees", "/stock", "/orders", "/suppliers", "/leave", "/fleet/vehicles", "/fleet/devices", "/quality", "/approvals", "/settings/organization", "/settings/users", "/audit"];
 const problems = [];
 
 const browser = await chromium.launch();

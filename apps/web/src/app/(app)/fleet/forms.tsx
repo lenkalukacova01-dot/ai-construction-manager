@@ -346,8 +346,8 @@ export function DeviceForm({ vehicles, d }: { vehicles: Option[]; d?: Device }) 
   return (
     <ResettingForm action={a.saveDevice} hidden={d ? { device_id: d.id, version: d.version } : undefined} submit={d ? "Uložiť" : "Pridať zariadenie"} keep={!!d} variant={d ? "secondary" : "primary"}>
       {(e) => <>
-        <Two><F e={e} f="external_id" label="IMEI / ID zariadenia" required maxLength={64} defaultValue={d?.external_id} /><F e={e} f="name" label="Názov" maxLength={100} defaultValue={d?.name ?? ""} /></Two>
-        <Two><Pick e={e} f="vehicle_id" label="Vozidlo" options={vehicles} empty="— nepriradené —" defaultValue={d?.vehicle_id ?? ""} /><Pick e={e} f="fuel_source" label="Zdroj údaja o palive" options={SOURCES} defaultValue={d?.fuel_source ?? "gps"} /></Two>
+        <div className="grid gap-3 sm:grid-cols-2"><F e={e} f="external_id" label="IMEI / ID zariadenia" required maxLength={64} defaultValue={d?.external_id} /><F e={e} f="name" label="Názov" maxLength={100} defaultValue={d?.name ?? ""} /></div>
+        <div className="grid gap-3 sm:grid-cols-2"><Pick e={e} f="vehicle_id" label="Vozidlo" options={vehicles} empty="— nepriradené —" defaultValue={d?.vehicle_id ?? ""} /><Pick e={e} f="fuel_source" label="Zdroj údaja o palive" options={SOURCES} defaultValue={d?.fuel_source ?? "gps"} /></div>
         {d && <Check name="is_active" label="Zariadenie je aktívne" defaultChecked={d.is_active} />}
       </>}
     </ResettingForm>
