@@ -3,12 +3,14 @@ import { useState } from "react";
 import { createMarkupShare, revokeMarkupShare } from "@/app/(app)/markup-actions";
 import { formatDateTime } from "@/lib/i18n";
 import type { MarkupShare, MarkupShareCreated } from "@/lib/types-markup";
+import { useDrawingPage } from "./drawing-file";
 import { Alert, Badge, Button, Field, Input, Select, Textarea } from "./ui";
 
 /** Zdieľanie výkresu so značkami: odkaz (aj pre sociálne siete cez systémové zdieľanie), e-mail na adresy a upozornenie kolegom. */
-export function MarkupSharePanel({ versionId, page, pageCount, members, shares: initial, canShare }: {
+export function MarkupSharePanel({ versionId, page: initialPage, pageCount, members, shares: initial, canShare }: {
   versionId: string; page: number; pageCount: number; members: { user_id: string; name: string }[]; shares: MarkupShare[]; canShare: boolean;
 }) {
+  const page = useDrawingPage(initialPage);
   const [shares, setShares] = useState(initial);
   const [created, setCreated] = useState<{ url: string; label: string; emailed: number; skipped: number } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -53,7 +55,8 @@ export function MarkupSharePanel({ versionId, page, pageCount, members, shares: 
   const enc = encodeURIComponent;
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-surface p-4 text-sm">
-      <h2 className="font-semibold">Zdieľať výkres so značkami</h2>
+      <h2 className="font-semibold">Poslať odkaz na výkres</h2>
+      <p className="text-xs text-slate-500">Príjemca otvorí výkres s nákresom bez prihlásenia a stiahne si ho ako PDF, JPG alebo PNG.</p>
       {msg && <Alert tone="crit">{msg}</Alert>}
       {created && (
         <div className="flex flex-col gap-2 rounded-lg border border-accent-600 bg-accent-50 p-3">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { apiPublicRaw } from "@/lib/api";
 import { formatDateTime } from "@/lib/i18n";
 import type { PublicMarkupShare } from "@/lib/types-markup";
+import { DrawingFile } from "@/components/drawing-file";
 import { KIND_LABEL } from "@/lib/types-markup";
 import { SharedDrawing } from "./shared-drawing";
 
@@ -62,6 +63,7 @@ export default async function SharedMarkupPage({ params, searchParams }: {
               ))}
             </nav>
           )}
+          <div className="mt-2"><DrawingFile base={`/share/markup/${token}/export`} page={page} pageCount={s.page_count} onePage={s.page !== null} /></div>
           <p className="mt-4 text-xs text-slate-500">Výkres je iba na nahliadnutie. Značky nie sú potvrdením statickej ani inej technickej správnosti.</p>
         </aside>
       </div>

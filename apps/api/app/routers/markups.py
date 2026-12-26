@@ -2,16 +2,18 @@
 import asyncio
 import io
 import json
+import re
 from datetime import date, datetime
 from typing import Literal
+from urllib.parse import quote
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException, Path, Response
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, HTTPException, Path, Query, Response
+from fastapi.responses import JSONResponse, StreamingResponse
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from .. import storage
+from .. import markup_export, storage
 from ..config import get_settings
 from ..deps import ANON_DB, USER_DB
 from ..schemas import StrictModel
@@ -527,6 +529,45 @@ async def revoke_share(share_id: UUID, conn: AsyncConnection = USER_DB) -> Share
     return Share(**s)
 
 
+# ------------------------------------------------------------ súbor s nákresom
+FORMATS = {"pdf": "application/pdf", "jpg": "image/jpeg", "png": "image/png"}
+Format = Literal["pdf", "jpg", "png"]
+PAGE = Query(None, ge=1, le=2000)
+
+
+def _file(data: bytes, mime: str, name: str) -> StreamingResponse:
+    """Posiela sa po častiach, veľký výkres by inak prekročil limit jednej odpovede servera."""
+    step = 256 * 1024
+    return StreamingResponse((data[i:i + step] for i in range(0, len(data), step)), media_type=mime, headers={
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}", "Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+
+
+def _export_name(title: str, version_no: int, page: int | None, ext: str) -> str:
+    base = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", title).strip()[:100] or "Výkres"
+    return f"{base} v{version_no}" + (f" strana {page}" if page else "") + f".{ext}"
+
+
+async def _export(blob: bytes, mime: str, markups: list[dict], fmt: str, page: int | None, resolved: bool, title: str,
+                  version_no: int) -> StreamingResponse:
+    count = await asyncio.to_thread(_page_count, blob, mime)
+    if fmt != "pdf":
+        page = page or 1
+    data = await asyncio.to_thread(markup_export.export, blob, mime in MAGIC, count, markups, fmt, page, resolved,
+                                   f"{title}, verzia {version_no}")
+    return _file(data, FORMATS[fmt], _export_name(title, version_no, page if count > 1 else None, fmt))
+
+
+@router.get("/document-versions/{version_id}/export", summary="Výkres s nákresom ako PDF, JPG alebo PNG; original = súbor bez nákresu")
+async def export_drawing(version_id: UUID, format: Format | Literal["original"] = "pdf", page: int | None = PAGE, resolved: bool = True,
+                         conn: AsyncConnection = USER_DB) -> StreamingResponse:
+    v = await _version(conn, version_id)
+    blob = await _bytes(v)
+    if format == "original":
+        return _file(blob, _mime(v), v["file_name"])
+    rows = await (await conn.execute(MARKUP_SELECT + " WHERE m.version_id = %s ORDER BY m.page, m.created_at", [version_id])).fetchall()
+    return await _export(blob, _mime(v), rows, format, page, resolved, v["title"], v["version_no"])
+
+
 # ------------------------------------------------------------ verejný pohľad cez odkaz
 TOKEN = Path(..., pattern=r"^[0-9a-f]{64}$")
 
@@ -560,3 +601,17 @@ async def public_page(token: str = TOKEN, page: int = Path(..., ge=1, le=2000), 
     mime = data["mime_type"] if data["mime_type"] in MAGIC else "application/pdf"
     return Response(content=await asyncio.to_thread(_render, blob, mime, page), media_type="image/png",
                     headers={"Cache-Control": "private, max-age=300", "X-Robots-Tag": "noindex"})
+
+
+@router.get("/public/markup-shares/{token}/export", summary="Zdieľaný výkres s nákresom ako PDF, JPG alebo PNG")
+async def public_export(token: str = TOKEN, format: Format = "pdf", page: int | None = PAGE,
+                        conn: AsyncConnection = ANON_DB) -> StreamingResponse:
+    data = await _shared(conn, token)
+    if data["page"]:
+        if page not in (None, data["page"]):
+            raise HTTPException(404, "Táto strana nie je zdieľaná.")
+        page = data["page"]
+    storage.ensure_configured()
+    blob = await asyncio.to_thread(storage.read_bytes, data["storage_key"], MAX_DRAWING_BYTES)
+    mime = data["mime_type"] if data["mime_type"] in MAGIC else "application/pdf"
+    return await _export(blob, mime, data["markups"], format, page, True, data["document"], data["version_no"])
