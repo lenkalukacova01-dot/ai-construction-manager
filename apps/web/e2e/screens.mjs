@@ -23,7 +23,7 @@ async function open(name, viewport, theme, state) {
   return page;
 }
 async function audit(page, label) {
-  await page.locator("[role=status][aria-label^=Načítavam]").waitFor({ state: "detached" });
+  await page.waitForFunction(() => !document.querySelector("[role=status][aria-label^=Načítavam]"));   // stavba má zástupný tvar aj v sebe
   await page.addScriptTag({ path: AXE });
   const found = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ["color-contrast", "label", "button-name", "link-name", "image-alt"] })).violations
     .flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html.slice(0, 140)} | ${n.any[0]?.message?.slice(0, 160) ?? ""}`)));
