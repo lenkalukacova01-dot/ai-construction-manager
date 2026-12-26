@@ -1,8 +1,13 @@
 """Logo firmy: nahratie iba správcom, prevod na bezpečné PNG, viditeľnosť iba pre členov, logo v PDF reportoch."""
 import io
+from contextlib import asynccontextmanager
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 from PIL import Image
+
+from app import deps
+from app.main import app
 
 from .conftest import Actor, unique_email
 from .test_core_flows import API, invite_and_join, new_project, register
@@ -97,3 +102,32 @@ async def test_logo_animation(client):
     # Výmena loga voľbu animácie nezmení.
     assert (await put_logo(client, owner, oid, image("PNG", (300, 200)))).status_code == 200
     assert await shown(owner) == "bounce"
+
+
+async def test_logo_saved_before_response(client, monkeypatch):
+    """Web hneď po nahratí loga ukladá animáciu, preto sa zmena musí potvrdiť v databáze ešte pred odpoveďou."""
+    owner = Actor(unique_email("logo-commit"))
+    oid = (await register(client, owner, 8901479))["id"]
+    events: list[str] = []
+    original = deps.user_transaction
+
+    @asynccontextmanager
+    async def recorded(*args):
+        async with original(*args) as conn:
+            yield conn
+        events.append("commit")
+
+    async def recorded_app(scope, receive, send):
+        async def recorded_send(message):
+            if message["type"] == "http.response.start":
+                events.append("response")
+            await send(message)
+        await app(scope, receive, recorded_send)
+
+    monkeypatch.setattr(deps, "user_transaction", recorded)
+    async with AsyncClient(transport=ASGITransport(app=recorded_app), base_url="http://test") as c:
+        assert (await put_logo(c, owner, oid, image("PNG", (60, 30)))).status_code == 200
+        r = await c.patch(f"{API}/organizations/{oid}/logo", headers=owner.headers, json={"animation": "bounce"})
+        assert r.status_code == 204, r.text
+        assert (await c.delete(f"{API}/organizations/{oid}/logo", headers=owner.headers)).status_code == 200
+    assert events == ["commit", "response"] * 3

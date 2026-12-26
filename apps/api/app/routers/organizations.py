@@ -130,8 +130,12 @@ async def _require_settings(conn: AsyncConnection, org_id: UUID) -> None:
         raise HTTPException(403, "Logo a pečiatku môže meniť iba správca firmy.")
 
 
+# Transakcia sa potvrdí ešte pred odpoveďou, lebo web hneď nadväzuje ďalšou požiadavkou (animácia, obnovenie hlavičky).
+SAVED_DB = Depends(user_db, scope="function")
+
+
 @router.put("/organizations/{org_id}/logo", response_model=Organization, summary="Nahrať logo firmy")
-async def upload_logo(org_id: UUID, file: UploadFile = File(...), conn: AsyncConnection = Depends(user_db)) -> Organization:
+async def upload_logo(org_id: UUID, file: UploadFile = File(...), conn: AsyncConnection = SAVED_DB) -> Organization:
     await _require_settings(conn, org_id)
     raw = await file.read(LOGO_MAX_UPLOAD + 1)
     if len(raw) > LOGO_MAX_UPLOAD:
@@ -148,7 +152,7 @@ async def upload_logo(org_id: UUID, file: UploadFile = File(...), conn: AsyncCon
 
 
 @router.patch("/organizations/{org_id}/logo", status_code=204, summary="Animácia loga pri načítaní")
-async def update_logo_settings(org_id: UUID, body: LogoSettings, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def update_logo_settings(org_id: UUID, body: LogoSettings, conn: AsyncConnection = SAVED_DB) -> Response:
     await _require_settings(conn, org_id)
     cur = await conn.execute(
         "UPDATE core.organization_logos SET animation = %s, updated_at = now(), updated_by = auth.uid() WHERE organization_id = %s",
@@ -159,7 +163,7 @@ async def update_logo_settings(org_id: UUID, body: LogoSettings, conn: AsyncConn
 
 
 @router.delete("/organizations/{org_id}/logo", response_model=Organization, summary="Odstrániť logo firmy")
-async def delete_logo(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Organization:
+async def delete_logo(org_id: UUID, conn: AsyncConnection = SAVED_DB) -> Organization:
     await _require_settings(conn, org_id)
     await conn.execute("DELETE FROM core.organization_logos WHERE organization_id = %s", [org_id])
     await conn.execute("UPDATE core.organizations SET logo_path = NULL WHERE id = %s", [org_id])
