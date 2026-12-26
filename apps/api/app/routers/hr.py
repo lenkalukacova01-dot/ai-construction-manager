@@ -8,13 +8,13 @@ from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 
 from .. import storage
 from ..config import get_settings as app_settings
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas_hr import (
     AbsenceRow,
     AbsenceSummary,
@@ -164,7 +164,7 @@ async def _balance(conn: AsyncConnection, employee_id: UUID, org_id: UUID, year:
 
 # ------------------------------------------------------------ personálna karta
 @router.get("/employees/{employee_id}/card", response_model=CardView, summary="Personálna karta zamestnanca")
-async def get_card(employee_id: UUID, conn: AsyncConnection = Depends(user_db)) -> CardView:
+async def get_card(employee_id: UUID, conn: AsyncConnection = USER_DB) -> CardView:
     org = await _employee_org(conn, employee_id)
     if not (await _has(conn, org, "hr.cards.read") or await _is_own(conn, employee_id)):
         raise HTTPException(403, "Personálnu kartu vidí iba HR a samotný zamestnanec.")
@@ -172,7 +172,7 @@ async def get_card(employee_id: UUID, conn: AsyncConnection = Depends(user_db)) 
 
 
 @router.put("/employees/{employee_id}/card", response_model=CardView, summary="Uložiť personálnu kartu")
-async def put_card(employee_id: UUID, body: CardIn, conn: AsyncConnection = Depends(user_db)) -> CardView:
+async def put_card(employee_id: UUID, body: CardIn, conn: AsyncConnection = USER_DB) -> CardView:
     org = await _employee_org(conn, employee_id)
     if not await _has(conn, org, "hr.cards.manage"):
         raise HTTPException(403, "Na správu personálnych kariet nemáte oprávnenie.")
@@ -196,7 +196,7 @@ async def put_card(employee_id: UUID, body: CardIn, conn: AsyncConnection = Depe
 # ------------------------------------------------------------ personálne doklady
 @router.get("/employees/{employee_id}/documents", response_model=DocumentsView, summary="Personálne doklady zamestnanca")
 async def list_documents(employee_id: UUID, include_archived: bool = False,
-                         conn: AsyncConnection = Depends(user_db)) -> DocumentsView:
+                         conn: AsyncConnection = USER_DB) -> DocumentsView:
     org = await _employee_org(conn, employee_id)
     if not (await _has(conn, org, "hr.documents.read") or await _is_own(conn, employee_id)):
         raise HTTPException(403, "Personálne doklady vidí iba HR a samotný zamestnanec.")
@@ -210,7 +210,7 @@ async def list_documents(employee_id: UUID, include_archived: bool = False,
 
 @router.post("/employees/{employee_id}/documents", response_model=EmployeeDocument, status_code=201,
              summary="Pridať personálny doklad")
-async def create_document(employee_id: UUID, body: DocumentIn, conn: AsyncConnection = Depends(user_db)) -> EmployeeDocument:
+async def create_document(employee_id: UUID, body: DocumentIn, conn: AsyncConnection = USER_DB) -> EmployeeDocument:
     org = await _employee_org(conn, employee_id)
     new_id = uuid4()
     await conn.execute(
@@ -222,7 +222,7 @@ async def create_document(employee_id: UUID, body: DocumentIn, conn: AsyncConnec
 
 
 @router.patch("/employee-documents/{doc_id}", response_model=EmployeeDocument, summary="Upraviť alebo archivovať doklad")
-async def update_document(doc_id: UUID, body: DocumentUpdate, conn: AsyncConnection = Depends(user_db)) -> EmployeeDocument:
+async def update_document(doc_id: UUID, body: DocumentUpdate, conn: AsyncConnection = USER_DB) -> EmployeeDocument:
     current = await _doc(conn, doc_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version", "archived"})
     if "doc_type" in changes:
@@ -253,7 +253,7 @@ async def _file(conn: AsyncConnection, file_id: UUID) -> dict:
 
 @router.post("/employee-documents/{doc_id}/files", response_model=FileUploadTicket, status_code=201,
              summary="Začať nahrávanie skenu dokladu")
-async def start_file_upload(doc_id: UUID, body: FileUploadStart, conn: AsyncConnection = Depends(user_db)) -> FileUploadTicket:
+async def start_file_upload(doc_id: UUID, body: FileUploadStart, conn: AsyncConnection = USER_DB) -> FileUploadTicket:
     storage.ensure_configured()
     s = app_settings()
     if body.size_bytes > s.hr_file_max_bytes:
@@ -267,7 +267,7 @@ async def start_file_upload(doc_id: UUID, body: FileUploadStart, conn: AsyncConn
 
 @router.post("/employee-document-files/{file_id}/complete", response_model=EmployeeDocument,
              summary="Dokončiť nahrávanie skenu (overí súbor v úložisku)")
-async def complete_file_upload(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> EmployeeDocument:
+async def complete_file_upload(file_id: UUID, conn: AsyncConnection = USER_DB) -> EmployeeDocument:
     storage.ensure_configured()
     f = await _file(conn, file_id)
     if f["status"] != "pending":
@@ -285,7 +285,7 @@ async def complete_file_upload(file_id: UUID, conn: AsyncConnection = Depends(us
 
 @router.get("/employee-document-files/{file_id}/download", response_model=DownloadLink,
             summary="Krátkodobý odkaz na sken (zapíše sa do auditu)")
-async def download_file(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> DownloadLink:
+async def download_file(file_id: UUID, conn: AsyncConnection = USER_DB) -> DownloadLink:
     storage.ensure_configured()
     f = await _file(conn, file_id)
     if f["status"] != "ready" or f["record_status"] != "active":
@@ -296,7 +296,7 @@ async def download_file(file_id: UUID, conn: AsyncConnection = Depends(user_db))
 
 
 @router.post("/employee-document-files/{file_id}/archive", response_model=EmployeeDocument, summary="Odstrániť sken z dokladu")
-async def archive_file(file_id: UUID, body: FileArchiveIn, conn: AsyncConnection = Depends(user_db)) -> EmployeeDocument:
+async def archive_file(file_id: UUID, body: FileArchiveIn, conn: AsyncConnection = USER_DB) -> EmployeeDocument:
     f = await _file(conn, file_id)
     await versioned_update(conn, ("workforce", "employee_document_files"), file_id, body.version, {"record_status": "archived"},
                            {"record_status"})
@@ -305,7 +305,7 @@ async def archive_file(file_id: UUID, body: FileArchiveIn, conn: AsyncConnection
 
 @router.get("/organizations/{org_id}/hr/expiring", response_model=list[EmployeeDocument],
             summary="Doklady s končiacou alebo skončenou platnosťou")
-async def expiring_documents(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[EmployeeDocument]:
+async def expiring_documents(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[EmployeeDocument]:
     await _org_member(conn, org_id)
     if not await _has(conn, org_id, "hr.documents.read"):
         raise HTTPException(403, "Prehľad dokladov vidí iba HR.")
@@ -318,14 +318,14 @@ async def expiring_documents(org_id: UUID, conn: AsyncConnection = Depends(user_
 
 # ------------------------------------------------------------ nastavenia a sviatky
 @router.get("/organizations/{org_id}/hr/settings", response_model=HrSettings, summary="Nastavenia HR")
-async def get_settings(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> HrSettings:
+async def get_settings(org_id: UUID, conn: AsyncConnection = USER_DB) -> HrSettings:
     await _org_member(conn, org_id)
     row = await (await conn.execute("SELECT workforce.warning_days(%s) AS w", [org_id])).fetchone()
     return HrSettings(expiry_warning_days=row["w"], can_manage=await _has(conn, org_id, "hr.settings.manage"))
 
 
 @router.put("/organizations/{org_id}/hr/settings", response_model=HrSettings, summary="Zmeniť nastavenia HR")
-async def put_settings(org_id: UUID, body: HrSettingsIn, conn: AsyncConnection = Depends(user_db)) -> HrSettings:
+async def put_settings(org_id: UUID, body: HrSettingsIn, conn: AsyncConnection = USER_DB) -> HrSettings:
     await _org_member(conn, org_id)
     if not await _has(conn, org_id, "hr.settings.manage"):
         raise HTTPException(403, "Na zmenu nastavení HR nemáte oprávnenie.")
@@ -338,7 +338,7 @@ async def put_settings(org_id: UUID, body: HrSettingsIn, conn: AsyncConnection =
 
 @router.get("/organizations/{org_id}/holidays", response_model=list[Holiday], summary="Firemný kalendár sviatkov")
 async def list_holidays(org_id: UUID, year: int = Query(..., ge=2000, le=2100),
-                        conn: AsyncConnection = Depends(user_db)) -> list[Holiday]:
+                        conn: AsyncConnection = USER_DB) -> list[Holiday]:
     await _org_member(conn, org_id)
     rows = await (await conn.execute(
         "SELECT id, day, name FROM workforce.holidays WHERE organization_id = %s AND extract(year FROM day) = %s ORDER BY day",
@@ -347,7 +347,7 @@ async def list_holidays(org_id: UUID, year: int = Query(..., ge=2000, le=2100),
 
 
 @router.post("/organizations/{org_id}/holidays", response_model=Holiday, status_code=201, summary="Pridať sviatok")
-async def add_holiday(org_id: UUID, body: HolidayIn, conn: AsyncConnection = Depends(user_db)) -> Holiday:
+async def add_holiday(org_id: UUID, body: HolidayIn, conn: AsyncConnection = USER_DB) -> Holiday:
     await _org_member(conn, org_id)
     row = await (await conn.execute(
         "INSERT INTO workforce.holidays (organization_id, day, name) VALUES (%s, %s, %s) RETURNING id, day, name",
@@ -356,7 +356,7 @@ async def add_holiday(org_id: UUID, body: HolidayIn, conn: AsyncConnection = Dep
 
 
 @router.delete("/holidays/{holiday_id}", status_code=204, summary="Zmazať sviatok")
-async def delete_holiday(holiday_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_holiday(holiday_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     cur = await conn.execute("DELETE FROM workforce.holidays WHERE id = %s", [holiday_id])
     if cur.rowcount == 0:
         raise HTTPException(404, "Sviatok neexistuje alebo naň nemáte oprávnenie.")
@@ -401,7 +401,7 @@ def slovak_days_off(year: int) -> list[tuple[date, str]]:
 @router.post("/organizations/{org_id}/holidays/suggest", response_model=list[Holiday],
              summary="Doplniť návrh štátnych sviatkov SR pre rok (existujúce dni ostanú)")
 async def suggest_holidays(org_id: UUID, year: int = Query(..., ge=2026, le=2100),
-                           conn: AsyncConnection = Depends(user_db)) -> list[Holiday]:
+                           conn: AsyncConnection = USER_DB) -> list[Holiday]:
     await _org_member(conn, org_id)
     if not await _has(conn, org_id, "hr.settings.manage"):
         raise HTTPException(403, "Na úpravu kalendára sviatkov nemáte oprávnenie.")
@@ -414,7 +414,7 @@ async def suggest_holidays(org_id: UUID, year: int = Query(..., ge=2026, le=2100
 # ------------------------------------------------------------ nárok na dovolenku
 @router.get("/employees/{employee_id}/leave-balance", response_model=Balance, summary="Nárok a čerpanie dovolenky")
 async def get_balance(employee_id: UUID, year: int = Query(..., ge=2000, le=2100),
-                      conn: AsyncConnection = Depends(user_db)) -> Balance:
+                      conn: AsyncConnection = USER_DB) -> Balance:
     org = await _employee_org(conn, employee_id)
     if not (await _is_own(conn, employee_id) or await _has(conn, org, "leave.read.all")
             or await _has(conn, org, "leave.balances.manage")):
@@ -423,7 +423,7 @@ async def get_balance(employee_id: UUID, year: int = Query(..., ge=2000, le=2100
 
 
 @router.put("/employees/{employee_id}/leave-balance", response_model=Balance, summary="Nastaviť nárok na dovolenku")
-async def put_balance(employee_id: UUID, body: BalanceIn, conn: AsyncConnection = Depends(user_db)) -> Balance:
+async def put_balance(employee_id: UUID, body: BalanceIn, conn: AsyncConnection = USER_DB) -> Balance:
     org = await _employee_org(conn, employee_id)
     if not await _has(conn, org, "leave.balances.manage"):
         raise HTTPException(403, "Na nastavenie nároku na dovolenku nemáte oprávnenie.")
@@ -439,7 +439,7 @@ async def put_balance(employee_id: UUID, body: BalanceIn, conn: AsyncConnection 
 @router.get("/organizations/{org_id}/leave-requests", response_model=list[LeaveRequest], summary="Žiadosti o neprítomnosť")
 async def list_leave(org_id: UUID, scope: str = Query("all", pattern="^(mine|approve|all)$"),
                      status: LeaveStatus | None = None, month: str | None = Query(None, pattern=MONTH),
-                     employee_id: UUID | None = None, conn: AsyncConnection = Depends(user_db)) -> list[LeaveRequest]:
+                     employee_id: UUID | None = None, conn: AsyncConnection = USER_DB) -> list[LeaveRequest]:
     await _org_member(conn, org_id)
     where, params = ["r.organization_id = %s"], [org_id]
     if scope == "mine":
@@ -466,7 +466,7 @@ async def list_leave(org_id: UUID, scope: str = Query("all", pattern="^(mine|app
 
 @router.post("/organizations/{org_id}/leave-requests", response_model=LeaveRequest, status_code=201,
              summary="Podať žiadosť o neprítomnosť")
-async def create_leave(org_id: UUID, body: LeaveIn, conn: AsyncConnection = Depends(user_db)) -> LeaveRequest:
+async def create_leave(org_id: UUID, body: LeaveIn, conn: AsyncConnection = USER_DB) -> LeaveRequest:
     await _org_member(conn, org_id)
     employee_id = body.employee_id
     if employee_id is None:
@@ -486,7 +486,7 @@ async def create_leave(org_id: UUID, body: LeaveIn, conn: AsyncConnection = Depe
 
 
 @router.patch("/leave-requests/{leave_id}", response_model=LeaveRequest, summary="Upraviť čakajúcu žiadosť")
-async def update_leave(leave_id: UUID, body: LeaveUpdate, conn: AsyncConnection = Depends(user_db)) -> LeaveRequest:
+async def update_leave(leave_id: UUID, body: LeaveUpdate, conn: AsyncConnection = USER_DB) -> LeaveRequest:
     current = await _leave(conn, leave_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for required in ("leave_type", "date_from", "date_to", "half_day"):
@@ -503,7 +503,7 @@ async def update_leave(leave_id: UUID, body: LeaveUpdate, conn: AsyncConnection 
 
 
 @router.post("/leave-requests/{leave_id}/cancel", response_model=LeaveRequest, summary="Zrušiť žiadosť")
-async def cancel_leave(leave_id: UUID, body: VersionIn, conn: AsyncConnection = Depends(user_db)) -> LeaveRequest:
+async def cancel_leave(leave_id: UUID, body: VersionIn, conn: AsyncConnection = USER_DB) -> LeaveRequest:
     current = await _leave(conn, leave_id)
     if not current.can_cancel:
         raise HTTPException(409 if current.status in (LeaveStatus.rejected, LeaveStatus.cancelled) else 403,
@@ -513,19 +513,19 @@ async def cancel_leave(leave_id: UUID, body: VersionIn, conn: AsyncConnection = 
 
 
 @router.post("/leave-requests/{leave_id}/decide", response_model=LeaveRequest, summary="Schváliť alebo zamietnuť žiadosť")
-async def decide_leave(leave_id: UUID, body: LeaveDecision, conn: AsyncConnection = Depends(user_db)) -> LeaveRequest:
+async def decide_leave(leave_id: UUID, body: LeaveDecision, conn: AsyncConnection = USER_DB) -> LeaveRequest:
     await conn.execute("SELECT workforce.decide_leave(%s, %s, %s)", [leave_id, body.approve, body.reason])
     return await _leave(conn, leave_id)
 
 
 @router.post("/leave-requests/{leave_id}/question", response_model=LeaveRequest, summary="Vyžiadať doplnenie žiadosti")
-async def ask_leave(leave_id: UUID, body: LeaveQuestion, conn: AsyncConnection = Depends(user_db)) -> LeaveRequest:
+async def ask_leave(leave_id: UUID, body: LeaveQuestion, conn: AsyncConnection = USER_DB) -> LeaveRequest:
     await conn.execute("SELECT workforce.ask_leave(%s, %s)", [leave_id, body.question])
     return await _leave(conn, leave_id)
 
 
 @router.post("/leave-requests/{leave_id}/answer", response_model=LeaveRequest, summary="Doplniť vlastnú žiadosť")
-async def answer_leave(leave_id: UUID, body: LeaveAnswer, conn: AsyncConnection = Depends(user_db)) -> LeaveRequest:
+async def answer_leave(leave_id: UUID, body: LeaveAnswer, conn: AsyncConnection = USER_DB) -> LeaveRequest:
     await conn.execute("SELECT workforce.answer_leave(%s, %s)", [leave_id, body.answer])
     return await _leave(conn, leave_id)
 
@@ -558,14 +558,14 @@ async def _absences(conn: AsyncConnection, org_id: UUID, month: str) -> AbsenceS
 @router.get("/organizations/{org_id}/leave/summary", response_model=AbsenceSummary,
             summary="Schválené neprítomnosti za mesiac (pracovné dni) pre mzdy")
 async def absence_summary(org_id: UUID, month: str = Query(..., pattern=MONTH),
-                          conn: AsyncConnection = Depends(user_db)) -> AbsenceSummary:
+                          conn: AsyncConnection = USER_DB) -> AbsenceSummary:
     await _org_member(conn, org_id)
     return await _absences(conn, org_id, month)
 
 
 @router.get("/organizations/{org_id}/leave/summary.csv", summary="Export neprítomností za mesiac do CSV")
 async def absence_summary_csv(org_id: UUID, month: str = Query(..., pattern=MONTH),
-                              conn: AsyncConnection = Depends(user_db)) -> Response:
+                              conn: AsyncConnection = USER_DB) -> Response:
     await _org_member(conn, org_id)
     s = await _absences(conn, org_id, month)
     out = io.StringIO()

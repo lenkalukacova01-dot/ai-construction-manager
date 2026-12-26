@@ -5,13 +5,13 @@ Príjemcovia sa určujú rovnakými funkciami oprávnení ako v aplikácii."""
 import hmac
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from psycopg import AsyncConnection
 
 from .. import mailer, push
 from ..config import get_settings
 from ..db import service_transaction
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 from .panel import delete_expired_photos
 from .workforce import _org_member
@@ -41,7 +41,7 @@ class RunResult(StrictModel):
 
 
 @router.get("/organizations/{org_id}/notification-prefs", response_model=NotificationPrefs, summary="Moje e-mailové upozornenia")
-async def get_prefs(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> NotificationPrefs:
+async def get_prefs(org_id: UUID, conn: AsyncConnection = USER_DB) -> NotificationPrefs:
     await _org_member(conn, org_id)
     row = await (await conn.execute(
         "SELECT email_leave, email_hr_expiry, email_purchase, email_quality, email_chat,"
@@ -51,7 +51,7 @@ async def get_prefs(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> N
 
 
 @router.put("/organizations/{org_id}/notification-prefs", response_model=NotificationPrefs, summary="Zmeniť moje upozornenia")
-async def put_prefs(org_id: UUID, body: NotificationPrefs, conn: AsyncConnection = Depends(user_db)) -> NotificationPrefs:
+async def put_prefs(org_id: UUID, body: NotificationPrefs, conn: AsyncConnection = USER_DB) -> NotificationPrefs:
     await _org_member(conn, org_id)
     await conn.execute(
         "INSERT INTO core.notification_prefs (organization_id, user_id, email_leave, email_hr_expiry, email_purchase,"

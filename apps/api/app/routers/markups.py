@@ -6,14 +6,14 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response
+from fastapi import APIRouter, HTTPException, Path, Response
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .. import storage
 from ..config import get_settings
-from ..deps import anon_db, user_db
+from ..deps import ANON_DB, USER_DB
 from ..schemas import StrictModel
 from ..schemas_quality import Severity
 
@@ -113,7 +113,7 @@ class Pages(BaseModel):
 
 
 @router.get("/document-versions/{version_id}/pages", response_model=Pages, summary="Počet strán výkresu")
-async def pages(version_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Pages:
+async def pages(version_id: UUID, conn: AsyncConnection = USER_DB) -> Pages:
     v = await _version(conn, version_id)
     n = await asyncio.to_thread(_page_count, await _bytes(v), _mime(v))
     return Pages(version_id=v["id"], document_id=v["document_id"], title=v["title"], version_no=v["version_no"], page_count=n,
@@ -125,7 +125,7 @@ def _png(data: bytes) -> Response:
 
 
 @router.get("/document-versions/{version_id}/pages/{page}", summary="Strana výkresu ako obrázok PNG")
-async def page_image(version_id: UUID, page: int = Path(..., ge=1, le=2000), conn: AsyncConnection = Depends(user_db)):
+async def page_image(version_id: UUID, page: int = Path(..., ge=1, le=2000), conn: AsyncConnection = USER_DB):
     v = await _version(conn, version_id)
     return _png(await asyncio.to_thread(_render, await _bytes(v), _mime(v), page))
 
@@ -239,14 +239,14 @@ async def _one(conn: AsyncConnection, markup_id: UUID) -> Markup:
 
 
 @router.get("/document-versions/{version_id}/markups", response_model=list[Markup], summary="Značky vo verzii výkresu")
-async def list_markups(version_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Markup]:
+async def list_markups(version_id: UUID, conn: AsyncConnection = USER_DB) -> list[Markup]:
     await _version(conn, version_id)
     rows = await (await conn.execute(MARKUP_SELECT + " WHERE m.version_id = %s ORDER BY m.page, m.created_at", [version_id])).fetchall()
     return [_markup(r) for r in rows]
 
 
 @router.post("/document-versions/{version_id}/markups", response_model=Markup, status_code=201, summary="Nová značka")
-async def create_markup(version_id: UUID, body: MarkupIn, conn: AsyncConnection = Depends(user_db)) -> Markup:
+async def create_markup(version_id: UUID, body: MarkupIn, conn: AsyncConnection = USER_DB) -> Markup:
     v = await _version(conn, version_id)
     new_id = uuid4()
     await conn.execute(
@@ -266,7 +266,7 @@ async def _editable(conn: AsyncConnection, markup_id: UUID) -> dict:
 
 
 @router.patch("/markups/{markup_id}", response_model=Markup, summary="Upraviť značku alebo ju označiť za vyriešenú")
-async def update_markup(markup_id: UUID, body: MarkupUpdate, conn: AsyncConnection = Depends(user_db)) -> Markup:
+async def update_markup(markup_id: UUID, body: MarkupUpdate, conn: AsyncConnection = USER_DB) -> Markup:
     m = await _editable(conn, markup_id)
     if body.version != m["version"]:
         raise HTTPException(409, "Značku medzitým zmenil niekto iný. Načítajte výkres znova.")
@@ -298,7 +298,7 @@ async def update_markup(markup_id: UUID, body: MarkupUpdate, conn: AsyncConnecti
 
 
 @router.delete("/markups/{markup_id}", status_code=204, summary="Zmazať značku")
-async def delete_markup(markup_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_markup(markup_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await _editable(conn, markup_id)
     cur = await conn.execute("DELETE FROM documents.markups WHERE id = %s", [markup_id])
     if cur.rowcount != 1:
@@ -320,7 +320,7 @@ class PhotoTicket(BaseModel):
 
 
 @router.post("/markups/{markup_id}/photo", response_model=PhotoTicket, status_code=201, summary="Začať nahrávanie fotky k značke")
-async def start_photo(markup_id: UUID, body: PhotoStart, conn: AsyncConnection = Depends(user_db)) -> PhotoTicket:
+async def start_photo(markup_id: UUID, body: PhotoStart, conn: AsyncConnection = USER_DB) -> PhotoTicket:
     storage.ensure_configured()
     m = await _editable(conn, markup_id)
     ext = "jpg" if body.mime_type == "image/jpeg" else "png"
@@ -334,7 +334,7 @@ async def start_photo(markup_id: UUID, body: PhotoStart, conn: AsyncConnection =
 
 
 @router.post("/markups/{markup_id}/photo/complete", response_model=Markup, summary="Dokončiť nahrávanie fotky (overí súbor)")
-async def complete_photo(markup_id: UUID, conn: AsyncConnection = Depends(user_db)):
+async def complete_photo(markup_id: UUID, conn: AsyncConnection = USER_DB):
     storage.ensure_configured()
     r = await (await conn.execute("SELECT photo_key, photo_mime, photo_size, photo_status FROM documents.markups WHERE id = %s",
                                   [markup_id])).fetchone()
@@ -361,7 +361,7 @@ class CarryIn(StrictModel):
 
 
 @router.post("/document-versions/{version_id}/markups/carry", summary="Preniesť značky zo staršej verzie do tejto")
-async def carry(version_id: UUID, body: CarryIn, conn: AsyncConnection = Depends(user_db)):
+async def carry(version_id: UUID, body: CarryIn, conn: AsyncConnection = USER_DB):
     v = await _version(conn, version_id)
     src = await (await conn.execute("SELECT id, document_id, version_no FROM documents.document_versions WHERE id = %s",
                                     [body.from_version_id])).fetchone()
@@ -408,7 +408,7 @@ def _where(m: dict, v: dict) -> str:
 
 
 @router.post("/markups/{markup_id}/issue", response_model=Markup, status_code=201, summary="Zapísať nedostatok zo značky")
-async def issue_from_markup(markup_id: UUID, body: IssueFromMarkup, conn: AsyncConnection = Depends(user_db)) -> Markup:
+async def issue_from_markup(markup_id: UUID, body: IssueFromMarkup, conn: AsyncConnection = USER_DB) -> Markup:
     from ..schemas_quality import IssueIn
     from .quality import create_issue
 
@@ -426,7 +426,7 @@ async def issue_from_markup(markup_id: UUID, body: IssueFromMarkup, conn: AsyncC
 
 
 @router.post("/markups/{markup_id}/task", response_model=Markup, status_code=201, summary="Zadať úlohu zo značky")
-async def task_from_markup(markup_id: UUID, body: TaskFromMarkup, conn: AsyncConnection = Depends(user_db)) -> Markup:
+async def task_from_markup(markup_id: UUID, body: TaskFromMarkup, conn: AsyncConnection = USER_DB) -> Markup:
     from ..schemas_diary import TaskCreate
     from .diary import create_task
 
@@ -502,7 +502,7 @@ FROM documents.markup_shares s JOIN documents.document_versions v ON v.id = s.ve
 
 @router.post("/document-versions/{version_id}/markup-shares", response_model=ShareCreated, status_code=201,
              summary="Zdieľať výkres so značkami (odkaz, e-mail, kolegovia)")
-async def create_share(version_id: UUID, body: ShareIn, conn: AsyncConnection = Depends(user_db)) -> ShareCreated:
+async def create_share(version_id: UUID, body: ShareIn, conn: AsyncConnection = USER_DB) -> ShareCreated:
     await _version(conn, version_id)
     row = await (await conn.execute("SELECT * FROM documents.create_markup_share(%s, %s, %s, %s, %s, %s, %s)",
                                     [version_id, body.page, body.label, body.valid_days, body.message, body.emails,
@@ -512,7 +512,7 @@ async def create_share(version_id: UUID, body: ShareIn, conn: AsyncConnection = 
 
 
 @router.get("/documents/{doc_id}/markup-shares", response_model=list[Share], summary="Zdieľacie odkazy výkresu")
-async def list_shares(doc_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Share]:
+async def list_shares(doc_id: UUID, conn: AsyncConnection = USER_DB) -> list[Share]:
     d = await (await conn.execute("SELECT id FROM documents.documents WHERE id = %s", [doc_id])).fetchone()
     if d is None:
         raise HTTPException(404, "Dokument neexistuje alebo k nemu nemáte prístup.")
@@ -521,7 +521,7 @@ async def list_shares(doc_id: UUID, conn: AsyncConnection = Depends(user_db)) ->
 
 
 @router.post("/markup-shares/{share_id}/revoke", response_model=Share, summary="Zrušiť zdieľací odkaz výkresu")
-async def revoke_share(share_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Share:
+async def revoke_share(share_id: UUID, conn: AsyncConnection = USER_DB) -> Share:
     await conn.execute("SELECT documents.revoke_markup_share(%s)", [share_id])
     s = await (await conn.execute(SHARE_SELECT + " WHERE s.id = %s", [share_id])).fetchone()
     return Share(**s)
@@ -537,7 +537,7 @@ async def _shared(conn: AsyncConnection, token: str) -> dict:
 
 
 @router.get("/public/markup-shares/{token}", summary="Výkres so značkami cez zdieľací odkaz")
-async def public_share(token: str = TOKEN, conn: AsyncConnection = Depends(anon_db)):
+async def public_share(token: str = TOKEN, conn: AsyncConnection = ANON_DB):
     data = await _shared(conn, token)
     key, mime = data.pop("storage_key"), data["mime_type"]
     storage.ensure_configured()
@@ -551,7 +551,7 @@ async def public_share(token: str = TOKEN, conn: AsyncConnection = Depends(anon_
 
 
 @router.get("/public/markup-shares/{token}/pages/{page}", summary="Strana zdieľaného výkresu (PNG)")
-async def public_page(token: str = TOKEN, page: int = Path(..., ge=1, le=2000), conn: AsyncConnection = Depends(anon_db)):
+async def public_page(token: str = TOKEN, page: int = Path(..., ge=1, le=2000), conn: AsyncConnection = ANON_DB):
     data = await _shared(conn, token)
     if data["page"] and page != data["page"]:
         raise HTTPException(404, "Táto strana nie je zdieľaná.")

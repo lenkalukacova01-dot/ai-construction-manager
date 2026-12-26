@@ -6,13 +6,13 @@ import re
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from .. import budget_io, storage
 from ..ai_documents import norm
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 from ..sqlutil import versioned_update
 from .budgets import insert_items
@@ -147,7 +147,7 @@ def _parse_budget(key: str, file_name: str) -> tuple[list, list[str]]:
 
 @router.get("/projects/{project_id}/setup/proposal", response_model=Proposal,
             summary="Návrh prípravy stavby z nahratých podkladov (nič nezapisuje)")
-async def proposal(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Proposal:
+async def proposal(project_id: UUID, conn: AsyncConnection = USER_DB) -> Proposal:
     p = await _project(conn, project_id)
     docs = await _documents(conn, project_id)
     cats: list[CategorySuggestion] = []
@@ -210,7 +210,7 @@ class ApplyResult(BaseModel):
 
 @router.post("/projects/{project_id}/setup/apply", response_model=ApplyResult,
              summary="Použiť vybrané návrhy (všetko alebo nič)")
-async def apply(project_id: UUID, body: ApplyBody, conn: AsyncConnection = Depends(user_db)) -> ApplyResult:
+async def apply(project_id: UUID, body: ApplyBody, conn: AsyncConnection = USER_DB) -> ApplyResult:
     await _project(conn, project_id)
     docs = {d["id"]: d for d in await _documents(conn, project_id)}
     for c in body.categories:

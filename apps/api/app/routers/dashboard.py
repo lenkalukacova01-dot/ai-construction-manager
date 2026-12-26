@@ -4,11 +4,11 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from psycopg import AsyncConnection
 from pydantic import BaseModel
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import ProjectStatus
 
 router = APIRouter(tags=["Dashboard"])
@@ -62,7 +62,7 @@ class CompanyOverview(BaseModel):
 
 @router.get("/organizations/{org_id}/dashboard/economics", response_model=CompanyOverview,
             summary="Ekonomika projektov firmy (iba projekty s prístupom k ekonomike)")
-async def company_economics(org_id: UUID, conn: AsyncConnection = Depends(user_db),
+async def company_economics(org_id: UUID, conn: AsyncConnection = USER_DB,
                             status: list[ProjectStatus] | None = Query(None),
                             month_to: date | None = Query(None, description="Posledný mesiac grafu (predvolene aktuálny)")
                             ) -> CompanyOverview:

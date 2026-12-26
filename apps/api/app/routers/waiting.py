@@ -6,11 +6,11 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from psycopg import AsyncConnection
 from pydantic import BaseModel
 
-from ..deps import user_db
+from ..deps import USER_DB
 from .workforce import _org_member
 
 router = APIRouter(tags=["Čaká na mňa"])
@@ -156,7 +156,7 @@ QUERIES: list[tuple[str, str, str]] = [
 
 
 @router.get("/organizations/{org_id}/waiting", response_model=Waiting, summary="Čaká na mňa: všetky schvaľovania a termíny")
-async def waiting(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Waiting:
+async def waiting(org_id: UUID, conn: AsyncConnection = USER_DB) -> Waiting:
     await _org_member(conn, org_id)
     groups = []
     for key, label, query in QUERIES:

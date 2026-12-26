@@ -3,10 +3,10 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response
 from psycopg import AsyncConnection
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schedule_calc import Act, Dep, compute
 from ..schemas_schedule import Activity, ActivityIn, ActivityUpdate, Dependency, DependencyIn, Phase, PhaseIn, PhaseUpdate, Schedule
 from ..sqlutil import versioned_update
@@ -74,13 +74,13 @@ async def _schedule(conn: AsyncConnection, project_id: UUID) -> Schedule:
 
 
 @router.get("/projects/{project_id}/schedule", response_model=Schedule, summary="Harmonogram s kritickou cestou")
-async def get_schedule(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Schedule:
+async def get_schedule(project_id: UUID, conn: AsyncConnection = USER_DB) -> Schedule:
     return await _schedule(conn, project_id)
 
 
 # ------------------------------------------------------------ etapy
 @router.post("/projects/{project_id}/schedule/phases", response_model=Phase, status_code=201, summary="Nová etapa")
-async def create_phase(project_id: UUID, body: PhaseIn, conn: AsyncConnection = Depends(user_db)) -> Phase:
+async def create_phase(project_id: UUID, body: PhaseIn, conn: AsyncConnection = USER_DB) -> Phase:
     p = await _project(conn, project_id)
     _manage(p)
     row = await (await conn.execute(
@@ -90,7 +90,7 @@ async def create_phase(project_id: UUID, body: PhaseIn, conn: AsyncConnection = 
 
 
 @router.patch("/schedule-phases/{phase_id}", response_model=Phase, summary="Upraviť etapu")
-async def update_phase(phase_id: UUID, body: PhaseUpdate, conn: AsyncConnection = Depends(user_db)) -> Phase:
+async def update_phase(phase_id: UUID, body: PhaseUpdate, conn: AsyncConnection = USER_DB) -> Phase:
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     if any(v is None for v in changes.values()):
         raise HTTPException(422, "Údaje etapy nemôžu byť prázdne.")
@@ -100,7 +100,7 @@ async def update_phase(phase_id: UUID, body: PhaseUpdate, conn: AsyncConnection 
 
 
 @router.delete("/schedule-phases/{phase_id}", status_code=204, summary="Zmazať etapu bez činností")
-async def delete_phase(phase_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_phase(phase_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     row = await (await conn.execute("SELECT project_id FROM schedule.phases WHERE id = %s", [phase_id])).fetchone()
     if row is None:
         raise HTTPException(404, "Etapa neexistuje alebo k nej nemáte prístup.")
@@ -121,7 +121,7 @@ async def _activity(conn: AsyncConnection, activity_id: UUID) -> dict:
 
 
 @router.post("/projects/{project_id}/schedule/activities", response_model=Schedule, status_code=201, summary="Nová činnosť")
-async def create_activity(project_id: UUID, body: ActivityIn, conn: AsyncConnection = Depends(user_db)) -> Schedule:
+async def create_activity(project_id: UUID, body: ActivityIn, conn: AsyncConnection = USER_DB) -> Schedule:
     p = await _project(conn, project_id)
     _manage(p)
     await conn.execute(
@@ -133,7 +133,7 @@ async def create_activity(project_id: UUID, body: ActivityIn, conn: AsyncConnect
 
 
 @router.patch("/schedule-activities/{activity_id}", response_model=Schedule, summary="Upraviť činnosť alebo zapísať plnenie")
-async def update_activity(activity_id: UUID, body: ActivityUpdate, conn: AsyncConnection = Depends(user_db)) -> Schedule:
+async def update_activity(activity_id: UUID, body: ActivityUpdate, conn: AsyncConnection = USER_DB) -> Schedule:
     a = await _activity(conn, activity_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for required in ("name", "start_date", "end_date", "progress_pct", "status", "is_milestone"):
@@ -146,7 +146,7 @@ async def update_activity(activity_id: UUID, body: ActivityUpdate, conn: AsyncCo
 
 
 @router.delete("/schedule-activities/{activity_id}", response_model=Schedule, summary="Zmazať činnosť")
-async def delete_activity(activity_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Schedule:
+async def delete_activity(activity_id: UUID, conn: AsyncConnection = USER_DB) -> Schedule:
     a = await _activity(conn, activity_id)
     cur = await conn.execute("DELETE FROM schedule.activities WHERE id = %s", [activity_id])
     if cur.rowcount != 1:
@@ -156,7 +156,7 @@ async def delete_activity(activity_id: UUID, conn: AsyncConnection = Depends(use
 
 # ------------------------------------------------------------ závislosti, základný plán, posun
 @router.post("/projects/{project_id}/schedule/dependencies", response_model=Schedule, status_code=201, summary="Nová závislosť")
-async def create_dependency(project_id: UUID, body: DependencyIn, conn: AsyncConnection = Depends(user_db)) -> Schedule:
+async def create_dependency(project_id: UUID, body: DependencyIn, conn: AsyncConnection = USER_DB) -> Schedule:
     p = await _project(conn, project_id)
     _manage(p)
     if body.predecessor_id == body.successor_id:
@@ -168,7 +168,7 @@ async def create_dependency(project_id: UUID, body: DependencyIn, conn: AsyncCon
 
 
 @router.delete("/schedule-dependencies/{dep_id}", response_model=Schedule, summary="Zmazať závislosť")
-async def delete_dependency(dep_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Schedule:
+async def delete_dependency(dep_id: UUID, conn: AsyncConnection = USER_DB) -> Schedule:
     row = await (await conn.execute("SELECT project_id FROM schedule.dependencies WHERE id = %s", [dep_id])).fetchone()
     if row is None:
         raise HTTPException(404, "Závislosť neexistuje alebo k nej nemáte prístup.")
@@ -179,7 +179,7 @@ async def delete_dependency(dep_id: UUID, conn: AsyncConnection = Depends(user_d
 
 
 @router.post("/projects/{project_id}/schedule/baseline", response_model=Schedule, summary="Uložiť základný plán")
-async def set_baseline(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Schedule:
+async def set_baseline(project_id: UUID, conn: AsyncConnection = USER_DB) -> Schedule:
     await _project(conn, project_id)
     await conn.execute("SELECT schedule.set_baseline(%s)", [project_id])
     return await _schedule(conn, project_id)
@@ -187,7 +187,7 @@ async def set_baseline(project_id: UUID, conn: AsyncConnection = Depends(user_db
 
 @router.post("/projects/{project_id}/schedule/reschedule", response_model=Schedule,
              summary="Posunúť činnosti, ktoré začínajú skôr, než dovoľujú závislosti")
-async def reschedule(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Schedule:
+async def reschedule(project_id: UUID, conn: AsyncConnection = USER_DB) -> Schedule:
     p = await _project(conn, project_id)
     _manage(p)
     # Zámok stavby: dva súbežné prepočty sa neprekryjú.

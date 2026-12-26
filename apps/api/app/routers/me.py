@@ -1,14 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from psycopg import AsyncConnection
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import Me, Membership
 
 router = APIRouter(tags=["Používateľ"])
 
 
 @router.get("/me", response_model=Me, summary="Prihlásený používateľ, jeho firmy, roly a oprávnenia")
-async def me(conn: AsyncConnection = Depends(user_db)) -> Me:
+async def me(conn: AsyncConnection = USER_DB) -> Me:
     user = await (await conn.execute(
         "SELECT id, email::text AS email, full_name FROM core.users WHERE id = auth.uid() AND is_active")).fetchone()
     if user is None:
@@ -37,5 +37,5 @@ async def me(conn: AsyncConnection = Depends(user_db)) -> Me:
 
 @router.post("/me/security-events/logout-all", status_code=204,
              summary="Zaznamenať odhlásenie zo všetkých zariadení (samotné zrušenie relácií vykoná Supabase Auth)")
-async def logout_all(conn: AsyncConnection = Depends(user_db)) -> None:
+async def logout_all(conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT core.log_security_event('logout_all_devices')")

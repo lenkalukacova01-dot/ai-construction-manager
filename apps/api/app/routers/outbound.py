@@ -10,14 +10,14 @@ from typing import Literal
 from urllib.parse import quote
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from psycopg import AsyncConnection
 from pydantic import BaseModel, EmailStr, Field, model_validator
 
 from .. import mailer, project_report
 from ..config import get_settings
-from ..deps import user_db
+from ..deps import USER_DB
 from ..invoice_pdf import _n
 from ..pin_share import _ascii, phone_e164
 from ..protocol_pdf import build_change_pdf, build_issue_pdf, build_timesheet_pdf
@@ -84,7 +84,7 @@ CONTACT_FIELDS = ("kind", "name", "company", "email", "phone", "note")
 
 
 @router.get("/organizations/{org_id}/contacts", response_model=Contacts, summary="Adresár: kontakty firmy alebo stavby")
-async def list_contacts(org_id: UUID, project_id: UUID | None = None, conn: AsyncConnection = Depends(user_db)) -> Contacts:
+async def list_contacts(org_id: UUID, project_id: UUID | None = None, conn: AsyncConnection = USER_DB) -> Contacts:
     await _org_member(conn, org_id)
     rows = await (
         await conn.execute(
@@ -98,7 +98,7 @@ async def list_contacts(org_id: UUID, project_id: UUID | None = None, conn: Asyn
 
 
 @router.post("/organizations/{org_id}/contacts", response_model=Contact, status_code=201, summary="Pridať kontakt")
-async def create_contact(org_id: UUID, body: ContactIn, conn: AsyncConnection = Depends(user_db)) -> Contact:
+async def create_contact(org_id: UUID, body: ContactIn, conn: AsyncConnection = USER_DB) -> Contact:
     await _org_member(conn, org_id)
     new_id = uuid4()
     await conn.execute(
@@ -117,7 +117,7 @@ async def _contact(conn: AsyncConnection, contact_id: UUID) -> Contact:
 
 
 @router.put("/contacts/{contact_id}", response_model=Contact, summary="Upraviť kontakt")
-async def update_contact(contact_id: UUID, body: ContactUpdate, conn: AsyncConnection = Depends(user_db)) -> Contact:
+async def update_contact(contact_id: UUID, body: ContactUpdate, conn: AsyncConnection = USER_DB) -> Contact:
     await versioned_update(
         conn, ("outbound", "contacts"), contact_id, body.version, {f: getattr(body, f) for f in CONTACT_FIELDS}, set(CONTACT_FIELDS)
     )
@@ -125,7 +125,7 @@ async def update_contact(contact_id: UUID, body: ContactUpdate, conn: AsyncConne
 
 
 @router.delete("/contacts/{contact_id}", status_code=204, summary="Zmazať kontakt")
-async def delete_contact(contact_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_contact(contact_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await _contact(conn, contact_id)
     if (await conn.execute("DELETE FROM outbound.contacts WHERE id = %s", [contact_id])).rowcount != 1:
         raise HTTPException(403, "Tento kontakt nemáte oprávnenie zmazať.")
@@ -513,7 +513,7 @@ async def _can_save(conn: AsyncConnection, kind: SubjectType, sid: UUID, org_id:
 
 @router.get("/send/{kind}/{subject_id}", response_model=SendOptions, summary="Pripraviť odoslanie: príjemcovia, text a história")
 async def send_options(
-    kind: SubjectType, subject_id: UUID, period: str | None = Query(None, pattern=PERIOD), conn: AsyncConnection = Depends(user_db)
+    kind: SubjectType, subject_id: UUID, period: str | None = Query(None, pattern=PERIOD), conn: AsyncConnection = USER_DB
 ) -> SendOptions:
     org_id, project_id, texts, recipients, render = await _subject(conn, kind, subject_id, period)
     hist = await (await conn.execute("SELECT * FROM outbound.history(%s, %s)", [kind.value, subject_id])).fetchall()
@@ -576,7 +576,7 @@ async def _save_contact(conn: AsyncConnection, kind: SubjectType, sid: UUID, org
 
 
 @router.post("/send/{kind}/{subject_id}", response_model=SendResult, summary="Poslať doklad, oznámenie alebo odkaz")
-async def send(kind: SubjectType, subject_id: UUID, body: SendIn, conn: AsyncConnection = Depends(user_db)) -> SendResult:
+async def send(kind: SubjectType, subject_id: UUID, body: SendIn, conn: AsyncConnection = USER_DB) -> SendResult:
     to = (body.to or "").strip() or None
     if body.channel == "email":
         if not to:

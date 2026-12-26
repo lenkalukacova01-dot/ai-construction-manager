@@ -2,12 +2,12 @@
 import re
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
 from psycopg import AsyncConnection, sql
 
 from .. import budget_io
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas_budget import (
     Budget,
     BudgetApprove,
@@ -69,27 +69,27 @@ def _require_draft(b: Budget) -> None:
 
 
 @router.get("/projects/{project_id}/budgets", response_model=list[Budget], summary="Verzie rozpočtu projektu")
-async def list_budgets(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Budget]:
+async def list_budgets(project_id: UUID, conn: AsyncConnection = USER_DB) -> list[Budget]:
     rows = await (await conn.execute(
         BUDGET_SELECT + " WHERE b.project_id = %s" + BUDGET_GROUP + " ORDER BY b.version_no DESC", [project_id])).fetchall()
     return [Budget(**r) for r in rows]
 
 
 @router.post("/projects/{project_id}/budgets", response_model=Budget, status_code=201, summary="Nová verzia rozpočtu")
-async def create_budget(project_id: UUID, body: BudgetCreate, conn: AsyncConnection = Depends(user_db)) -> Budget:
+async def create_budget(project_id: UUID, body: BudgetCreate, conn: AsyncConnection = USER_DB) -> Budget:
     row = await (await conn.execute("SELECT budgets.create_budget(%s, %s, %s) AS id",
                                     [project_id, body.name, body.copy_from_id])).fetchone()
     return await _budget(conn, row["id"])
 
 
 @router.get("/budgets/{budget_id}", response_model=BudgetDetail)
-async def get_budget(budget_id: UUID, conn: AsyncConnection = Depends(user_db)) -> BudgetDetail:
+async def get_budget(budget_id: UUID, conn: AsyncConnection = USER_DB) -> BudgetDetail:
     b = await _budget(conn, budget_id)
     return BudgetDetail(**b.model_dump(), items=[BudgetItem(**r) for r in await _items(conn, budget_id)])
 
 
 @router.patch("/budgets/{budget_id}", response_model=Budget)
-async def update_budget(budget_id: UUID, body: BudgetUpdate, conn: AsyncConnection = Depends(user_db)) -> Budget:
+async def update_budget(budget_id: UUID, body: BudgetUpdate, conn: AsyncConnection = USER_DB) -> Budget:
     b = await _budget(conn, budget_id)
     _require_draft(b)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
@@ -98,7 +98,7 @@ async def update_budget(budget_id: UUID, body: BudgetUpdate, conn: AsyncConnecti
 
 
 @router.delete("/budgets/{budget_id}", status_code=204, summary="Zmazať návrh rozpočtu")
-async def delete_budget(budget_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_budget(budget_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     b = await _budget(conn, budget_id)
     _require_draft(b)
     await _can_write(conn, b.project_id)
@@ -107,14 +107,14 @@ async def delete_budget(budget_id: UUID, conn: AsyncConnection = Depends(user_db
 
 
 @router.post("/budgets/{budget_id}/approve", response_model=Budget, summary="Schváliť rozpočet")
-async def approve_budget(budget_id: UUID, body: BudgetApprove, conn: AsyncConnection = Depends(user_db)) -> Budget:
+async def approve_budget(budget_id: UUID, body: BudgetApprove, conn: AsyncConnection = USER_DB) -> Budget:
     await conn.execute("SELECT budgets.approve_budget(%s, %s)", [budget_id, body.version])
     return await _budget(conn, budget_id)
 
 
 # --------------------------------------------------------------- položky
 @router.post("/budgets/{budget_id}/items", response_model=BudgetItem, status_code=201)
-async def create_item(budget_id: UUID, body: BudgetItemCreate, conn: AsyncConnection = Depends(user_db)) -> BudgetItem:
+async def create_item(budget_id: UUID, body: BudgetItemCreate, conn: AsyncConnection = USER_DB) -> BudgetItem:
     b = await _budget(conn, budget_id)
     _require_draft(b)
     await _can_write(conn, b.project_id)
@@ -134,7 +134,7 @@ async def create_item(budget_id: UUID, body: BudgetItemCreate, conn: AsyncConnec
 
 
 @router.patch("/budget-items/{item_id}", response_model=BudgetItem)
-async def update_item(item_id: UUID, body: BudgetItemUpdate, conn: AsyncConnection = Depends(user_db)) -> BudgetItem:
+async def update_item(item_id: UUID, body: BudgetItemUpdate, conn: AsyncConnection = USER_DB) -> BudgetItem:
     await _item(conn, item_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for key in ("code", "name", "unit", "quantity", "unit_cost", "unit_price", "cost_type", "position"):
@@ -145,7 +145,7 @@ async def update_item(item_id: UUID, body: BudgetItemUpdate, conn: AsyncConnecti
 
 
 @router.delete("/budget-items/{item_id}", status_code=204)
-async def delete_item(item_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_item(item_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     item = await _item(conn, item_id)
     b = await _budget(conn, item.budget_id)
     _require_draft(b)
@@ -173,7 +173,7 @@ async def insert_items(conn: AsyncConnection, budget_id: UUID, project_id: UUID,
              summary="Import položiek z CSV alebo XLSX (všetko alebo nič)")
 async def import_items(budget_id: UUID, file: UploadFile = File(...),
                        mode: str = Query("append", pattern="^(append|replace)$"),
-                       conn: AsyncConnection = Depends(user_db)):
+                       conn: AsyncConnection = USER_DB):
     b = await _budget(conn, budget_id)
     _require_draft(b)
     await _can_write(conn, b.project_id)
@@ -201,7 +201,7 @@ async def import_items(budget_id: UUID, file: UploadFile = File(...),
 
 @router.get("/budgets/{budget_id}/export", summary="Export rozpočtu do CSV alebo XLSX")
 async def export_items(budget_id: UUID, format: str = Query("xlsx", pattern="^(csv|xlsx)$"),
-                       conn: AsyncConnection = Depends(user_db)) -> Response:
+                       conn: AsyncConnection = USER_DB) -> Response:
     b = await _budget(conn, budget_id)
     items = await _items(conn, budget_id)
     base = re.sub(r"[^A-Za-z0-9_-]+", "-", f"rozpocet-v{b.version_no}").strip("-")

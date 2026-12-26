@@ -5,11 +5,11 @@ import json
 from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 
 router = APIRouter(tags=["Bezpečnosť a GDPR"])
@@ -26,17 +26,17 @@ class Session(BaseModel):
 
 
 @router.get("/me/sessions", response_model=list[Session], summary="Moje prihlásené zariadenia")
-async def sessions(conn: AsyncConnection = Depends(user_db)) -> list[Session]:
+async def sessions(conn: AsyncConnection = USER_DB) -> list[Session]:
     return [Session(**r) for r in await (await conn.execute("SELECT * FROM core.my_sessions()")).fetchall()]
 
 
 @router.delete("/me/sessions/{session_id}", status_code=204, summary="Odhlásiť iné zariadenie")
-async def revoke(session_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def revoke(session_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT core.revoke_session(%s)", [session_id])
 
 
 @router.get("/me/data-export", summary="Export mojich osobných údajov (JSON)")
-async def data_export(conn: AsyncConnection = Depends(user_db)) -> Response:
+async def data_export(conn: AsyncConnection = USER_DB) -> Response:
     row = await (await conn.execute(
         "SELECT (core.export_my_data() || jsonb_build_object('fleet', fleet.export_my_data()))::text AS j")).fetchone()
     await conn.execute("SELECT core.log_security_event('personal_data_export')")
@@ -64,7 +64,7 @@ class OrgSecurityIn(StrictModel):
 
 
 @router.get("/organizations/{org_id}/security", response_model=OrgSecurity, summary="Zabezpečenie firmy: 2FA a lehoty uchovávania")
-async def org_security(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> OrgSecurity:
+async def org_security(org_id: UUID, conn: AsyncConnection = USER_DB) -> OrgSecurity:
     s = await (await conn.execute(
         "SELECT mfa_required_for_all, audit_retention_months, ai_history_months, auto_index_documents,"
         " core.has_permission(organization_id, 'org.settings.manage') AS can_manage,"
@@ -84,7 +84,7 @@ async def org_security(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 
 @router.patch("/organizations/{org_id}/security", response_model=OrgSecurity, summary="Zmeniť zabezpečenie firmy")
-async def update_org_security(org_id: UUID, body: OrgSecurityIn, conn: AsyncConnection = Depends(user_db)) -> OrgSecurity:
+async def update_org_security(org_id: UUID, body: OrgSecurityIn, conn: AsyncConnection = USER_DB) -> OrgSecurity:
     changes = body.model_dump(exclude_none=True)
     if not changes:
         raise HTTPException(422, "Neboli zadané žiadne zmeny.")

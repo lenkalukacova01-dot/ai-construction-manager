@@ -1,16 +1,16 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from psycopg import AsyncConnection
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import AuditEntry, Page
 
 router = APIRouter(tags=["Audit"])
 
 
 @router.get("/organizations/{org_id}/audit-logs", response_model=Page[AuditEntry], summary="Auditný záznam firmy")
-async def list_audit(org_id: UUID, conn: AsyncConnection = Depends(user_db),
+async def list_audit(org_id: UUID, conn: AsyncConnection = USER_DB,
                      table: str | None = Query(None, pattern=r"^[a-z_]{2,63}$"),
                      record_id: str | None = Query(None, max_length=64),
                      limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0)) -> Page[AuditEntry]:

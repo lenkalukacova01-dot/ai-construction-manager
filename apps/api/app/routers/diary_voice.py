@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field, StringConstraints
@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from .. import ai_providers
 from .. import diary_voice as dv
 from ..ai_documents import parse_model_json
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 from ..schemas_diary import AddendumCreate, DiaryCreate, DiaryFields, DiaryUpdate, TaskCreate, TaskPriority, Weather
 from .ai import _log, _settings_row
@@ -141,7 +141,7 @@ async def _target(conn: AsyncConnection, project_id: UUID, day: date) -> Target:
 
 
 @router.get("/projects/{project_id}/diary/voice", response_model=VoiceInfo, summary="Možnosti diktovania denníka")
-async def voice_info(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> VoiceInfo:
+async def voice_info(project_id: UUID, conn: AsyncConnection = USER_DB) -> VoiceInfo:
     org = await _access(conn, project_id)
     _, p = await _ai(conn, org)
     row = await (await conn.execute("SELECT core.has_project_permission(%s, 'tasks.manage') AS ok", [project_id])).fetchone()
@@ -150,14 +150,14 @@ async def voice_info(project_id: UUID, conn: AsyncConnection = Depends(user_db))
 
 
 @router.get("/projects/{project_id}/diary/voice/target", response_model=Target, summary="Kam sa diktát za daný deň zapíše")
-async def voice_target(project_id: UUID, day: date, conn: AsyncConnection = Depends(user_db)) -> Target:
+async def voice_target(project_id: UUID, day: date, conn: AsyncConnection = USER_DB) -> Target:
     await _access(conn, project_id)
     return await _target(conn, project_id, day)
 
 
 @router.post("/projects/{project_id}/diary/voice/transcribe", response_model=Transcript, summary="Prepísať nahrávku na text")
 async def transcribe(project_id: UUID, language: Language = Form("sk"), file: UploadFile = File(...),
-                     conn: AsyncConnection = Depends(user_db)):
+                     conn: AsyncConnection = USER_DB):
     org = await _access(conn, project_id)
     s, p = await _ai(conn, org)
     if p is None or not ai_providers.can_transcribe(p.code):
@@ -184,7 +184,7 @@ async def transcribe(project_id: UUID, language: Language = Form("sk"), file: Up
 
 
 @router.post("/projects/{project_id}/diary/voice/propose", response_model=Proposal, summary="Pripraviť návrh zápisu z diktátu")
-async def propose(project_id: UUID, body: ProposeIn, conn: AsyncConnection = Depends(user_db)):
+async def propose(project_id: UUID, body: ProposeIn, conn: AsyncConnection = USER_DB):
     org = await _access(conn, project_id)
     s, p = await _ai(conn, org)
     failure: str | None = None
@@ -238,7 +238,7 @@ def _material_title(m: MaterialIn) -> str:
 
 @router.post("/projects/{project_id}/diary/voice/save", response_model=Saved, status_code=201,
              summary="Zapísať potvrdený návrh do denníka a úloh")
-async def save(project_id: UUID, body: SaveIn, conn: AsyncConnection = Depends(user_db)) -> Saved:
+async def save(project_id: UUID, body: SaveIn, conn: AsyncConnection = USER_DB) -> Saved:
     await _access(conn, project_id)
     target = await _target(conn, project_id, body.entry_date)
     if target.mode != body.mode or (body.mode == "append" and target.version != body.version):

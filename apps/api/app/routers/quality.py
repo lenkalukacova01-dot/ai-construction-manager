@@ -6,13 +6,13 @@ iba cez quality.injury_details() (stĺpce nie sú v SELECT grante)."""
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 
 from .. import storage
 from ..config import get_settings
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas_quality import (
     Attachment,
     Attendee,
@@ -109,7 +109,7 @@ async def _me(conn: AsyncConnection) -> UUID:
 
 # ------------------------------------------------------------ šablóny
 @router.get("/organizations/{org_id}/quality/templates", response_model=list[Template], summary="Šablóny kontrolných zoznamov")
-async def list_templates(org_id: UUID, include_archived: bool = False, conn: AsyncConnection = Depends(user_db)) -> list[Template]:
+async def list_templates(org_id: UUID, include_archived: bool = False, conn: AsyncConnection = USER_DB) -> list[Template]:
     await _org_member(conn, org_id)
     rows = await (await conn.execute(
         "SELECT id, name, kind, items, record_status = 'archived' AS archived, version FROM quality.checklist_templates"
@@ -119,7 +119,7 @@ async def list_templates(org_id: UUID, include_archived: bool = False, conn: Asy
 
 
 @router.post("/organizations/{org_id}/quality/templates", response_model=Template, status_code=201, summary="Nová šablóna")
-async def create_template(org_id: UUID, body: TemplateIn, conn: AsyncConnection = Depends(user_db)) -> Template:
+async def create_template(org_id: UUID, body: TemplateIn, conn: AsyncConnection = USER_DB) -> Template:
     await _org_member(conn, org_id)
     if not body.items:
         raise HTTPException(422, "Šablóna musí mať aspoň jednu položku.")
@@ -132,7 +132,7 @@ async def create_template(org_id: UUID, body: TemplateIn, conn: AsyncConnection 
 
 
 @router.patch("/quality-templates/{template_id}", response_model=Template, summary="Upraviť alebo archivovať šablónu")
-async def update_template(template_id: UUID, body: TemplateUpdate, conn: AsyncConnection = Depends(user_db)) -> Template:
+async def update_template(template_id: UUID, body: TemplateUpdate, conn: AsyncConnection = USER_DB) -> Template:
     changes = body.model_dump(exclude_unset=True, exclude={"version", "archived"})
     for key in ("name", "kind", "items"):
         if key in changes and not changes[key]:
@@ -162,7 +162,7 @@ async def _inspection(conn: AsyncConnection, inspection_id: UUID) -> InspectionD
 
 
 @router.post("/projects/{project_id}/inspections", response_model=InspectionDetail, status_code=201, summary="Nová kontrola")
-async def create_inspection(project_id: UUID, body: InspectionIn, conn: AsyncConnection = Depends(user_db)) -> InspectionDetail:
+async def create_inspection(project_id: UUID, body: InspectionIn, conn: AsyncConnection = USER_DB) -> InspectionDetail:
     await _project(conn, project_id)
     row = await (await conn.execute(
         "SELECT quality.create_inspection(%s, %s, %s, %s, %s, %s, %s, %s, %s) AS id",
@@ -172,12 +172,12 @@ async def create_inspection(project_id: UUID, body: InspectionIn, conn: AsyncCon
 
 
 @router.get("/inspections/{inspection_id}", response_model=InspectionDetail, summary="Detail kontroly")
-async def get_inspection(inspection_id: UUID, conn: AsyncConnection = Depends(user_db)) -> InspectionDetail:
+async def get_inspection(inspection_id: UUID, conn: AsyncConnection = USER_DB) -> InspectionDetail:
     return await _inspection(conn, inspection_id)
 
 
 @router.patch("/inspections/{inspection_id}", response_model=InspectionDetail, summary="Upraviť rozpracovanú kontrolu")
-async def update_inspection(inspection_id: UUID, body: InspectionUpdate, conn: AsyncConnection = Depends(user_db)) -> InspectionDetail:
+async def update_inspection(inspection_id: UUID, body: InspectionUpdate, conn: AsyncConnection = USER_DB) -> InspectionDetail:
     await _inspection(conn, inspection_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for key in ("title", "inspection_date"):
@@ -189,7 +189,7 @@ async def update_inspection(inspection_id: UUID, body: InspectionUpdate, conn: A
 
 
 @router.delete("/inspections/{inspection_id}", status_code=204, summary="Zmazať rozpracovanú kontrolu")
-async def delete_inspection(inspection_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_inspection(inspection_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await _inspection(conn, inspection_id)
     cur = await conn.execute("DELETE FROM quality.inspections WHERE id = %s", [inspection_id])
     if cur.rowcount == 0:
@@ -198,7 +198,7 @@ async def delete_inspection(inspection_id: UUID, conn: AsyncConnection = Depends
 
 
 @router.post("/inspections/{inspection_id}/items", response_model=InspectionDetail, status_code=201, summary="Pridať položku kontroly")
-async def add_item(inspection_id: UUID, body: ItemIn, conn: AsyncConnection = Depends(user_db)) -> InspectionDetail:
+async def add_item(inspection_id: UUID, body: ItemIn, conn: AsyncConnection = USER_DB) -> InspectionDetail:
     ins = await _inspection(conn, inspection_id)
     org = (await (await conn.execute("SELECT organization_id FROM quality.inspections WHERE id = %s", [inspection_id])).fetchone())
     await conn.execute("INSERT INTO quality.inspection_items (organization_id, inspection_id, position, text) VALUES (%s, %s, %s, %s)",
@@ -207,7 +207,7 @@ async def add_item(inspection_id: UUID, body: ItemIn, conn: AsyncConnection = De
 
 
 @router.patch("/inspection-items/{item_id}", response_model=InspectionDetail, summary="Vyhodnotiť alebo upraviť položku")
-async def update_item(item_id: UUID, body: ItemUpdate, conn: AsyncConnection = Depends(user_db)) -> InspectionDetail:
+async def update_item(item_id: UUID, body: ItemUpdate, conn: AsyncConnection = USER_DB) -> InspectionDetail:
     row = await (await conn.execute("SELECT inspection_id FROM quality.inspection_items WHERE id = %s", [item_id])).fetchone()
     if row is None:
         raise HTTPException(404, "Položka neexistuje alebo k nej nemáte prístup.")
@@ -221,7 +221,7 @@ async def update_item(item_id: UUID, body: ItemUpdate, conn: AsyncConnection = D
 
 
 @router.delete("/inspection-items/{item_id}", response_model=InspectionDetail, summary="Odstrániť položku kontroly")
-async def delete_item(item_id: UUID, conn: AsyncConnection = Depends(user_db)) -> InspectionDetail:
+async def delete_item(item_id: UUID, conn: AsyncConnection = USER_DB) -> InspectionDetail:
     row = await (await conn.execute("SELECT inspection_id FROM quality.inspection_items WHERE id = %s", [item_id])).fetchone()
     if row is None:
         raise HTTPException(404, "Položka neexistuje alebo k nej nemáte prístup.")
@@ -234,7 +234,7 @@ async def delete_item(item_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 @router.post("/inspections/{inspection_id}/complete", response_model=CompleteResult,
              summary="Uzavrieť kontrolu (z nevyhovujúcich položiek vzniknú nedostatky)")
 async def complete_inspection(inspection_id: UUID, version: int = Query(...),
-                              conn: AsyncConnection = Depends(user_db)) -> CompleteResult:
+                              conn: AsyncConnection = USER_DB) -> CompleteResult:
     n = (await (await conn.execute("SELECT quality.complete_inspection(%s, %s) AS n", [inspection_id, version])).fetchone())["n"]
     return CompleteResult(issues_created=n, inspection=await _inspection(conn, inspection_id))
 
@@ -269,7 +269,7 @@ async def _check_supplier(conn: AsyncConnection, org_id: UUID, supplier_id: UUID
 
 @router.get("/projects/{project_id}/quality", response_model=ProjectQuality, summary="Kontroly a nedostatky stavby")
 async def project_quality(project_id: UUID, status: IssueStatus | None = None,
-                          conn: AsyncConnection = Depends(user_db)) -> ProjectQuality:
+                          conn: AsyncConnection = USER_DB) -> ProjectQuality:
     await _project(conn, project_id)
     if not await _perm(conn, project_id, "quality.read"):
         raise HTTPException(403, "Kontroly kvality tejto stavby nemáte oprávnenie zobraziť.")
@@ -292,7 +292,7 @@ async def project_quality(project_id: UUID, status: IssueStatus | None = None,
 
 
 @router.post("/projects/{project_id}/issues", response_model=IssueDetail, status_code=201, summary="Zapísať nedostatok")
-async def create_issue(project_id: UUID, body: IssueIn, conn: AsyncConnection = Depends(user_db)) -> IssueDetail:
+async def create_issue(project_id: UUID, body: IssueIn, conn: AsyncConnection = USER_DB) -> IssueDetail:
     proj = await _project(conn, project_id)
     await _check_supplier(conn, proj["organization_id"], body.responsible_supplier_id)
     new_id = uuid4()
@@ -306,12 +306,12 @@ async def create_issue(project_id: UUID, body: IssueIn, conn: AsyncConnection = 
 
 
 @router.get("/issues/{issue_id}", response_model=IssueDetail, summary="Detail nedostatku")
-async def get_issue(issue_id: UUID, conn: AsyncConnection = Depends(user_db)) -> IssueDetail:
+async def get_issue(issue_id: UUID, conn: AsyncConnection = USER_DB) -> IssueDetail:
     return await _issue(conn, issue_id)
 
 
 @router.patch("/issues/{issue_id}", response_model=IssueDetail, summary="Upraviť otvorený nedostatok")
-async def update_issue(issue_id: UUID, body: IssueUpdate, conn: AsyncConnection = Depends(user_db)) -> IssueDetail:
+async def update_issue(issue_id: UUID, body: IssueUpdate, conn: AsyncConnection = USER_DB) -> IssueDetail:
     cur = await _issue(conn, issue_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for key in ("title", "severity"):
@@ -329,25 +329,25 @@ async def update_issue(issue_id: UUID, body: IssueUpdate, conn: AsyncConnection 
 
 
 @router.post("/issues/{issue_id}/resolve", response_model=IssueDetail, summary="Nahlásiť odstránenie nedostatku")
-async def resolve_issue(issue_id: UUID, body: ResolveIn, conn: AsyncConnection = Depends(user_db)) -> IssueDetail:
+async def resolve_issue(issue_id: UUID, body: ResolveIn, conn: AsyncConnection = USER_DB) -> IssueDetail:
     await conn.execute("SELECT quality.resolve_issue(%s, %s, %s)", [issue_id, body.note, body.version])
     return await _issue(conn, issue_id)
 
 
 @router.post("/issues/{issue_id}/verify", response_model=IssueDetail, summary="Overiť odstránenie (alebo vrátiť)")
-async def verify_issue(issue_id: UUID, body: VerifyIn, conn: AsyncConnection = Depends(user_db)) -> IssueDetail:
+async def verify_issue(issue_id: UUID, body: VerifyIn, conn: AsyncConnection = USER_DB) -> IssueDetail:
     await conn.execute("SELECT quality.verify_issue(%s, %s, %s, %s)", [issue_id, body.accept, body.reason, body.version])
     return await _issue(conn, issue_id)
 
 
 @router.post("/issues/{issue_id}/cancel", response_model=IssueDetail, summary="Zrušiť nedostatok")
-async def cancel_issue(issue_id: UUID, body: ReasonIn, conn: AsyncConnection = Depends(user_db)) -> IssueDetail:
+async def cancel_issue(issue_id: UUID, body: ReasonIn, conn: AsyncConnection = USER_DB) -> IssueDetail:
     await conn.execute("SELECT quality.cancel_issue(%s, %s, %s)", [issue_id, body.reason, body.version])
     return await _issue(conn, issue_id)
 
 
 @router.get("/organizations/{org_id}/quality/overview", response_model=QualityOverview, summary="Kvalita a BOZP – prehľad firmy")
-async def overview(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> QualityOverview:
+async def overview(org_id: UUID, conn: AsyncConnection = USER_DB) -> QualityOverview:
     await _org_member(conn, org_id)
     mine = await (await conn.execute(ISSUE_SELECT + " WHERE q.organization_id = %s AND q.responsible_user_id = auth.uid()"
                                      " AND q.status = 'open'" + ISSUE_ORDER, [org_id])).fetchall()
@@ -381,7 +381,7 @@ async def _trainings(conn: AsyncConnection, where: str, params: list) -> list[Tr
 
 
 @router.get("/projects/{project_id}/safety", response_model=ProjectSafety, summary="BOZP stavby: školenia a udalosti")
-async def project_safety(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ProjectSafety:
+async def project_safety(project_id: UUID, conn: AsyncConnection = USER_DB) -> ProjectSafety:
     await _project(conn, project_id)
     read = await _perm(conn, project_id, "safety.read")
     report = await _perm(conn, project_id, "safety.report") or await _perm(conn, project_id, "safety.manage")
@@ -397,7 +397,7 @@ async def project_safety(project_id: UUID, conn: AsyncConnection = Depends(user_
 
 @router.post("/projects/{project_id}/safety-trainings", response_model=Training, status_code=201,
              summary="Zapísať školenie BOZP (účastníkom vznikne personálny doklad)")
-async def create_training(project_id: UUID, body: TrainingIn, conn: AsyncConnection = Depends(user_db)) -> Training:
+async def create_training(project_id: UUID, body: TrainingIn, conn: AsyncConnection = USER_DB) -> Training:
     await _project(conn, project_id)
     if body.valid_until and body.valid_until <= body.training_date:
         raise HTTPException(422, "Platnosť školenia musí byť po dátume školenia.")
@@ -426,7 +426,7 @@ async def _incident(conn: AsyncConnection, incident_id: UUID) -> IncidentDetail:
 
 @router.post("/projects/{project_id}/safety-incidents", response_model=IncidentDetail, status_code=201,
              summary="Nahlásiť nebezpečenstvo, skoronehodu, úraz alebo porušenie OOPP")
-async def create_incident(project_id: UUID, body: IncidentIn, conn: AsyncConnection = Depends(user_db)) -> IncidentDetail:
+async def create_incident(project_id: UUID, body: IncidentIn, conn: AsyncConnection = USER_DB) -> IncidentDetail:
     proj = await _project(conn, project_id)
     if body.kind.value != "injury" and (body.injured_employee_id or body.injury_description):
         raise HTTPException(422, "Zranenú osobu a popis zranenia možno uviesť iba pri úraze.")
@@ -443,12 +443,12 @@ async def create_incident(project_id: UUID, body: IncidentIn, conn: AsyncConnect
 
 
 @router.get("/safety-incidents/{incident_id}", response_model=IncidentDetail, summary="Detail BOZP záznamu")
-async def get_incident(incident_id: UUID, conn: AsyncConnection = Depends(user_db)) -> IncidentDetail:
+async def get_incident(incident_id: UUID, conn: AsyncConnection = USER_DB) -> IncidentDetail:
     return await _incident(conn, incident_id)
 
 
 @router.patch("/safety-incidents/{incident_id}", response_model=IncidentDetail, summary="Upraviť otvorený BOZP záznam")
-async def update_incident(incident_id: UUID, body: IncidentUpdate, conn: AsyncConnection = Depends(user_db)) -> IncidentDetail:
+async def update_incident(incident_id: UUID, body: IncidentUpdate, conn: AsyncConnection = USER_DB) -> IncidentDetail:
     await _incident(conn, incident_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for key in ("description", "severity"):
@@ -462,7 +462,7 @@ async def update_incident(incident_id: UUID, body: IncidentUpdate, conn: AsyncCo
 
 
 @router.post("/safety-incidents/{incident_id}/close", response_model=IncidentDetail, summary="Uzavrieť BOZP záznam s opatrením")
-async def close_incident(incident_id: UUID, body: CloseIn, conn: AsyncConnection = Depends(user_db)) -> IncidentDetail:
+async def close_incident(incident_id: UUID, body: CloseIn, conn: AsyncConnection = USER_DB) -> IncidentDetail:
     await conn.execute("SELECT quality.close_incident(%s, %s, %s)", [incident_id, body.measure, body.version])
     return await _incident(conn, incident_id)
 
@@ -481,13 +481,13 @@ async def _start_upload(conn: AsyncConnection, issue: UUID | None, incident: UUI
 
 
 @router.post("/issues/{issue_id}/attachments", response_model=UploadTicket, status_code=201, summary="Pridať fotku k nedostatku")
-async def issue_upload(issue_id: UUID, body: UploadStart, conn: AsyncConnection = Depends(user_db)) -> UploadTicket:
+async def issue_upload(issue_id: UUID, body: UploadStart, conn: AsyncConnection = USER_DB) -> UploadTicket:
     return await _start_upload(conn, issue_id, None, body)
 
 
 @router.post("/safety-incidents/{incident_id}/attachments", response_model=UploadTicket, status_code=201,
              summary="Pridať fotku k BOZP záznamu")
-async def incident_upload(incident_id: UUID, body: UploadStart, conn: AsyncConnection = Depends(user_db)) -> UploadTicket:
+async def incident_upload(incident_id: UUID, body: UploadStart, conn: AsyncConnection = USER_DB) -> UploadTicket:
     return await _start_upload(conn, None, incident_id, body)
 
 
@@ -500,7 +500,7 @@ async def _attachment(conn: AsyncConnection, file_id: UUID) -> dict:
 
 
 @router.post("/quality-attachments/{file_id}/complete", summary="Dokončiť nahrávanie prílohy")
-async def complete_upload(file_id: UUID, conn: AsyncConnection = Depends(user_db)):
+async def complete_upload(file_id: UUID, conn: AsyncConnection = USER_DB):
     storage.ensure_configured()
     a = await _attachment(conn, file_id)
     if a["status"] != "pending":
@@ -516,7 +516,7 @@ async def complete_upload(file_id: UUID, conn: AsyncConnection = Depends(user_db
 
 
 @router.get("/quality-attachments/{file_id}/download", response_model=DownloadLink, summary="Krátkodobý odkaz na prílohu")
-async def download(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> DownloadLink:
+async def download(file_id: UUID, conn: AsyncConnection = USER_DB) -> DownloadLink:
     storage.ensure_configured()
     a = await _attachment(conn, file_id)
     if a["status"] != "ready":
@@ -527,6 +527,6 @@ async def download(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> D
 
 
 @router.get("/organizations/{org_id}/quality/permissions", summary="Čo smiem v module kvality (pre UI)")
-async def my_quality_permissions(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> dict:
+async def my_quality_permissions(org_id: UUID, conn: AsyncConnection = USER_DB) -> dict:
     await _org_member(conn, org_id)
     return {"templates_manage": await _has(conn, org_id, "quality.templates.manage")}

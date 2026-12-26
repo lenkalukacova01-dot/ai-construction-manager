@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import labels, storage
 from ..config import get_settings
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas_hr import DownloadLink, FileUploadTicket
 from ..schemas_stock import (
     ApproveInventoryIn,
@@ -82,12 +82,12 @@ async def _wh_org(conn: AsyncConnection, wh_id: UUID) -> UUID:
 
 
 @router.get("/organizations/{org_id}/stock/zones", summary="Zóny skladov")
-async def list_zones(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def list_zones(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Row]:
     return await _all(conn, "SELECT id, warehouse_id, code, name, is_active, version FROM stock.zones WHERE organization_id = %s ORDER BY code", [org_id])
 
 
 @router.post("/warehouses/{wh_id}/zones", status_code=201, summary="Nová zóna")
-async def create_zone(wh_id: UUID, body: ZoneIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def create_zone(wh_id: UUID, body: ZoneIn, conn: AsyncConnection = USER_DB) -> Row:
     org = await _wh_org(conn, wh_id)
     await _need(conn, org, "stock.manage")
     new_id = uuid4()
@@ -96,19 +96,19 @@ async def create_zone(wh_id: UUID, body: ZoneIn, conn: AsyncConnection = Depends
 
 
 @router.patch("/stock/zones/{zone_id}", status_code=204, summary="Upraviť zónu")
-async def update_zone(zone_id: UUID, body: ZoneUpdate, conn: AsyncConnection = Depends(user_db)) -> None:
+async def update_zone(zone_id: UUID, body: ZoneUpdate, conn: AsyncConnection = USER_DB) -> None:
     changes = {k: v for k, v in body.model_dump(exclude_unset=True, exclude={"version"}).items() if v is not None}
     await versioned_update(conn, ("stock", "zones"), zone_id, body.version, changes, {"code", "name", "is_active"})
 
 
 @router.get("/organizations/{org_id}/stock/locations", summary="Pozície v skladoch")
-async def list_locations(org_id: UUID, warehouse_id: UUID | None = None, include_inactive: bool = False, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def list_locations(org_id: UUID, warehouse_id: UUID | None = None, include_inactive: bool = False, conn: AsyncConnection = USER_DB) -> list[Row]:
     return await _all(conn, LOC_SELECT + " WHERE l.organization_id = %s AND (%s::uuid IS NULL OR l.warehouse_id = %s) AND (%s OR l.is_active) ORDER BY w.code, z.code NULLS LAST, l.rack NULLS LAST, l.code",
                       [org_id, warehouse_id, warehouse_id, include_inactive])
 
 
 @router.post("/warehouses/{wh_id}/locations", status_code=201, summary="Nová pozícia (automaticky dostane QR kód)")
-async def create_location(wh_id: UUID, body: LocationIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def create_location(wh_id: UUID, body: LocationIn, conn: AsyncConnection = USER_DB) -> Row:
     org = await _wh_org(conn, wh_id)
     await _need(conn, org, "stock.manage")
     new_id = uuid4()
@@ -118,7 +118,7 @@ async def create_location(wh_id: UUID, body: LocationIn, conn: AsyncConnection =
 
 
 @router.patch("/stock/locations/{loc_id}", summary="Upraviť alebo zrušiť pozíciu")
-async def update_location(loc_id: UUID, body: LocationUpdate, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def update_location(loc_id: UUID, body: LocationUpdate, conn: AsyncConnection = USER_DB) -> Row:
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for req in ("code", "is_active"):
         if req in changes and changes[req] is None:
@@ -140,7 +140,7 @@ WHERE x.quantity > 0
 
 
 @router.get("/materials/{mat_id}/places", summary="Kde položka leží (sklad a pozícia) a kto ju má vypožičanú")
-async def material_places(mat_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def material_places(mat_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     m = await _found(conn, "SELECT organization_id FROM stock.materials WHERE id = %s", [mat_id], "Položka")
     places = await _all(conn, PLACES + " AND b.material_id = %s ORDER BY w.code, l.code NULLS LAST", [mat_id])
     holders = await _all(conn, "SELECT m.person_employee_id AS employee_id, stock.person_name(m.organization_id, m.person_employee_id) AS name, sum(m.quantity) AS quantity, max(m.movement_date) AS since"
@@ -150,7 +150,7 @@ async def material_places(mat_id: UUID, conn: AsyncConnection = Depends(user_db)
 
 
 @router.get("/organizations/{org_id}/stock/loans", summary="Vypožičané náradie podľa osôb")
-async def loans(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def loans(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Row]:
     await _need(conn, org_id)
     return await _all(conn, "SELECT m.person_employee_id AS employee_id, stock.person_name(m.organization_id, m.person_employee_id) AS name, x.id AS material_id, x.code, x.name AS material_name, x.unit,"
                             " sum(m.quantity) AS quantity, max(m.movement_date) FILTER (WHERE m.quantity > 0) AS since FROM stock.movements m JOIN stock.warehouses w ON w.id = m.warehouse_id"
@@ -160,7 +160,7 @@ async def loans(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[
 
 # ------------------------------------------------------------ QR a mobilný katalóg
 @router.get("/stock/qr/{token}", summary="Rozpoznať QR kód položky alebo pozície")
-async def resolve_qr(token: str, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def resolve_qr(token: str, conn: AsyncConnection = USER_DB) -> Row:
     row = await _one(conn, "SELECT * FROM stock.resolve_qr(%s)", [token[:64]])
     if row is None:
         raise HTTPException(404, "QR kód nepatrí do žiadneho skladu, ku ktorému máte prístup.")
@@ -168,7 +168,7 @@ async def resolve_qr(token: str, conn: AsyncConnection = Depends(user_db)) -> Ro
 
 
 @router.get("/organizations/{org_id}/stock/catalog", summary="Katalóg pre mobilné skenovanie (funguje aj bez signálu)")
-async def catalog(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def catalog(org_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     await _need(conn, org_id)
     perms = (await _one(conn, "SELECT core.my_permissions(%s) AS p", [org_id]))["p"]
     return {
@@ -191,7 +191,7 @@ async def catalog(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row
 
 
 @router.get("/organizations/{org_id}/stock/options", summary="Osoby a stavby na výber pri skladovej operácii")
-async def options(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def options(org_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     await _need(conn, org_id)
     return {"people": await _all(conn, "SELECT * FROM stock.people(%s)", [org_id]), "projects": await _all(conn, "SELECT * FROM stock.issue_projects(%s)", [org_id]),
             "categories": [r["category"] for r in await _all(conn, "SELECT DISTINCT category FROM stock.materials WHERE organization_id = %s AND category IS NOT NULL ORDER BY 1", [org_id])],
@@ -200,7 +200,7 @@ async def options(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row
 
 # ------------------------------------------------------------ operácie a schvaľovanie
 @router.post("/organizations/{org_id}/stock/operations", summary="Príjem, výdaj, presun, vrátenie, odpis, reklamácia, výpožička")
-async def operate(org_id: UUID, body: OperationIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def operate(org_id: UUID, body: OperationIn, conn: AsyncConnection = USER_DB) -> Row:
     # Ten istý zápis odoslaný viackrát naraz: bez zámku sa dva pokusy môžu zablokovať na dvoch unikátnych indexoch (deadlock).
     await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 35))", [str(body.id)])
     return (await _one(conn, "SELECT stock.operate(%s, %s, %s) AS r", [org_id, body.id, _json(body, exclude={"id"}, exclude_none=True)]))["r"]
@@ -218,34 +218,34 @@ LEFT JOIN stock.balances b ON b.warehouse_id = r.warehouse_id AND b.material_id 
 
 
 @router.get("/organizations/{org_id}/stock/requests", summary="Žiadosti o schválenie skladových operácií")
-async def list_requests(org_id: UUID, pending: bool = True, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def list_requests(org_id: UUID, pending: bool = True, conn: AsyncConnection = USER_DB) -> list[Row]:
     await _need(conn, org_id)
     cond = "r.status = 'pending'" if pending else "r.status <> 'pending' AND r.approval_reason IS NOT NULL"
     return await _all(conn, REQ_SELECT + f" WHERE r.organization_id = %s AND {cond} ORDER BY r.created_at DESC LIMIT 200", [org_id])
 
 
 @router.post("/stock/requests/{req_id}/decide", summary="Schváliť alebo zamietnuť skladovú operáciu")
-async def decide(req_id: UUID, body: DecisionIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def decide(req_id: UUID, body: DecisionIn, conn: AsyncConnection = USER_DB) -> Row:
     return (await _one(conn, "SELECT stock.decide(%s, %s, %s) AS r", [req_id, body.approve, body.note]))["r"]
 
 
 @router.post("/stock/requests/{req_id}/cancel", status_code=204, summary="Stiahnuť vlastnú žiadosť")
-async def cancel_request(req_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def cancel_request(req_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT stock.cancel_request(%s)", [req_id])
 
 
 @router.get("/stock/receipts/{mv_id}", summary="Výdajka na potvrdenie prevzatia")
-async def my_receipt(mv_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def my_receipt(mv_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     return await _found(conn, "SELECT * FROM stock.my_receipt(%s)", [mv_id], "Výdajka")
 
 
 @router.post("/stock/receipts/{mv_id}/confirm", status_code=204, summary="Potvrdiť prevzatie materiálu")
-async def confirm(mv_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def confirm(mv_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT stock.confirm_issue(%s)", [mv_id])
 
 
 @router.get("/stock-movements/{mv_id}/document", summary="Doklad pohybu v PDF")
-async def movement_document(mv_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def movement_document(mv_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     rows = await _all(conn, """
         SELECT m.kind::text AS kind, m.doc_no, m.movement_date, m.quantity, m.amount, m.unit_cost, m.currency, m.supplier_name, m.document_number, m.reason, m.note, m.organization_id,
                w.name AS warehouse_name, l.code AS location_code, x.code AS material_code, x.name AS material_name, x.unit, stock.project_label(m.organization_id, m.project_id) AS project,
@@ -282,75 +282,75 @@ def _summary(lines: list[Row]) -> Row:
 
 @router.get("/organizations/{org_id}/stock/inventories", summary="Inventúry")
 async def list_inventories(org_id: UUID, status: Literal["planned", "counting", "review", "approved", "cancelled"] | None = None, warehouse_id: UUID | None = None,
-                           conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+                           conn: AsyncConnection = USER_DB) -> list[Row]:
     await _need(conn, org_id)
     return await _all(conn, INV_SELECT + " WHERE i.organization_id = %s AND (%s::text IS NULL OR i.status = %s) AND (%s::uuid IS NULL OR i.warehouse_id = %s)"
                                          " ORDER BY i.status IN ('approved', 'cancelled'), i.deadline DESC LIMIT 300", [org_id, status, status, warehouse_id, warehouse_id])
 
 
 @router.post("/organizations/{org_id}/stock/inventories", status_code=201, summary="Naplánovať inventúru")
-async def create_inventory(org_id: UUID, body: InventoryIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def create_inventory(org_id: UUID, body: InventoryIn, conn: AsyncConnection = USER_DB) -> Row:
     return await _one(conn, "SELECT stock.save_inventory(%s, NULL, NULL, %s) AS id", [org_id, _json(body)])
 
 
 @router.get("/stock/inventories/{inv_id}", summary="Inventúra s riadkami a súhrnom")
-async def get_inventory(inv_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def get_inventory(inv_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     inv = await _found(conn, INV_SELECT + " WHERE i.id = %s", [inv_id], "Inventúra")
     lines = await _all(conn, "SELECT * FROM stock.inventory_lines_view(%s)", [inv_id])
     return {**inv, "lines": lines, "summary": _summary(lines)}
 
 
 @router.get("/stock/inventories/{inv_id}/lines/{line_id}/counts", summary="História počítania riadka")
-async def line_counts(inv_id: UUID, line_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def line_counts(inv_id: UUID, line_id: UUID, conn: AsyncConnection = USER_DB) -> list[Row]:
     await _found(conn, "SELECT id FROM stock.inventories WHERE id = %s", [inv_id], "Inventúra")
     return await _all(conn, "SELECT * FROM stock.line_counts(%s, %s)", [inv_id, line_id])
 
 
 @router.put("/stock/inventories/{inv_id}", summary="Upraviť naplánovanú inventúru")
-async def update_inventory(inv_id: UUID, body: InventoryUpdate, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def update_inventory(inv_id: UUID, body: InventoryUpdate, conn: AsyncConnection = USER_DB) -> Row:
     return await _one(conn, "SELECT stock.save_inventory(NULL, %s, %s, %s) AS id", [inv_id, body.version, _json(body, exclude={"version"})])
 
 
 @router.post("/stock/inventories/{inv_id}/start", summary="Spustiť počítanie (uloží evidovaný stav)")
-async def start_inventory(inv_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def start_inventory(inv_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     return await _one(conn, "SELECT stock.start_inventory(%s) AS lines", [inv_id])
 
 
 @router.post("/stock/inventories/{inv_id}/counts", summary="Zapísať napočítané množstvo (nemení stav skladu)")
-async def count(inv_id: UUID, body: CountIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def count(inv_id: UUID, body: CountIn, conn: AsyncConnection = USER_DB) -> Row:
     return (await _one(conn, "SELECT stock.count_item(%s, %s, %s, %s, %s, %s, %s, %s) AS r",
                        [inv_id, body.id, body.material_id, body.location_id, body.mode, body.quantity, body.counted_at, body.note]))["r"]
 
 
 @router.post("/stock/inventories/{inv_id}/submit", status_code=204, summary="Odoslať inventúru na schválenie")
-async def submit_inventory(inv_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def submit_inventory(inv_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT stock.submit_inventory(%s)", [inv_id])
 
 
 @router.post("/stock/inventories/{inv_id}/reopen", status_code=204, summary="Vrátiť na prepočítanie")
-async def reopen_inventory(inv_id: UUID, body: ReopenIn, conn: AsyncConnection = Depends(user_db)) -> None:
+async def reopen_inventory(inv_id: UUID, body: ReopenIn, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT stock.reopen_inventory(%s, %s, %s)", [inv_id, body.line_ids, body.note])
 
 
 @router.post("/stock/inventories/{inv_id}/approve", summary="Schváliť rozdiely a zapísať opravné pohyby")
-async def approve_inventory(inv_id: UUID, body: ApproveInventoryIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def approve_inventory(inv_id: UUID, body: ApproveInventoryIn, conn: AsyncConnection = USER_DB) -> Row:
     return (await _one(conn, "SELECT stock.approve_inventory(%s, %s, %s, %s) AS r", [inv_id, body.version, body.missing_as_zero, body.note]))["r"]
 
 
 @router.post("/stock/inventories/{inv_id}/cancel", status_code=204, summary="Zrušiť inventúru")
-async def cancel_inventory(inv_id: UUID, body: ReverseIn, conn: AsyncConnection = Depends(user_db)) -> None:
+async def cancel_inventory(inv_id: UUID, body: ReverseIn, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT stock.cancel_inventory(%s, %s)", [inv_id, body.reason])
 
 
 # ------------------------------------------------------------ nastavenia, upozornenia, návrh objednávok, potreba stavieb
 @router.get("/organizations/{org_id}/stock/settings", summary="Pravidlá skladu")
-async def get_stock_settings(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def get_stock_settings(org_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     return await _found(conn, "SELECT approval_value, approve_writeoff, approve_complaint, separate_approver, inventory_diff_value, unusual_factor, unused_days, confirm_days, horizon_days, version"
                               " FROM stock.settings WHERE organization_id = %s", [org_id], "Firma")
 
 
 @router.patch("/organizations/{org_id}/stock/settings", summary="Zmeniť pravidlá skladu")
-async def update_stock_settings(org_id: UUID, body: StockSettingsUpdate, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def update_stock_settings(org_id: UUID, body: StockSettingsUpdate, conn: AsyncConnection = USER_DB) -> Row:
     row = await _found(conn, "SELECT id FROM stock.settings WHERE organization_id = %s", [org_id], "Firma")
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     if any(v is None for k, v in changes.items() if k not in ("approval_value", "confirm_days")):
@@ -360,13 +360,13 @@ async def update_stock_settings(org_id: UUID, body: StockSettingsUpdate, conn: A
 
 
 @router.get("/organizations/{org_id}/stock/alerts", summary="Upozornenia skladu")
-async def stock_alerts(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def stock_alerts(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Row]:
     await _need(conn, org_id)
     return await _all(conn, "SELECT * FROM stock.alerts(%s)", [org_id])
 
 
 @router.get("/organizations/{org_id}/stock/suggestions", summary="Spotreba a návrh doobjednania (nič sa neodosiela)")
-async def suggestions(org_id: UUID, only_needed: bool = True, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def suggestions(org_id: UUID, only_needed: bool = True, conn: AsyncConnection = USER_DB) -> list[Row]:
     await _need(conn, org_id)
     return await _all(conn, "SELECT s.*, (SELECT x.name FROM procurement.suppliers x WHERE x.id = s.supplier_id) AS supplier_name FROM stock.suggestions(%s) s WHERE NOT %s OR s.suggested > 0", [org_id, only_needed])
 
@@ -380,12 +380,12 @@ FROM stock.needs n JOIN stock.materials m ON m.id = n.material_id LEFT JOIN sche
 
 
 @router.get("/projects/{project_id}/material-needs", summary="Plánovaná potreba materiálu stavby")
-async def list_needs(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def list_needs(project_id: UUID, conn: AsyncConnection = USER_DB) -> list[Row]:
     return await _all(conn, NEED_SELECT + " WHERE n.project_id = %s AND n.record_status = 'active' ORDER BY needed_on, m.code", [project_id])
 
 
 @router.post("/projects/{project_id}/material-needs", status_code=201, summary="Naplánovať potrebu materiálu")
-async def create_need(project_id: UUID, body: NeedIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def create_need(project_id: UUID, body: NeedIn, conn: AsyncConnection = USER_DB) -> Row:
     p = await _found(conn, "SELECT organization_id FROM projects.projects WHERE id = %s", [project_id], "Stavba")
     new_id = uuid4()
     await conn.execute("INSERT INTO stock.needs (id, organization_id, project_id, material_id, activity_id, quantity, needed_on, note) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
@@ -394,19 +394,19 @@ async def create_need(project_id: UUID, body: NeedIn, conn: AsyncConnection = De
 
 
 @router.delete("/stock/needs/{need_id}", status_code=204, summary="Zrušiť plánovanú potrebu")
-async def archive_need(need_id: UUID, version: int, conn: AsyncConnection = Depends(user_db)) -> None:
+async def archive_need(need_id: UUID, version: int, conn: AsyncConnection = USER_DB) -> None:
     await versioned_update(conn, ("stock", "needs"), need_id, version, {"record_status": "archived"}, {"record_status"})
 
 
 # ------------------------------------------------------------ súbory
 @router.get("/materials/{mat_id}/files", summary="Fotky a dokumenty položky")
-async def list_files(mat_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Row]:
+async def list_files(mat_id: UUID, conn: AsyncConnection = USER_DB) -> list[Row]:
     return await _all(conn, "SELECT id, kind, title, file_name, mime_type, size_bytes, created_at FROM stock.files WHERE material_id = %s AND status = 'ready' AND record_status = 'active'"
                             " AND kind <> 'movement' ORDER BY created_at DESC", [mat_id])
 
 
 @router.post("/materials/{mat_id}/files", response_model=FileUploadTicket, status_code=201, summary="Začať nahrávanie fotky alebo dokladu")
-async def start_file(mat_id: UUID, body: StockFileStart, conn: AsyncConnection = Depends(user_db)) -> FileUploadTicket:
+async def start_file(mat_id: UUID, body: StockFileStart, conn: AsyncConnection = USER_DB) -> FileUploadTicket:
     storage.ensure_configured()
     name = body.file_name.replace("\\", "_").replace("/", "_").strip() or "subor"
     row = await _one(conn, "SELECT * FROM stock.begin_upload(%s, %s, %s, %s, %s, %s, %s)", [mat_id, body.kind, body.request_id, body.title, name, body.mime_type, body.size_bytes])
@@ -415,7 +415,7 @@ async def start_file(mat_id: UUID, body: StockFileStart, conn: AsyncConnection =
 
 
 @router.post("/stock/files/{file_id}/complete", summary="Dokončiť nahrávanie (overí súbor v úložisku)")
-async def finish_file(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Any:
+async def finish_file(file_id: UUID, conn: AsyncConnection = USER_DB) -> Any:
     storage.ensure_configured()
     f = await _found(conn, "SELECT * FROM stock.files WHERE id = %s", [file_id], "Príloha")
     obj = await run_in_threadpool(storage.stat_object, f["storage_key"])
@@ -427,7 +427,7 @@ async def finish_file(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 
 @router.get("/stock/files/{file_id}/download", response_model=DownloadLink, summary="Krátkodobý odkaz na súbor")
-async def download_file(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> DownloadLink:
+async def download_file(file_id: UUID, conn: AsyncConnection = USER_DB) -> DownloadLink:
     storage.ensure_configured()
     f = await _found(conn, "SELECT * FROM stock.files WHERE id = %s", [file_id], "Príloha")
     if f["status"] != "ready" or f["record_status"] != "active":
@@ -437,7 +437,7 @@ async def download_file(file_id: UUID, conn: AsyncConnection = Depends(user_db))
 
 
 @router.post("/stock/files/{file_id}/archive", status_code=204, summary="Odstrániť súbor z karty")
-async def archive_file(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def archive_file(file_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("SELECT stock.archive_file(%s)", [file_id])
 
 
@@ -503,7 +503,7 @@ def _layout(f: LabelsIn) -> labels.Layout:
 
 
 @router.post("/organizations/{org_id}/stock/labels", summary="Náhľad etikiet podľa filtra (zoznam, počet, strany)")
-async def labels_preview(org_id: UUID, body: LabelsIn, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def labels_preview(org_id: UUID, body: LabelsIn, conn: AsyncConnection = USER_DB) -> Row:
     await _need(conn, org_id)
     layout = _layout(body)
     rows = await _label_rows(conn, org_id, body)
@@ -515,7 +515,7 @@ async def labels_preview(org_id: UUID, body: LabelsIn, conn: AsyncConnection = D
 
 
 @router.post("/organizations/{org_id}/stock/labels/pdf", summary="PDF s QR etiketami (hárok A4 alebo termotlačiareň)")
-async def labels_pdf(org_id: UUID, body: LabelsIn, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def labels_pdf(org_id: UUID, body: LabelsIn, conn: AsyncConnection = USER_DB) -> Response:
     await _need(conn, org_id)
     layout = _layout(body)
     rows = await _label_rows(conn, org_id, body)
@@ -528,7 +528,7 @@ async def labels_pdf(org_id: UUID, body: LabelsIn, conn: AsyncConnection = Depen
 # ------------------------------------------------------------ prehľady
 @router.get("/organizations/{org_id}/stock/dashboard", summary="Prehľad skladu")
 async def dashboard(org_id: UUID, date_from: date | None = None, date_to: date | None = None, warehouse_id: UUID | None = None, project_id: UUID | None = None,
-                    person_id: UUID | None = None, vehicle_id: UUID | None = None, category: str | None = Query(None, max_length=100), conn: AsyncConnection = Depends(user_db)) -> Row:
+                    person_id: UUID | None = None, vehicle_id: UUID | None = None, category: str | None = Query(None, max_length=100), conn: AsyncConnection = USER_DB) -> Row:
     await _need(conn, org_id)
     to = date_to or date.today()
     frm = date_from or to - timedelta(days=29)
@@ -558,7 +558,7 @@ async def dashboard(org_id: UUID, date_from: date | None = None, date_to: date |
 
 
 @router.get("/projects/{project_id}/logistics", summary="Doprava, mechanizácia a materiál stavby")
-async def logistics(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Row:
+async def logistics(project_id: UUID, conn: AsyncConnection = USER_DB) -> Row:
     pr = await _found(conn, "SELECT id, currency, core.has_project_permission(id, 'cost.read') AS ok FROM projects.projects WHERE id = %s", [project_id], "Stavba")
     if not pr["ok"]:
         raise HTTPException(403, "Na náklady tejto stavby nemáte oprávnenie.")

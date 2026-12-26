@@ -6,11 +6,11 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from psycopg import AsyncConnection
 from pydantic import BaseModel
 
-from ..deps import user_db
+from ..deps import USER_DB
 
 router = APIRouter(tags=["Dashboard"])
 
@@ -99,7 +99,7 @@ def _any(perms: set[str], base: str) -> bool:
 
 
 @router.get("/organizations/{org_id}/dashboard/operations", response_model=Operations, summary="Prevádzkový prehľad MVP 2")
-async def operations(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Operations:
+async def operations(org_id: UUID, conn: AsyncConnection = USER_DB) -> Operations:
     perms = await _perms(conn, org_id)
     month = date.today().replace(day=1)
     invoices = stock = attendance = diary = None

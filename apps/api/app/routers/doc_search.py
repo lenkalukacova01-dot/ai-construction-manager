@@ -17,7 +17,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
@@ -26,7 +26,7 @@ from .. import ai_providers, storage
 from .. import doc_text as dt
 from .. import ocr as oc
 from ..db import service_transaction
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 from .ai import _log, _settings_row
 from .ai_documents import _gate
@@ -297,7 +297,7 @@ def _split_row(r: dict) -> tuple[dict, dict]:
 
 @router.post("/documents/{doc_id}/text-index", response_model=IndexInfo, summary="Prečítať text dokumentu pre vyhľadávanie")
 async def index_document(doc_id: UUID, ocr: OcrMode = Query("auto", description="OCR skenov: auto, local (Tesseract), ai, none"),
-                         conn: AsyncConnection = Depends(user_db)) -> IndexInfo:
+                         conn: AsyncConnection = USER_DB) -> IndexInfo:
     r = await (await conn.execute(CURRENT + " AND d.id = %s", [doc_id])).fetchone()
     if r is None:
         raise HTTPException(404, "Dokument neexistuje, nemáte k nemu prístup alebo ešte nemá nahratú verziu.")
@@ -305,7 +305,7 @@ async def index_document(doc_id: UUID, ocr: OcrMode = Query("auto", description=
 
 
 @router.get("/documents/{doc_id}/text-index", response_model=IndexInfo | None, summary="Stav prečítania textu dokumentu")
-async def document_index(doc_id: UUID, conn: AsyncConnection = Depends(user_db)) -> IndexInfo | None:
+async def document_index(doc_id: UUID, conn: AsyncConnection = USER_DB) -> IndexInfo | None:
     r = await (await conn.execute(
         "SELECT d.id AS document_id, t.version_id, d.title, t.format, t.status, t.parts, t.chars, t.message, t.indexed_at,"
         " t.ocr_engine, t.ocr_provider, t.ocr_pages, t.ocr_confidence::float AS ocr_confidence, t.drawing"
@@ -316,7 +316,7 @@ async def document_index(doc_id: UUID, conn: AsyncConnection = Depends(user_db))
 
 @router.post("/projects/{project_id}/documents/text-index", response_model=ProjectIndexResult,
              summary="Prečítať text ešte nespracovaných dokumentov stavby (po dávkach)")
-async def index_project(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ProjectIndexResult:
+async def index_project(project_id: UUID, conn: AsyncConnection = USER_DB) -> ProjectIndexResult:
     rows = await (await conn.execute(
         CURRENT + " AND d.project_id = %s AND NOT EXISTS (SELECT 1 FROM documents.text_index t WHERE t.version_id = v.id)"
         " ORDER BY d.updated_at DESC", [project_id])).fetchall()
@@ -337,7 +337,7 @@ class IndexStatus(BaseModel):
 
 
 @router.get("/projects/{project_id}/documents/text-index", response_model=IndexStatus, summary="Koľko dokumentov stavby je prečítaných")
-async def project_index_status(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> IndexStatus:
+async def project_index_status(project_id: UUID, conn: AsyncConnection = USER_DB) -> IndexStatus:
     await _project_visible(conn, project_id)
     docs, indexed = await _counts(conn, project_id)
     return IndexStatus(documents=docs, indexed=indexed, not_indexed=docs - indexed)
@@ -372,7 +372,7 @@ async def _counts(conn: AsyncConnection, project_id: UUID) -> tuple[int, int]:
 
 @router.get("/projects/{project_id}/documents/search", response_model=SearchResult, summary="Vyhľadať v dokumentácii stavby")
 async def search(project_id: UUID, q: str = Query(min_length=2, max_length=200), limit: int = Query(20, ge=1, le=50),
-                 conn: AsyncConnection = Depends(user_db)) -> SearchResult:
+                 conn: AsyncConnection = USER_DB) -> SearchResult:
     await _project_visible(conn, project_id)
     hits, _ = await _search(conn, project_id, q, limit)
     docs, indexed = await _counts(conn, project_id)
@@ -416,7 +416,7 @@ def _clean_citations(answer: str, n: int) -> tuple[str, list[int]]:
 
 
 @router.post("/projects/{project_id}/documents/ask", response_model=AskResult, summary="Opýtať sa AI na dokumentáciu stavby")
-async def ask(project_id: UUID, body: AskIn, conn: AsyncConnection = Depends(user_db)):
+async def ask(project_id: UUID, body: AskIn, conn: AsyncConnection = USER_DB):
     p = await _project_visible(conn, project_id)
     org = p["organization_id"]
     if "ai.use" not in await _perms(conn, org):

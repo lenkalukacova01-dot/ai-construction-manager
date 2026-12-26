@@ -3,12 +3,12 @@ import json
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Path, Response
+from fastapi import APIRouter, Path, Response
 from fastapi.concurrency import run_in_threadpool
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
-from ..deps import anon_db
+from ..deps import ANON_DB
 from ..images import clean_signature
 from ..schemas import StrictModel
 from .diary import pdf_response
@@ -18,7 +18,7 @@ router = APIRouter(tags=["Verejné odkazy"])
 
 @router.get("/public/diary-shares/{token}/pdf", summary="Stavebný denník cez zdieľací odkaz (PDF)")
 async def shared_diary_pdf(token: str = Path(..., pattern=r"^[0-9a-f]{64}$"),
-                           conn: AsyncConnection = Depends(anon_db)):
+                           conn: AsyncConnection = ANON_DB):
     row = await (await conn.execute("SELECT diary.shared_export(%s)::text AS j", [token])).fetchone()
     data = json.loads(row["j"])
     stub = "stavebny-dennik-" + "".join(c if c.isalnum() or c in "-_" else "-" for c in data["project"]["project_number"])
@@ -59,20 +59,20 @@ class Answer(StrictModel):
 
 
 @router.get("/public/documents/{token}", response_model=PublicDocument, summary="Údaje o dokumente zo zdieľacieho odkazu")
-async def shared_document(token: str = TOKEN, conn: AsyncConnection = Depends(anon_db)) -> PublicDocument:
+async def shared_document(token: str = TOKEN, conn: AsyncConnection = ANON_DB) -> PublicDocument:
     row = await (await conn.execute("SELECT outbound.open_document(%s) AS j", [token])).fetchone()
     return PublicDocument(**row["j"])
 
 
 @router.get("/public/documents/{token}/pdf", summary="PDF zo zdieľacieho odkazu", response_class=Response)
-async def shared_document_pdf(token: str = TOKEN, conn: AsyncConnection = Depends(anon_db)) -> Response:
+async def shared_document_pdf(token: str = TOKEN, conn: AsyncConnection = ANON_DB) -> Response:
     row = await (await conn.execute("SELECT * FROM outbound.document_file(%s)", [token])).fetchone()
     return Response(bytes(row["content"]), media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="{row["file_name"]}"'})
 
 
 @router.post("/public/documents/{token}/respond", response_model=PublicDocument, summary="Dodávateľ potvrdí termín objednávky")
-async def respond_document(body: DeliveryReply, token: str = TOKEN, conn: AsyncConnection = Depends(anon_db)) -> PublicDocument:
+async def respond_document(body: DeliveryReply, token: str = TOKEN, conn: AsyncConnection = ANON_DB) -> PublicDocument:
     row = await (await conn.execute("SELECT outbound.respond(%s, %s, %s, %s) AS j",
                                     [token, body.delivery_date, body.name, body.note])).fetchone()
     return PublicDocument(**row["j"])
@@ -80,7 +80,7 @@ async def respond_document(body: DeliveryReply, token: str = TOKEN, conn: AsyncC
 
 @router.post("/public/documents/{token}/answer", response_model=PublicDocument,
              summary="Schválenie zmenového listu alebo odpoveď na nedostatok")
-async def answer_document(body: Answer, token: str = TOKEN, conn: AsyncConnection = Depends(anon_db)) -> PublicDocument:
+async def answer_document(body: Answer, token: str = TOKEN, conn: AsyncConnection = ANON_DB) -> PublicDocument:
     # Platnosť odkazu sa overí skôr, než sa začne spracúvať obrázok od neprihláseného človeka.
     await conn.execute("SELECT outbound.open_document(%s)", [token])
     image = await run_in_threadpool(clean_signature, body.signature) if body.signature and body.response == "approved" else None

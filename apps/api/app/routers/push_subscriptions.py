@@ -5,13 +5,13 @@ Súkromné kľúče odberu (p256dh, auth) sa po uložení nedajú prečítať ce
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field, field_validator
 
 from .. import push
 from ..config import get_settings
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 
 router = APIRouter(tags=["Push notifikácie"])
@@ -53,13 +53,13 @@ class TestResult(BaseModel):
 
 
 @router.get("/push/config", response_model=PushConfig, summary="Verejný kľúč pre push notifikácie")
-async def config(conn: AsyncConnection = Depends(user_db)) -> PushConfig:
+async def config(conn: AsyncConnection = USER_DB) -> PushConfig:
     ok = push.configured()
     return PushConfig(enabled=ok, public_key=get_settings().vapid_public_key if ok else None)
 
 
 @router.get("/me/push-subscriptions", response_model=list[PushDevice], summary="Moje zariadenia s push notifikáciami")
-async def list_devices(conn: AsyncConnection = Depends(user_db)) -> list[PushDevice]:
+async def list_devices(conn: AsyncConnection = USER_DB) -> list[PushDevice]:
     rows = await (await conn.execute(
         "SELECT id, device_label, created_at, last_success_at, failures FROM core.push_subscriptions"
         " WHERE user_id = auth.uid() ORDER BY created_at DESC")).fetchall()
@@ -67,7 +67,7 @@ async def list_devices(conn: AsyncConnection = Depends(user_db)) -> list[PushDev
 
 
 @router.post("/me/push-subscriptions", response_model=PushDevice, status_code=201, summary="Zapnúť push na tomto zariadení")
-async def subscribe(body: PushSubscriptionIn, conn: AsyncConnection = Depends(user_db)) -> PushDevice:
+async def subscribe(body: PushSubscriptionIn, conn: AsyncConnection = USER_DB) -> PushDevice:
     if not push.configured():
         raise HTTPException(503, "Push notifikácie nie sú na serveri nastavené (chýbajú kľúče ACM_VAPID_*).")
     sid = (await (await conn.execute("SELECT core.save_push_subscription(%s, %s, %s, %s) AS id",
@@ -82,12 +82,12 @@ class Unsubscribe(StrictModel):
 
 
 @router.post("/me/push-subscriptions/remove", status_code=204, summary="Vypnúť push na tomto zariadení (podľa adresy odberu)")
-async def unsubscribe_endpoint(body: Unsubscribe, conn: AsyncConnection = Depends(user_db)) -> None:
+async def unsubscribe_endpoint(body: Unsubscribe, conn: AsyncConnection = USER_DB) -> None:
     await conn.execute("DELETE FROM core.push_subscriptions WHERE endpoint = %s AND user_id = auth.uid()", [body.endpoint])
 
 
 @router.delete("/me/push-subscriptions/{sub_id}", status_code=204, summary="Odobrať zariadenie")
-async def remove_device(sub_id: UUID, conn: AsyncConnection = Depends(user_db)) -> None:
+async def remove_device(sub_id: UUID, conn: AsyncConnection = USER_DB) -> None:
     cur = await conn.execute("DELETE FROM core.push_subscriptions WHERE id = %s AND user_id = auth.uid()", [sub_id])
     if cur.rowcount == 0:
         raise HTTPException(404, "Zariadenie sa nenašlo.")
@@ -95,7 +95,7 @@ async def remove_device(sub_id: UUID, conn: AsyncConnection = Depends(user_db)) 
 
 @router.post("/me/push-subscriptions/test", response_model=TestResult, status_code=202,
              summary="Poslať skúšobnú notifikáciu na moje zariadenia")
-async def test_push(conn: AsyncConnection = Depends(user_db)) -> TestResult:
+async def test_push(conn: AsyncConnection = USER_DB) -> TestResult:
     """Zaradí skúšobnú správu; odošle ju hneď po potvrdení transakcie spoločný odosielač (middleware)."""
     if not push.configured():
         raise HTTPException(503, "Push notifikácie nie sú na serveri nastavené (chýbajú kľúče ACM_VAPID_*).")

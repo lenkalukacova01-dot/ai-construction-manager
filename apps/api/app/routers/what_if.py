@@ -6,11 +6,11 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from psycopg import AsyncConnection
 from pydantic import BaseModel
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schedule_calc import Dep
 from ..what_if_calc import (
     TYPES,
@@ -130,7 +130,7 @@ def _m(v: Decimal) -> Decimal:
 
 
 @router.get("/projects/{project_id}/what-if", response_model=WhatIf, summary="Simulácia „Čo ak?“ (nič nemení)")
-async def what_if(project_id: UUID, conn: AsyncConnection = Depends(user_db),
+async def what_if(project_id: UUID, conn: AsyncConnection = USER_DB,
                   shift_days: int = Query(0, ge=-180, le=365), shift_activity: UUID | None = None,
                   people_from: int | None = Query(None, ge=1, le=1000), people_to: int | None = Query(None, ge=1, le=1000),
                   efficiency: int = Query(100, ge=10, le=100),

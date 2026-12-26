@@ -7,10 +7,10 @@ import io
 from datetime import date
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from psycopg import AsyncConnection, sql
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import Page
 from ..schemas_workforce import (
     Affected,
@@ -90,7 +90,7 @@ async def _entry(conn: AsyncConnection, entry_id: UUID) -> TimeEntry:
 # ------------------------------------------------------------ zamestnanci
 @router.get("/organizations/{org_id}/employees", response_model=list[Employee], summary="Zamestnanci firmy")
 async def list_employees(org_id: UUID, include_inactive: bool = False,
-                         conn: AsyncConnection = Depends(user_db)) -> list[Employee]:
+                         conn: AsyncConnection = USER_DB) -> list[Employee]:
     await _org_member(conn, org_id)
     where = "organization_id = %s" + ("" if include_inactive else " AND is_active")
     rows = await (await conn.execute(
@@ -107,19 +107,19 @@ async def list_employees(org_id: UUID, include_inactive: bool = False,
 
 @router.get("/organizations/{org_id}/employees/me", response_model=Employee | None,
             summary="Môj záznam zamestnanca (pre zápis vlastných hodín)")
-async def my_employee(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Employee | None:
+async def my_employee(org_id: UUID, conn: AsyncConnection = USER_DB) -> Employee | None:
     await _org_member(conn, org_id)
     row = await (await conn.execute("SELECT workforce.my_employee_id(%s) AS id", [org_id])).fetchone()
     return await _employee(conn, row["id"]) if row["id"] else None
 
 
 @router.get("/employees/{employee_id}", response_model=Employee, summary="Detail zamestnanca")
-async def get_employee(employee_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Employee:
+async def get_employee(employee_id: UUID, conn: AsyncConnection = USER_DB) -> Employee:
     return await _employee(conn, employee_id)
 
 
 @router.post("/organizations/{org_id}/employees", response_model=Employee, status_code=201, summary="Pridať zamestnanca")
-async def create_employee(org_id: UUID, body: EmployeeCreate, conn: AsyncConnection = Depends(user_db)) -> Employee:
+async def create_employee(org_id: UUID, body: EmployeeCreate, conn: AsyncConnection = USER_DB) -> Employee:
     await _org_member(conn, org_id)
     if not await _has(conn, org_id, "employees.manage"):
         raise HTTPException(403, "Na správu zamestnancov nemáte oprávnenie.")
@@ -133,7 +133,7 @@ async def create_employee(org_id: UUID, body: EmployeeCreate, conn: AsyncConnect
 
 
 @router.patch("/employees/{employee_id}", response_model=Employee, summary="Upraviť alebo deaktivovať zamestnanca")
-async def update_employee(employee_id: UUID, body: EmployeeUpdate, conn: AsyncConnection = Depends(user_db)) -> Employee:
+async def update_employee(employee_id: UUID, body: EmployeeUpdate, conn: AsyncConnection = USER_DB) -> Employee:
     await _employee(conn, employee_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for required in ("first_name", "last_name", "employment_type", "is_active"):
@@ -146,14 +146,14 @@ async def update_employee(employee_id: UUID, body: EmployeeUpdate, conn: AsyncCo
 
 
 @router.put("/employees/{employee_id}/hourly-cost", response_model=Employee, summary="Nastaviť internú hodinovú sadzbu")
-async def set_hourly_cost(employee_id: UUID, body: HourlyCost, conn: AsyncConnection = Depends(user_db)) -> Employee:
+async def set_hourly_cost(employee_id: UUID, body: HourlyCost, conn: AsyncConnection = USER_DB) -> Employee:
     await conn.execute("SELECT workforce.set_hourly_cost(%s, %s)", [employee_id, body.hourly_cost])
     return await _employee(conn, employee_id)
 
 
 # ------------------------------------------------------------ dochádzka
 @router.get("/organizations/{org_id}/time-entries", response_model=Page[TimeEntry], summary="Záznamy dochádzky")
-async def list_entries(org_id: UUID, conn: AsyncConnection = Depends(user_db),
+async def list_entries(org_id: UUID, conn: AsyncConnection = USER_DB,
                        project_id: UUID | None = None, employee_id: UUID | None = None,
                        status: EntryStatus | None = None, date_from: date | None = None, date_to: date | None = None,
                        mine: bool = False,
@@ -181,7 +181,7 @@ async def list_entries(org_id: UUID, conn: AsyncConnection = Depends(user_db),
 
 
 @router.post("/projects/{project_id}/time-entries", response_model=TimeEntry, status_code=201, summary="Zapísať hodiny")
-async def create_entry(project_id: UUID, body: TimeEntryCreate, conn: AsyncConnection = Depends(user_db)) -> TimeEntry:
+async def create_entry(project_id: UUID, body: TimeEntryCreate, conn: AsyncConnection = USER_DB) -> TimeEntry:
     proj = await (await conn.execute(
         "SELECT organization_id, status FROM projects.projects WHERE id = %s AND record_status = 'active'",
         [project_id])).fetchone()
@@ -200,7 +200,7 @@ async def create_entry(project_id: UUID, body: TimeEntryCreate, conn: AsyncConne
 
 
 @router.patch("/time-entries/{entry_id}", response_model=TimeEntry, summary="Upraviť záznam dochádzky")
-async def update_entry(entry_id: UUID, body: TimeEntryUpdate, conn: AsyncConnection = Depends(user_db)) -> TimeEntry:
+async def update_entry(entry_id: UUID, body: TimeEntryUpdate, conn: AsyncConnection = USER_DB) -> TimeEntry:
     await _entry(conn, entry_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for required in ("work_date", "hours", "work_type"):
@@ -213,7 +213,7 @@ async def update_entry(entry_id: UUID, body: TimeEntryUpdate, conn: AsyncConnect
 
 
 @router.delete("/time-entries/{entry_id}", status_code=204, summary="Zmazať neschválený záznam")
-async def delete_entry(entry_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_entry(entry_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await _entry(conn, entry_id)
     cur = await conn.execute("DELETE FROM workforce.time_entries WHERE id = %s", [entry_id])
     if cur.rowcount != 1:
@@ -222,14 +222,14 @@ async def delete_entry(entry_id: UUID, conn: AsyncConnection = Depends(user_db))
 
 
 @router.post("/time-entries/submit", response_model=Affected, summary="Odoslať hodiny na schválenie")
-async def submit_entries(body: EntryIds, conn: AsyncConnection = Depends(user_db)) -> Affected:
+async def submit_entries(body: EntryIds, conn: AsyncConnection = USER_DB) -> Affected:
     await _all_visible(conn, body.ids)
     row = await (await conn.execute("SELECT workforce.submit_entries(%s) AS n", [body.ids])).fetchone()
     return Affected(affected=row["n"])
 
 
 @router.post("/time-entries/decide", response_model=Affected, summary="Schváliť alebo zamietnuť odoslané hodiny")
-async def decide_entries(body: Decision, conn: AsyncConnection = Depends(user_db)) -> Affected:
+async def decide_entries(body: Decision, conn: AsyncConnection = USER_DB) -> Affected:
     await _all_visible(conn, body.ids)
     row = await (await conn.execute("SELECT workforce.decide_entries(%s, %s, %s) AS n",
                                     [body.ids, body.approve, body.reason])).fetchone()
@@ -237,7 +237,7 @@ async def decide_entries(body: Decision, conn: AsyncConnection = Depends(user_db
 
 
 @router.post("/time-entries/{entry_id}/reopen", response_model=TimeEntry, summary="Vrátiť schválené hodiny na opravu")
-async def reopen_entry(entry_id: UUID, conn: AsyncConnection = Depends(user_db)) -> TimeEntry:
+async def reopen_entry(entry_id: UUID, conn: AsyncConnection = USER_DB) -> TimeEntry:
     await _entry(conn, entry_id)
     await conn.execute("SELECT workforce.reopen_entry(%s)", [entry_id])
     return await _entry(conn, entry_id)
@@ -261,14 +261,14 @@ async def _summary(conn: AsyncConnection, org_id: UUID, ref: MonthRef) -> Monthl
 @router.get("/organizations/{org_id}/attendance/summary", response_model=MonthlySummary,
             summary="Mesačný prehľad hodín pre mzdy")
 async def monthly_summary(org_id: UUID, month: str = Query(..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
-                          conn: AsyncConnection = Depends(user_db)) -> MonthlySummary:
+                          conn: AsyncConnection = USER_DB) -> MonthlySummary:
     await _org_member(conn, org_id)
     return await _summary(conn, org_id, MonthRef(month=month))
 
 
 @router.get("/organizations/{org_id}/attendance/summary.csv", summary="Export mesačného prehľadu do CSV")
 async def monthly_summary_csv(org_id: UUID, month: str = Query(..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
-                              conn: AsyncConnection = Depends(user_db)) -> Response:
+                              conn: AsyncConnection = USER_DB) -> Response:
     await _org_member(conn, org_id)
     s = await _summary(conn, org_id, MonthRef(month=month))
     with_cost = any(r.cost_amount is not None for r in s.rows)
@@ -298,7 +298,7 @@ def _num(v) -> str:
 
 @router.get("/organizations/{org_id}/attendance/closed-periods", response_model=list[ClosedPeriod],
             summary="Uzavreté mesiace")
-async def closed_periods(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[ClosedPeriod]:
+async def closed_periods(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[ClosedPeriod]:
     await _org_member(conn, org_id)
     rows = await (await conn.execute(
         "SELECT month, closed_at FROM workforce.closed_periods WHERE organization_id = %s ORDER BY month DESC",
@@ -308,7 +308,7 @@ async def closed_periods(org_id: UUID, conn: AsyncConnection = Depends(user_db))
 
 @router.post("/organizations/{org_id}/attendance/close", response_model=ClosedPeriod, status_code=201,
              summary="Uzavrieť mesiac dochádzky")
-async def close_period(org_id: UUID, body: MonthRef, conn: AsyncConnection = Depends(user_db)) -> ClosedPeriod:
+async def close_period(org_id: UUID, body: MonthRef, conn: AsyncConnection = USER_DB) -> ClosedPeriod:
     await _org_member(conn, org_id)
     await conn.execute("SELECT workforce.close_period(%s, %s)", [org_id, body.first_day()])
     row = await (await conn.execute(

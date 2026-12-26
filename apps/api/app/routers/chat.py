@@ -3,14 +3,14 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 from pydantic import BaseModel, Field
 
 from .. import storage
 from ..config import get_settings
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 from .workforce import _org_member
 
@@ -102,14 +102,14 @@ LEFT JOIN LATERAL (
 
 
 @router.get("/organizations/{org_id}/chat/colleagues", response_model=list[Colleague], summary="Kolegovia, ktorým môžem písať")
-async def colleagues(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[Colleague]:
+async def colleagues(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[Colleague]:
     await _org_member(conn, org_id)
     rows = await (await conn.execute("SELECT * FROM chat.colleagues(%s)", [org_id])).fetchall()
     return [Colleague(**r) for r in rows]
 
 
 @router.get("/organizations/{org_id}/chat/conversations", response_model=list[ConversationItem], summary="Moje konverzácie")
-async def conversations(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[ConversationItem]:
+async def conversations(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[ConversationItem]:
     await _org_member(conn, org_id)
     rows = await (await conn.execute(LIST_SQL + " WHERE c.organization_id = %s ORDER BY coalesce(c.last_message_at, c.created_at) DESC"
                                      " LIMIT 200", [org_id])).fetchall()
@@ -117,7 +117,7 @@ async def conversations(org_id: UUID, conn: AsyncConnection = Depends(user_db)) 
 
 
 @router.get("/organizations/{org_id}/chat/unread", summary="Počet neprečítaných správ")
-async def unread(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> dict:
+async def unread(org_id: UUID, conn: AsyncConnection = USER_DB) -> dict:
     await _org_member(conn, org_id)
     row = await (await conn.execute(
         "SELECT count(*) AS n, count(DISTINCT m.conversation_id) AS conversations FROM chat.messages m"
@@ -138,13 +138,13 @@ class GroupIn(StrictModel):
 
 
 @router.post("/organizations/{org_id}/chat/direct", response_model=ConversationDetail, summary="Otvoriť konverzáciu s kolegom")
-async def start_direct(org_id: UUID, body: DirectIn, conn: AsyncConnection = Depends(user_db)) -> ConversationDetail:
+async def start_direct(org_id: UUID, body: DirectIn, conn: AsyncConnection = USER_DB) -> ConversationDetail:
     row = await (await conn.execute("SELECT chat.start_direct(%s, %s) AS id", [org_id, body.user_id])).fetchone()
     return await _detail(conn, row["id"])
 
 
 @router.post("/organizations/{org_id}/chat/groups", response_model=ConversationDetail, status_code=201, summary="Nová skupina")
-async def create_group(org_id: UUID, body: GroupIn, conn: AsyncConnection = Depends(user_db)) -> ConversationDetail:
+async def create_group(org_id: UUID, body: GroupIn, conn: AsyncConnection = USER_DB) -> ConversationDetail:
     row = await (await conn.execute("SELECT chat.create_group(%s, %s, %s, %s) AS id",
                                     [org_id, body.title, body.user_ids, body.project_id])).fetchone()
     return await _detail(conn, row["id"])
@@ -163,7 +163,7 @@ async def _detail(conn: AsyncConnection, conv_id: UUID) -> ConversationDetail:
 
 
 @router.get("/chat/conversations/{conv_id}", response_model=ConversationDetail, summary="Detail konverzácie")
-async def detail(conv_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ConversationDetail:
+async def detail(conv_id: UUID, conn: AsyncConnection = USER_DB) -> ConversationDetail:
     return await _detail(conn, conv_id)
 
 
@@ -172,13 +172,13 @@ class MembersIn(StrictModel):
 
 
 @router.post("/chat/conversations/{conv_id}/members", response_model=ConversationDetail, summary="Pridať ľudí do skupiny")
-async def add_members(conv_id: UUID, body: MembersIn, conn: AsyncConnection = Depends(user_db)) -> ConversationDetail:
+async def add_members(conv_id: UUID, body: MembersIn, conn: AsyncConnection = USER_DB) -> ConversationDetail:
     await conn.execute("SELECT chat.add_members(%s, %s)", [conv_id, body.user_ids])
     return await _detail(conn, conv_id)
 
 
 @router.post("/chat/conversations/{conv_id}/leave", status_code=204, summary="Opustiť konverzáciu")
-async def leave(conv_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def leave(conv_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await conn.execute("SELECT chat.leave(%s)", [conv_id])
     return Response(status_code=204)
 
@@ -188,13 +188,13 @@ class MuteIn(StrictModel):
 
 
 @router.post("/chat/conversations/{conv_id}/mute", status_code=204, summary="Stlmiť e-mailové upozornenia konverzácie")
-async def mute(conv_id: UUID, body: MuteIn, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def mute(conv_id: UUID, body: MuteIn, conn: AsyncConnection = USER_DB) -> Response:
     await conn.execute("SELECT chat.set_muted(%s, %s)", [conv_id, body.muted])
     return Response(status_code=204)
 
 
 @router.post("/chat/conversations/{conv_id}/read", status_code=204, summary="Označiť konverzáciu ako prečítanú")
-async def mark_read(conv_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def mark_read(conv_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await conn.execute("SELECT chat.mark_read(%s)", [conv_id])
     return Response(status_code=204)
 
@@ -236,7 +236,7 @@ async def _require(conn: AsyncConnection, conv_id: UUID) -> None:
 
 @router.get("/chat/conversations/{conv_id}/messages", response_model=list[Message], summary="Správy (najnovšie, alebo staršie/novšie ako)")
 async def messages(conv_id: UUID, before: datetime | None = None, after: datetime | None = None,
-                   limit: int = Query(50, ge=1, le=200), conn: AsyncConnection = Depends(user_db)) -> list[Message]:
+                   limit: int = Query(50, ge=1, le=200), conn: AsyncConnection = USER_DB) -> list[Message]:
     await _require(conn, conv_id)
     where, vals = ["m.conversation_id = %s"], [conv_id]
     if before:
@@ -266,7 +266,7 @@ class MessageIn(StrictModel):
 
 
 @router.post("/chat/conversations/{conv_id}/messages", response_model=Message, status_code=201, summary="Poslať správu")
-async def send(conv_id: UUID, body: MessageIn, conn: AsyncConnection = Depends(user_db)) -> Message:
+async def send(conv_id: UUID, body: MessageIn, conn: AsyncConnection = USER_DB) -> Message:
     mid = uuid4()
     await conn.execute("SELECT chat.send_message(%s, %s, %s, %s, %s, NULL, NULL, NULL, NULL)",
                        [mid, conv_id, body.body, body.markup_version_id, body.markup_page])
@@ -289,7 +289,7 @@ class AttachmentTicket(BaseModel):
 
 @router.post("/chat/conversations/{conv_id}/attachments", response_model=AttachmentTicket, status_code=201,
              summary="Začať posielanie prílohy (fotka alebo PDF)")
-async def start_attachment(conv_id: UUID, body: AttachmentIn, conn: AsyncConnection = Depends(user_db)) -> AttachmentTicket:
+async def start_attachment(conv_id: UUID, body: AttachmentIn, conn: AsyncConnection = USER_DB) -> AttachmentTicket:
     storage.ensure_configured()
     c = await (await conn.execute("SELECT organization_id FROM chat.conversations WHERE id = %s", [conv_id])).fetchone()
     if c is None:
@@ -305,7 +305,7 @@ async def start_attachment(conv_id: UUID, body: AttachmentIn, conn: AsyncConnect
 
 
 @router.post("/chat/messages/{msg_id}/attachment/complete", response_model=Message, summary="Dokončiť prílohu (overí súbor)")
-async def complete_attachment(msg_id: UUID, conn: AsyncConnection = Depends(user_db)):
+async def complete_attachment(msg_id: UUID, conn: AsyncConnection = USER_DB):
     storage.ensure_configured()
     r = await (await conn.execute("SELECT attachment_key, attachment_mime, attachment_size, attachment_status,"
                                   " sender_id = auth.uid() AS mine FROM chat.messages WHERE id = %s", [msg_id])).fetchone()
@@ -329,12 +329,12 @@ class EditIn(StrictModel):
 
 
 @router.patch("/chat/messages/{msg_id}", response_model=Message, summary="Upraviť vlastnú správu")
-async def edit(msg_id: UUID, body: EditIn, conn: AsyncConnection = Depends(user_db)) -> Message:
+async def edit(msg_id: UUID, body: EditIn, conn: AsyncConnection = USER_DB) -> Message:
     await conn.execute("SELECT chat.edit_message(%s, %s)", [msg_id, body.body])
     return await _one(conn, msg_id)
 
 
 @router.delete("/chat/messages/{msg_id}", response_model=Message, summary="Zmazať vlastnú správu")
-async def delete(msg_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Message:
+async def delete(msg_id: UUID, conn: AsyncConnection = USER_DB) -> Message:
     await conn.execute("SELECT chat.delete_message(%s)", [msg_id])
     return await _one(conn, msg_id)

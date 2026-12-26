@@ -667,3 +667,18 @@ async def test_phone_formats():
     for v in ("123", "+0905123456", "+42190512345678901"):
         with pytest.raises(HTTPException):
             phone_e164(v)
+
+
+async def test_panel_logo(client):
+    """Tablet dostane logo svojej firmy; obrázok iba raz, kým sa logo nezmení. Bez spárovania nič."""
+    from .test_org_logo import image, put_logo
+
+    owner, oid, a, _, _ = await setup(client, 9100090)
+    _, tab, _ = await pair(client, owner, oid, a)
+    assert await tab.post("logo", {}) == {"version": None}
+    assert (await put_logo(client, owner, oid, image("PNG", (60, 30)))).status_code == 200
+    first = await tab.post("logo", {})
+    assert first["version"] and base64.b64decode(first["image"]) and first["animation"]
+    assert (await tab.post("logo", {"known": first["version"]}))["image"] is None
+    r = await client.post(f"{API}/panel/logo", headers={"Authorization": "Bearer nespravny"}, json={})
+    assert r.status_code in (401, 403)

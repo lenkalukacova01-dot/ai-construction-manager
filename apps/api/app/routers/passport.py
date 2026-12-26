@@ -8,14 +8,14 @@ import json
 from typing import Any
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from fastapi import APIRouter, HTTPException, Path, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 
 from .. import labels, storage
 from ..config import get_settings
-from ..deps import anon_db, user_db
+from ..deps import ANON_DB, USER_DB
 from ..schemas_passport import (
     AssetDetail,
     AssetIn,
@@ -114,7 +114,7 @@ async def _detail(conn: AsyncConnection, asset_id: UUID) -> AssetDetail:
 
 # ------------------------------------------------------------ pas budovy
 @router.get("/organizations/{org_id}/passports", response_model=PassportOverview, summary="Pasy budov a blížiace sa termíny")
-async def overview(org_id: UUID, days: int = Query(60, ge=1, le=365), conn: AsyncConnection = Depends(user_db)) -> PassportOverview:
+async def overview(org_id: UUID, days: int = Query(60, ge=1, le=365), conn: AsyncConnection = USER_DB) -> PassportOverview:
     await _org_member(conn, org_id)
     buildings = await _all(conn, "SELECT s.project_id, p.project_number, s.building_name, s.is_published,"
                                  " (SELECT count(*) FROM passport.assets a WHERE a.project_id = s.project_id AND a.record_status = 'active')::int AS assets,"
@@ -130,7 +130,7 @@ async def overview(org_id: UUID, days: int = Query(60, ge=1, le=365), conn: Asyn
 
 
 @router.get("/projects/{project_id}/passport", response_model=ProjectPassport, summary="Pas budovy a zoznam zariadení")
-async def get_passport(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ProjectPassport:
+async def get_passport(project_id: UUID, conn: AsyncConnection = USER_DB) -> ProjectPassport:
     _, perms = await _project(conn, project_id)
     s = await _one(conn, "SELECT s.*, c.token, c.scan_count, c.last_scan_at FROM passport.passports s"
                          " JOIN passport.codes c ON c.project_id = s.project_id AND c.asset_id IS NULL WHERE s.project_id = %s", [project_id])
@@ -146,7 +146,7 @@ async def get_passport(project_id: UUID, conn: AsyncConnection = Depends(user_db
 
 
 @router.put("/projects/{project_id}/passport", response_model=ProjectPassport, summary="Založiť alebo upraviť pas budovy")
-async def save_passport(project_id: UUID, body: PassportIn, conn: AsyncConnection = Depends(user_db)) -> ProjectPassport:
+async def save_passport(project_id: UUID, body: PassportIn, conn: AsyncConnection = USER_DB) -> ProjectPassport:
     project, _ = await _project(conn, project_id, "write")
     values = body.model_dump(include=set(PASSPORT_COLS))
     existing = await _one(conn, "SELECT id FROM passport.passports WHERE project_id = %s", [project_id])
@@ -162,20 +162,20 @@ async def save_passport(project_id: UUID, body: PassportIn, conn: AsyncConnectio
 
 
 @router.post("/projects/{project_id}/passport/publish", response_model=ProjectPassport, summary="Zverejniť alebo skryť pas za QR kódmi")
-async def publish(project_id: UUID, body: PublishIn, conn: AsyncConnection = Depends(user_db)) -> ProjectPassport:
+async def publish(project_id: UUID, body: PublishIn, conn: AsyncConnection = USER_DB) -> ProjectPassport:
     await conn.execute("SELECT passport.set_published(%s, %s, %s)", [project_id, body.published, body.version])
     return await get_passport(project_id, conn)
 
 
 @router.post("/projects/{project_id}/passport/code/renew", response_model=ProjectPassport, summary="Vymeniť QR kód budovy")
-async def renew_building_code(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ProjectPassport:
+async def renew_building_code(project_id: UUID, conn: AsyncConnection = USER_DB) -> ProjectPassport:
     await _project(conn, project_id)
     await conn.execute("SELECT passport.renew_code(%s, NULL)", [project_id])
     return await get_passport(project_id, conn)
 
 
 @router.post("/projects/{project_id}/passport/labels/pdf", summary="PDF so štítkami s QR kódom")
-async def labels_pdf(project_id: UUID, body: PassportLabelsIn, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def labels_pdf(project_id: UUID, body: PassportLabelsIn, conn: AsyncConnection = USER_DB) -> Response:
     await _project(conn, project_id)
     layout = labels.Layout(body.printer, body.width, body.height, body.margin_top, body.margin_left, body.gap_x, body.gap_y, body.skip, body.border)
     if 0 in layout.grid:
@@ -193,7 +193,7 @@ async def labels_pdf(project_id: UUID, body: PassportLabelsIn, conn: AsyncConnec
 
 # ------------------------------------------------------------ zariadenia a miesta
 @router.post("/projects/{project_id}/passport/assets", response_model=AssetDetail, status_code=201, summary="Pridať zariadenie alebo miesto")
-async def create_asset(project_id: UUID, body: AssetIn, conn: AsyncConnection = Depends(user_db)) -> AssetDetail:
+async def create_asset(project_id: UUID, body: AssetIn, conn: AsyncConnection = USER_DB) -> AssetDetail:
     project, _ = await _project(conn, project_id, "write")
     if await _one(conn, "SELECT 1 FROM passport.passports WHERE project_id = %s", [project_id]) is None:
         raise HTTPException(409, "Najprv založte pas budovy.")
@@ -205,12 +205,12 @@ async def create_asset(project_id: UUID, body: AssetIn, conn: AsyncConnection = 
 
 
 @router.get("/passport-assets/{asset_id}", response_model=AssetDetail, summary="Karta zariadenia")
-async def get_asset(asset_id: UUID, conn: AsyncConnection = Depends(user_db)) -> AssetDetail:
+async def get_asset(asset_id: UUID, conn: AsyncConnection = USER_DB) -> AssetDetail:
     return await _detail(conn, asset_id)
 
 
 @router.get("/passport-codes/{token}", summary="Zariadenie podľa QR kódu (pre prihláseného člena firmy)")
-async def resolve_code(token: str = TOKEN, conn: AsyncConnection = Depends(user_db)) -> dict:
+async def resolve_code(token: str = TOKEN, conn: AsyncConnection = USER_DB) -> dict:
     row = await _one(conn, "SELECT organization_id, project_id, asset_id FROM passport.codes WHERE token = %s", [token])
     if row is None:
         raise HTTPException(404, "QR kód nepatrí do žiadneho pasu budovy, ku ktorému máte prístup.")
@@ -218,7 +218,7 @@ async def resolve_code(token: str = TOKEN, conn: AsyncConnection = Depends(user_
 
 
 @router.patch("/passport-assets/{asset_id}", response_model=AssetDetail, summary="Upraviť zariadenie, vyradiť ho alebo obnoviť")
-async def update_asset(asset_id: UUID, body: AssetUpdate, conn: AsyncConnection = Depends(user_db)) -> AssetDetail:
+async def update_asset(asset_id: UUID, body: AssetUpdate, conn: AsyncConnection = USER_DB) -> AssetDetail:
     a = await _asset(conn, asset_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version", "archived"})
     for key in ("kind", "name"):
@@ -234,7 +234,7 @@ async def update_asset(asset_id: UUID, body: AssetUpdate, conn: AsyncConnection 
 
 
 @router.post("/passport-assets/{asset_id}/code/renew", response_model=AssetDetail, summary="Vymeniť QR kód zariadenia")
-async def renew_asset_code(asset_id: UUID, conn: AsyncConnection = Depends(user_db)) -> AssetDetail:
+async def renew_asset_code(asset_id: UUID, conn: AsyncConnection = USER_DB) -> AssetDetail:
     a = await _asset(conn, asset_id)
     await conn.execute("SELECT passport.renew_code(%s, %s)", [a["project_id"], asset_id])
     return await _detail(conn, asset_id)
@@ -242,7 +242,7 @@ async def renew_asset_code(asset_id: UUID, conn: AsyncConnection = Depends(user_
 
 # ------------------------------------------------------------ revízie
 @router.post("/passport-assets/{asset_id}/revisions", response_model=AssetDetail, status_code=201, summary="Zapísať revíziu alebo servis")
-async def add_revision(asset_id: UUID, body: RevisionIn, conn: AsyncConnection = Depends(user_db)) -> AssetDetail:
+async def add_revision(asset_id: UUID, body: RevisionIn, conn: AsyncConnection = USER_DB) -> AssetDetail:
     a = await _asset(conn, asset_id)
     if a["archived"]:
         raise HTTPException(409, "Zariadenie je vyradené z pasu.")
@@ -257,7 +257,7 @@ async def add_revision(asset_id: UUID, body: RevisionIn, conn: AsyncConnection =
 
 
 @router.delete("/passport-revisions/{revision_id}", status_code=204, summary="Odstrániť chybne zapísanú revíziu")
-async def delete_revision(revision_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_revision(revision_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     if await _one(conn, "SELECT 1 FROM passport.revisions WHERE id = %s", [revision_id]) is None:
         raise HTTPException(404, "Revízia neexistuje alebo k nej nemáte prístup.")
     cur = await conn.execute("DELETE FROM passport.revisions WHERE id = %s", [revision_id])
@@ -268,7 +268,7 @@ async def delete_revision(revision_id: UUID, conn: AsyncConnection = Depends(use
 
 # ------------------------------------------------------------ súbory
 @router.post("/passport-assets/{asset_id}/files", response_model=UploadTicket, status_code=201, summary="Začať nahrávanie fotky alebo dokumentu")
-async def start_upload(asset_id: UUID, body: FileStart, conn: AsyncConnection = Depends(user_db)) -> UploadTicket:
+async def start_upload(asset_id: UUID, body: FileStart, conn: AsyncConnection = USER_DB) -> UploadTicket:
     storage.ensure_configured()
     if body.size_bytes > MAX_BYTES:
         raise HTTPException(422, "Súbor je väčší ako povolených 25 MB.")
@@ -286,7 +286,7 @@ def _content_ok(mime: str, head: bytes) -> bool:
 
 
 @router.post("/passport-files/{file_id}/complete", summary="Dokončiť nahrávanie")
-async def complete_upload(file_id: UUID, conn: AsyncConnection = Depends(user_db)):
+async def complete_upload(file_id: UUID, conn: AsyncConnection = USER_DB):
     storage.ensure_configured()
     f = await _one(conn, "SELECT storage_key, mime_type, size_bytes, status FROM passport.files WHERE id = %s", [file_id])
     if f is None:
@@ -304,14 +304,14 @@ async def complete_upload(file_id: UUID, conn: AsyncConnection = Depends(user_db
 
 
 @router.patch("/passport-files/{file_id}", response_model=PassportFile, summary="Popis, druh a viditeľnosť súboru")
-async def update_file(file_id: UUID, body: FileUpdate, conn: AsyncConnection = Depends(user_db)) -> PassportFile:
+async def update_file(file_id: UUID, body: FileUpdate, conn: AsyncConnection = USER_DB) -> PassportFile:
     changes = {k: v for k, v in body.model_dump(exclude_unset=True, exclude={"version"}).items() if v is not None or k == "caption"}
     await versioned_update(conn, ("passport", "files"), file_id, body.version, changes, {"category", "caption", "is_public"})
     return (await _files(conn, "id = %s", [file_id]))[0]
 
 
 @router.delete("/passport-files/{file_id}", status_code=204, summary="Odobrať súbor z pasu (fotka v denníku ostáva)")
-async def delete_file(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_file(file_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     if await _one(conn, "SELECT 1 FROM passport.files WHERE id = %s", [file_id]) is None:
         raise HTTPException(404, "Súbor neexistuje alebo k nemu nemáte prístup.")
     cur = await conn.execute("DELETE FROM passport.files WHERE id = %s", [file_id])
@@ -321,7 +321,7 @@ async def delete_file(file_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 
 @router.get("/passport-assets/{asset_id}/diary-photos", response_model=list[DiaryPhoto], summary="Fotky z denníka stavby, ktoré v pase ešte nie sú")
-async def diary_photos(asset_id: UUID, q: str | None = Query(None, max_length=100), conn: AsyncConnection = Depends(user_db)) -> list[DiaryPhoto]:
+async def diary_photos(asset_id: UUID, q: str | None = Query(None, max_length=100), conn: AsyncConnection = USER_DB) -> list[DiaryPhoto]:
     a = await _asset(conn, asset_id)
     like = "%" + (q or "").replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     rows = await _all(conn, "SELECT ph.id, e.entry_date, ph.caption, ph.file_name, ph.storage_key, ph.mime_type FROM diary.photos ph"
@@ -335,14 +335,14 @@ async def diary_photos(asset_id: UUID, q: str | None = Query(None, max_length=10
 
 
 @router.post("/passport-assets/{asset_id}/diary-photos", response_model=AssetDetail, summary="Prevziať fotky z denníka do pasu")
-async def add_diary_photos(asset_id: UUID, body: DiaryPhotosIn, conn: AsyncConnection = Depends(user_db)) -> AssetDetail:
+async def add_diary_photos(asset_id: UUID, body: DiaryPhotosIn, conn: AsyncConnection = USER_DB) -> AssetDetail:
     await conn.execute("SELECT passport.add_diary_photos(%s, %s, %s, %s)", [asset_id, body.photo_ids, body.category, body.is_public])
     return await _detail(conn, asset_id)
 
 
 # ------------------------------------------------------------ verejný pohľad po naskenovaní (bez prihlásenia)
 @router.get("/public/passports/{token}", summary="Pas zariadenia alebo budovy po naskenovaní QR kódu")
-async def public_passport(token: str = TOKEN, conn: AsyncConnection = Depends(anon_db)) -> dict:
+async def public_passport(token: str = TOKEN, conn: AsyncConnection = ANON_DB) -> dict:
     return json.loads((await _one(conn, "SELECT passport.public_view(%s)::text AS j", [token]))["j"])
 
 
@@ -368,7 +368,7 @@ def _public_image(key: str, box: int) -> bytes:
 
 @router.get("/public/passports/{token}/files/{file_id}", summary="Verejná fotka (zmenšená) alebo krátkodobý odkaz na PDF")
 async def public_file(file_id: UUID, token: str = TOKEN, size: str = Query("full", pattern="^(thumb|full)$"),
-                      conn: AsyncConnection = Depends(anon_db)):
+                      conn: AsyncConnection = ANON_DB):
     f = await _one(conn, "SELECT * FROM passport.public_file(%s, %s)", [token, file_id])
     if f is None:
         raise HTTPException(404, "Súbor nie je dostupný.")

@@ -4,10 +4,10 @@ from datetime import date
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from psycopg import AsyncConnection, sql
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas_stock import (
     AdjustIn,
     IssueIn,
@@ -98,14 +98,14 @@ async def _org_check(conn: AsyncConnection, org_id: UUID, perm: str) -> None:
 
 # ------------------------------------------------------------ sklady
 @router.get("/organizations/{org_id}/warehouses", response_model=list[Warehouse], summary="Sklady firmy")
-async def list_warehouses(org_id: UUID, include_inactive: bool = False, conn: AsyncConnection = Depends(user_db)) -> list[Warehouse]:
+async def list_warehouses(org_id: UUID, include_inactive: bool = False, conn: AsyncConnection = USER_DB) -> list[Warehouse]:
     where = "w.organization_id = %s" + ("" if include_inactive else " AND w.is_active")
     rows = await (await conn.execute(WH_SELECT + f" WHERE {where} ORDER BY w.code", [org_id])).fetchall()
     return [Warehouse(**r) for r in rows]
 
 
 @router.post("/organizations/{org_id}/warehouses", response_model=Warehouse, status_code=201, summary="Nový sklad")
-async def create_warehouse(org_id: UUID, body: WarehouseIn, conn: AsyncConnection = Depends(user_db)) -> Warehouse:
+async def create_warehouse(org_id: UUID, body: WarehouseIn, conn: AsyncConnection = USER_DB) -> Warehouse:
     await _org_check(conn, org_id, "stock.manage")
     new_id = uuid4()
     await conn.execute("INSERT INTO stock.warehouses (id, organization_id, code, name, address, project_id, kind, gps_lat, gps_lng, keeper_employee_id)"
@@ -115,7 +115,7 @@ async def create_warehouse(org_id: UUID, body: WarehouseIn, conn: AsyncConnectio
 
 
 @router.patch("/warehouses/{wh_id}", response_model=Warehouse, summary="Upraviť alebo zrušiť sklad")
-async def update_warehouse(wh_id: UUID, body: WarehouseUpdate, conn: AsyncConnection = Depends(user_db)) -> Warehouse:
+async def update_warehouse(wh_id: UUID, body: WarehouseUpdate, conn: AsyncConnection = USER_DB) -> Warehouse:
     await _warehouse(conn, wh_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for required in ("code", "name", "is_active", "kind"):
@@ -128,7 +128,7 @@ async def update_warehouse(wh_id: UUID, body: WarehouseUpdate, conn: AsyncConnec
 
 # ------------------------------------------------------------ katalóg materiálu
 @router.get("/organizations/{org_id}/materials", response_model=list[Material], summary="Katalóg materiálu so zásobou")
-async def list_materials(org_id: UUID, conn: AsyncConnection = Depends(user_db), q: str | None = Query(None, max_length=100),
+async def list_materials(org_id: UUID, conn: AsyncConnection = USER_DB, q: str | None = Query(None, max_length=100),
                          below_minimum: bool = False, include_inactive: bool = False, item_type: ItemType | None = None,
                          category: str | None = Query(None, max_length=100), warehouse_id: UUID | None = None,
                          supplier_id: UUID | None = None) -> list[Material]:
@@ -151,7 +151,7 @@ async def list_materials(org_id: UUID, conn: AsyncConnection = Depends(user_db),
 
 
 @router.post("/organizations/{org_id}/materials", response_model=Material, status_code=201, summary="Nový materiál")
-async def create_material(org_id: UUID, body: MaterialIn, conn: AsyncConnection = Depends(user_db)) -> Material:
+async def create_material(org_id: UUID, body: MaterialIn, conn: AsyncConnection = USER_DB) -> Material:
     await _org_check(conn, org_id, "stock.manage")
     new_id = uuid4()
     values = body.model_dump() | {"cost_type": body.cost_type.value}
@@ -163,7 +163,7 @@ async def create_material(org_id: UUID, body: MaterialIn, conn: AsyncConnection 
 
 
 @router.patch("/materials/{mat_id}", response_model=Material, summary="Upraviť materiál")
-async def update_material(mat_id: UUID, body: MaterialUpdate, conn: AsyncConnection = Depends(user_db)) -> Material:
+async def update_material(mat_id: UUID, body: MaterialUpdate, conn: AsyncConnection = USER_DB) -> Material:
     await _material(conn, mat_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for required in ("code", "name", "unit", "cost_type", "min_quantity", "is_active", "item_type", "requires_approval"):
@@ -179,7 +179,7 @@ async def update_material(mat_id: UUID, body: MaterialUpdate, conn: AsyncConnect
 # ------------------------------------------------------------ zásoby a pohyby
 @router.get("/organizations/{org_id}/stock", response_model=list[StockRow], summary="Stav zásob po skladoch")
 async def stock_levels(org_id: UUID, warehouse_id: UUID | None = None, material_id: UUID | None = None,
-                       include_empty: bool = False, conn: AsyncConnection = Depends(user_db)) -> list[StockRow]:
+                       include_empty: bool = False, conn: AsyncConnection = USER_DB) -> list[StockRow]:
     where = "b.organization_id = %s"
     params: list = [org_id]
     if warehouse_id:
@@ -199,7 +199,7 @@ async def stock_levels(org_id: UUID, warehouse_id: UUID | None = None, material_
 
 
 @router.get("/organizations/{org_id}/stock-movements", response_model=list[Movement], summary="Pohyby skladu")
-async def list_movements(org_id: UUID, conn: AsyncConnection = Depends(user_db), warehouse_id: UUID | None = None,
+async def list_movements(org_id: UUID, conn: AsyncConnection = USER_DB, warehouse_id: UUID | None = None,
                          material_id: UUID | None = None, project_id: UUID | None = None,
                          kind: MovementKind | None = None, date_from: date | None = None, date_to: date | None = None,
                          person_id: UUID | None = None, vehicle_id: UUID | None = None, inventory_id: UUID | None = None,
@@ -224,32 +224,32 @@ async def _call(conn: AsyncConnection, fn: str, args: list) -> Movement:
 
 
 @router.post("/warehouses/{wh_id}/receipts", response_model=Movement, status_code=201, summary="Príjemka materiálu")
-async def receive(wh_id: UUID, body: ReceiptIn, conn: AsyncConnection = Depends(user_db)) -> Movement:
+async def receive(wh_id: UUID, body: ReceiptIn, conn: AsyncConnection = USER_DB) -> Movement:
     return await _call(conn, "receive", [wh_id, body.material_id, body.quantity, body.unit_price, body.movement_date,
                                          body.supplier_name, body.document_number, body.note])
 
 
 @router.post("/warehouses/{wh_id}/issues", response_model=Movement, status_code=201, summary="Výdajka materiálu na stavbu")
-async def issue(wh_id: UUID, body: IssueIn, conn: AsyncConnection = Depends(user_db)) -> Movement:
+async def issue(wh_id: UUID, body: IssueIn, conn: AsyncConnection = USER_DB) -> Movement:
     return await _call(conn, "issue", [wh_id, body.material_id, body.quantity, body.project_id, body.budget_code,
                                        body.movement_date, body.note])
 
 
 @router.post("/warehouses/{wh_id}/adjustments", response_model=Movement, status_code=201, summary="Inventúrny rozdiel")
-async def adjust(wh_id: UUID, body: AdjustIn, conn: AsyncConnection = Depends(user_db)) -> Movement:
+async def adjust(wh_id: UUID, body: AdjustIn, conn: AsyncConnection = USER_DB) -> Movement:
     return await _call(conn, "adjust", [wh_id, body.material_id, body.counted_quantity, body.unit_price, body.movement_date, body.note])
 
 
 @router.get("/stock-movements/{mv_id}", response_model=Movement, summary="Detail pohybu")
-async def get_movement(mv_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Movement:
+async def get_movement(mv_id: UUID, conn: AsyncConnection = USER_DB) -> Movement:
     return await _movement(conn, mv_id)
 
 
 @router.get("/materials/{mat_id}", response_model=Material, summary="Karta položky")
-async def get_material(mat_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Material:
+async def get_material(mat_id: UUID, conn: AsyncConnection = USER_DB) -> Material:
     return await _material(conn, mat_id)
 
 
 @router.post("/stock-movements/{mv_id}/reverse", response_model=Movement, status_code=201, summary="Storno pohybu")
-async def reverse(mv_id: UUID, body: ReverseIn, conn: AsyncConnection = Depends(user_db)) -> Movement:
+async def reverse(mv_id: UUID, body: ReverseIn, conn: AsyncConnection = USER_DB) -> Movement:
     return await _call(conn, "reverse", [mv_id, body.reason])

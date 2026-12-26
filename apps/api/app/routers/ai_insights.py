@@ -11,12 +11,12 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from psycopg import AsyncConnection
 from pydantic import BaseModel
 
 from ..ai_documents import norm
-from ..deps import user_db
+from ..deps import USER_DB
 
 router = APIRouter(tags=["AI kontroly"])
 
@@ -62,7 +62,7 @@ def _canon(category: str, value: str) -> str:
 
 
 @router.get("/projects/{project_id}/ai-consistency", response_model=Consistency, summary="Súlad parametrov v dokumentácii stavby")
-async def consistency(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Consistency:
+async def consistency(project_id: UUID, conn: AsyncConnection = USER_DB) -> Consistency:
     proj = await (await conn.execute("SELECT id FROM projects.projects WHERE id = %s", [project_id])).fetchone()
     if proj is None:
         raise HTTPException(404, "Stavba neexistuje alebo k nej nemáte prístup.")
@@ -212,7 +212,7 @@ def _similar(a: set[str], b: set[str]) -> float:
 
 
 @router.get("/budgets/{budget_id}/ai-price-hints", response_model=PriceHints, summary="Porovnateľné ceny z histórie firmy")
-async def price_hints(budget_id: UUID, conn: AsyncConnection = Depends(user_db)) -> PriceHints:
+async def price_hints(budget_id: UUID, conn: AsyncConnection = USER_DB) -> PriceHints:
     b = await (await conn.execute("SELECT id, organization_id, project_id FROM budgets.budgets WHERE id = %s", [budget_id])).fetchone()
     if b is None:
         raise HTTPException(404, "Rozpočet neexistuje alebo k nemu nemáte prístup.")

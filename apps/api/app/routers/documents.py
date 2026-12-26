@@ -1,13 +1,13 @@
 """Projektová dokumentácia: nahrávanie cez podpísané URL, verzie, sťahovanie."""
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection, sql
 
 from .. import storage
 from ..config import get_settings
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas_documents import (
     Document,
     DocumentCategory,
@@ -52,7 +52,7 @@ async def _version(conn: AsyncConnection, version_id: UUID) -> dict:
 
 
 @router.get("/projects/{project_id}/documents", response_model=list[Document], summary="Dokumenty projektu")
-async def list_documents(project_id: UUID, conn: AsyncConnection = Depends(user_db),
+async def list_documents(project_id: UUID, conn: AsyncConnection = USER_DB,
                          category: DocumentCategory | None = None, q: str | None = Query(None, max_length=100),
                          include_archived: bool = False) -> list[Document]:
     where = [sql.SQL("d.project_id = %s")]
@@ -71,7 +71,7 @@ async def list_documents(project_id: UUID, conn: AsyncConnection = Depends(user_
 
 @router.post("/projects/{project_id}/documents/uploads", response_model=UploadTicket, status_code=201,
              summary="Začať nahrávanie (nový dokument alebo nová verzia)")
-async def start_upload(project_id: UUID, body: UploadStart, conn: AsyncConnection = Depends(user_db)) -> UploadTicket:
+async def start_upload(project_id: UUID, body: UploadStart, conn: AsyncConnection = USER_DB) -> UploadTicket:
     storage.ensure_configured()
     s = get_settings()
     if body.size_bytes > s.document_max_bytes:
@@ -90,7 +90,7 @@ async def start_upload(project_id: UUID, body: UploadStart, conn: AsyncConnectio
 
 @router.post("/document-versions/{version_id}/complete", response_model=DocumentVersion,
              summary="Dokončiť nahrávanie (overí súbor v úložisku)")
-async def complete_upload(version_id: UUID, conn: AsyncConnection = Depends(user_db)):
+async def complete_upload(version_id: UUID, conn: AsyncConnection = USER_DB):
     storage.ensure_configured()
     v = await _version(conn, version_id)
     if v["status"] != "pending":
@@ -108,14 +108,14 @@ async def complete_upload(version_id: UUID, conn: AsyncConnection = Depends(user
 
 
 @router.get("/documents/{doc_id}", response_model=DocumentDetail)
-async def get_document(doc_id: UUID, conn: AsyncConnection = Depends(user_db)) -> DocumentDetail:
+async def get_document(doc_id: UUID, conn: AsyncConnection = USER_DB) -> DocumentDetail:
     d = await _doc(conn, doc_id)
     rows = await (await conn.execute(VERSION_SELECT + " WHERE v.document_id = %s ORDER BY v.version_no DESC", [doc_id])).fetchall()
     return DocumentDetail(**d.model_dump(), versions=[DocumentVersion(**r) for r in rows])
 
 
 @router.patch("/documents/{doc_id}", response_model=Document, summary="Upraviť alebo archivovať dokument")
-async def update_document(doc_id: UUID, body: DocumentUpdate, conn: AsyncConnection = Depends(user_db)) -> Document:
+async def update_document(doc_id: UUID, body: DocumentUpdate, conn: AsyncConnection = USER_DB) -> Document:
     await _doc(conn, doc_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version", "archived"})
     for key in ("title", "category"):
@@ -132,7 +132,7 @@ async def update_document(doc_id: UUID, body: DocumentUpdate, conn: AsyncConnect
 
 @router.get("/document-versions/{version_id}/download", response_model=DownloadLink,
             summary="Krátkodobý odkaz na stiahnutie verzie")
-async def download(version_id: UUID, conn: AsyncConnection = Depends(user_db)) -> DownloadLink:
+async def download(version_id: UUID, conn: AsyncConnection = USER_DB) -> DownloadLink:
     storage.ensure_configured()
     v = await _version(conn, version_id)
     if v["status"] != "ready":

@@ -7,12 +7,12 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import StrictModel
 from ..sqlutil import versioned_update
 from .procurement import _perm, _project
@@ -279,7 +279,7 @@ async def _line_owner(conn: AsyncConnection, line_id: UUID) -> UUID:
 
 # ------------------------------------------------------------------ zmenové listy
 @router.get("/projects/{project_id}/changes", response_model=ProjectChanges, summary="Zmenové listy stavby a súhrn zmien zmluvy")
-async def project_changes(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ProjectChanges:
+async def project_changes(project_id: UUID, conn: AsyncConnection = USER_DB) -> ProjectChanges:
     await _project(conn, project_id)
     s = await (await conn.execute("SELECT * FROM changes.project_summary(%s)", [project_id])).fetchone()
     if s is None:
@@ -291,7 +291,7 @@ async def project_changes(project_id: UUID, conn: AsyncConnection = Depends(user
 
 
 @router.post("/projects/{project_id}/changes", response_model=ChangeDetail, status_code=201, summary="Nový zmenový list (návrh)")
-async def create_change(project_id: UUID, body: ChangeIn, conn: AsyncConnection = Depends(user_db)) -> ChangeDetail:
+async def create_change(project_id: UUID, body: ChangeIn, conn: AsyncConnection = USER_DB) -> ChangeDetail:
     proj = await _project(conn, project_id)
     new_id = uuid4()
     await conn.execute(
@@ -305,12 +305,12 @@ async def create_change(project_id: UUID, body: ChangeIn, conn: AsyncConnection 
 
 
 @router.get("/change-orders/{co_id}", response_model=ChangeDetail, summary="Detail zmenového listu")
-async def get_change(co_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ChangeDetail:
+async def get_change(co_id: UUID, conn: AsyncConnection = USER_DB) -> ChangeDetail:
     return await _change(conn, co_id)
 
 
 @router.patch("/change-orders/{co_id}", response_model=ChangeDetail, summary="Upraviť návrh zmenového listu")
-async def update_change(co_id: UUID, body: ChangeUpdate, conn: AsyncConnection = Depends(user_db)) -> ChangeDetail:
+async def update_change(co_id: UUID, body: ChangeUpdate, conn: AsyncConnection = USER_DB) -> ChangeDetail:
     await _change(conn, co_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for required in ("title", "reason", "days_extension"):
@@ -322,7 +322,7 @@ async def update_change(co_id: UUID, body: ChangeUpdate, conn: AsyncConnection =
 
 
 @router.delete("/change-orders/{co_id}", status_code=204, summary="Zmazať neodoslaný návrh")
-async def delete_change(co_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Response:
+async def delete_change(co_id: UUID, conn: AsyncConnection = USER_DB) -> Response:
     await _change(conn, co_id)
     cur = await conn.execute("DELETE FROM changes.change_orders WHERE id = %s", [co_id])
     if cur.rowcount == 0:
@@ -331,7 +331,7 @@ async def delete_change(co_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 
 @router.post("/change-orders/{co_id}/lines", response_model=ChangeDetail, status_code=201, summary="Pridať položku")
-async def add_line(co_id: UUID, body: LineIn, conn: AsyncConnection = Depends(user_db)) -> ChangeDetail:
+async def add_line(co_id: UUID, body: LineIn, conn: AsyncConnection = USER_DB) -> ChangeDetail:
     co = await _change(conn, co_id)
     org = await (await conn.execute("SELECT organization_id FROM changes.change_orders WHERE id = %s", [co_id])).fetchone()
     await _insert_line(conn, co_id, org["organization_id"], body, max((ln.position for ln in co.lines), default=0) + 10)
@@ -339,7 +339,7 @@ async def add_line(co_id: UUID, body: LineIn, conn: AsyncConnection = Depends(us
 
 
 @router.patch("/change-order-lines/{line_id}", response_model=ChangeDetail, summary="Upraviť položku")
-async def update_line(line_id: UUID, body: LineUpdate, conn: AsyncConnection = Depends(user_db)) -> ChangeDetail:
+async def update_line(line_id: UUID, body: LineUpdate, conn: AsyncConnection = USER_DB) -> ChangeDetail:
     co_id = await _line_owner(conn, line_id)
     changes = body.model_dump(exclude_unset=True, exclude={"version"})
     for required in ("description", "unit", "quantity", "unit_price", "position"):
@@ -353,7 +353,7 @@ async def update_line(line_id: UUID, body: LineUpdate, conn: AsyncConnection = D
 
 
 @router.delete("/change-order-lines/{line_id}", response_model=ChangeDetail, summary="Zmazať položku")
-async def delete_line(line_id: UUID, conn: AsyncConnection = Depends(user_db)) -> ChangeDetail:
+async def delete_line(line_id: UUID, conn: AsyncConnection = USER_DB) -> ChangeDetail:
     co_id = await _line_owner(conn, line_id)
     cur = await conn.execute("DELETE FROM changes.change_order_lines WHERE id = %s", [line_id])
     if cur.rowcount == 0:
@@ -362,26 +362,26 @@ async def delete_line(line_id: UUID, conn: AsyncConnection = Depends(user_db)) -
 
 
 @router.post("/change-orders/{co_id}/submit", response_model=ChangeDetail, summary="Odoslať na schválenie")
-async def submit(co_id: UUID, body: VersionIn, conn: AsyncConnection = Depends(user_db)) -> ChangeDetail:
+async def submit(co_id: UUID, body: VersionIn, conn: AsyncConnection = USER_DB) -> ChangeDetail:
     await conn.execute("SELECT changes.submit(%s, %s)", [co_id, body.version])
     return await _change(conn, co_id)
 
 
 @router.post("/change-orders/{co_id}/decide", response_model=ChangeDetail, summary="Schváliť alebo zamietnuť aktuálny krok")
-async def decide(co_id: UUID, body: DecisionIn, conn: AsyncConnection = Depends(user_db)) -> ChangeDetail:
+async def decide(co_id: UUID, body: DecisionIn, conn: AsyncConnection = USER_DB) -> ChangeDetail:
     await conn.execute("SELECT changes.decide(%s, %s, %s, %s)", [co_id, body.approve, body.comment, body.version])
     return await _change(conn, co_id)
 
 
 @router.post("/change-orders/{co_id}/cancel", response_model=ChangeDetail, summary="Stornovať zmenový list (pred schválením)")
-async def cancel(co_id: UUID, body: CancelIn, conn: AsyncConnection = Depends(user_db)) -> ChangeDetail:
+async def cancel(co_id: UUID, body: CancelIn, conn: AsyncConnection = USER_DB) -> ChangeDetail:
     await conn.execute("SELECT changes.cancel(%s, %s, %s)", [co_id, body.reason, body.version])
     return await _change(conn, co_id)
 
 
 # ------------------------------------------------------------------ moje schvaľovania
 @router.get("/organizations/{org_id}/approvals", response_model=list[PendingApproval], summary="Čaká na moje schválenie")
-async def my_approvals(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[PendingApproval]:
+async def my_approvals(org_id: UUID, conn: AsyncConnection = USER_DB) -> list[PendingApproval]:
     await _org_member(conn, org_id)
     rows = await (await conn.execute("SELECT * FROM workflow.my_pending(%s)", [org_id])).fetchall()
     return [PendingApproval(**r, code=_code(r["number"])) for r in rows]
@@ -403,13 +403,13 @@ async def _workflows(conn: AsyncConnection, org_id: UUID) -> Workflows:
 
 
 @router.get("/organizations/{org_id}/workflows", response_model=Workflows, summary="Schvaľovacie postupy firmy")
-async def list_workflows(org_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Workflows:
+async def list_workflows(org_id: UUID, conn: AsyncConnection = USER_DB) -> Workflows:
     await _org_member(conn, org_id)
     return await _workflows(conn, org_id)
 
 
 @router.post("/organizations/{org_id}/workflows", response_model=Workflows, status_code=201, summary="Nový schvaľovací postup")
-async def create_workflow(org_id: UUID, body: WorkflowIn, conn: AsyncConnection = Depends(user_db)) -> Workflows:
+async def create_workflow(org_id: UUID, body: WorkflowIn, conn: AsyncConnection = USER_DB) -> Workflows:
     await _org_member(conn, org_id)
     await conn.execute("SELECT workflow.save_workflow(%s, NULL, 'change_order', %s, %s, %s, NULL)",
                        [org_id, body.name, body.min_amount, Jsonb([s.model_dump() for s in body.steps])])
@@ -417,7 +417,7 @@ async def create_workflow(org_id: UUID, body: WorkflowIn, conn: AsyncConnection 
 
 
 @router.put("/workflows/{workflow_id}", response_model=Workflows, summary="Upraviť schvaľovací postup")
-async def update_workflow(workflow_id: UUID, body: WorkflowIn, conn: AsyncConnection = Depends(user_db)) -> Workflows:
+async def update_workflow(workflow_id: UUID, body: WorkflowIn, conn: AsyncConnection = USER_DB) -> Workflows:
     row = await (await conn.execute("SELECT organization_id FROM workflow.workflows WHERE id = %s", [workflow_id])).fetchone()
     if row is None:
         raise HTTPException(404, "Postup neexistuje alebo k nemu nemáte prístup.")
@@ -428,7 +428,7 @@ async def update_workflow(workflow_id: UUID, body: WorkflowIn, conn: AsyncConnec
 
 
 @router.post("/workflows/{workflow_id}/active", response_model=Workflows, summary="Zapnúť alebo vypnúť postup")
-async def set_active(workflow_id: UUID, body: ActiveIn, conn: AsyncConnection = Depends(user_db)) -> Workflows:
+async def set_active(workflow_id: UUID, body: ActiveIn, conn: AsyncConnection = USER_DB) -> Workflows:
     row = await (await conn.execute("SELECT organization_id FROM workflow.workflows WHERE id = %s", [workflow_id])).fetchone()
     if row is None:
         raise HTTPException(404, "Postup neexistuje alebo k nemu nemáte prístup.")

@@ -1,9 +1,9 @@
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from psycopg import AsyncConnection, sql
 
-from ..deps import user_db
+from ..deps import USER_DB
 from ..schemas import Page, Project, ProjectCreate, ProjectMember, ProjectMemberAdd, ProjectStatus, ProjectUpdate
 from ..sqlutil import versioned_update
 
@@ -31,7 +31,7 @@ async def _get_project(conn: AsyncConnection, project_id: UUID) -> Project:
 
 
 @router.get("/organizations/{org_id}/projects", response_model=Page[Project], summary="Register projektov")
-async def list_projects(org_id: UUID, conn: AsyncConnection = Depends(user_db),
+async def list_projects(org_id: UUID, conn: AsyncConnection = USER_DB,
                         status: ProjectStatus | None = None, q: str | None = Query(None, max_length=100),
                         limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)) -> Page[Project]:
     where = [sql.SQL("organization_id = %s"), sql.SQL("record_status = 'active'")]
@@ -50,7 +50,7 @@ async def list_projects(org_id: UUID, conn: AsyncConnection = Depends(user_db),
 
 
 @router.post("/organizations/{org_id}/projects", response_model=Project, status_code=201, summary="Nový projekt")
-async def create_project(org_id: UUID, body: ProjectCreate, conn: AsyncConnection = Depends(user_db)) -> Project:
+async def create_project(org_id: UUID, body: ProjectCreate, conn: AsyncConnection = USER_DB) -> Project:
     data = body.model_dump(mode="python")
     if data.get("contract_value") is not None:
         can_price = await (await conn.execute(
@@ -67,12 +67,12 @@ async def create_project(org_id: UUID, body: ProjectCreate, conn: AsyncConnectio
 
 
 @router.get("/projects/{project_id}", response_model=Project)
-async def get_project(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> Project:
+async def get_project(project_id: UUID, conn: AsyncConnection = USER_DB) -> Project:
     return await _get_project(conn, project_id)
 
 
 @router.patch("/projects/{project_id}", response_model=Project, summary="Úprava projektu")
-async def update_project(project_id: UUID, body: ProjectUpdate, conn: AsyncConnection = Depends(user_db)) -> Project:
+async def update_project(project_id: UUID, body: ProjectUpdate, conn: AsyncConnection = USER_DB) -> Project:
     current = await _get_project(conn, project_id)
     changes = body.model_dump(mode="python", exclude_unset=True, exclude={"version"})
     if "status" in changes and changes["status"] is not None:
@@ -91,7 +91,7 @@ async def update_project(project_id: UUID, body: ProjectUpdate, conn: AsyncConne
 
 
 @router.get("/projects/{project_id}/members", response_model=list[ProjectMember], summary="Tím projektu")
-async def list_project_members(project_id: UUID, conn: AsyncConnection = Depends(user_db)) -> list[ProjectMember]:
+async def list_project_members(project_id: UUID, conn: AsyncConnection = USER_DB) -> list[ProjectMember]:
     await _get_project(conn, project_id)
     rows = await (await conn.execute(
         """SELECT a.id, a.user_id, u.full_name, u.email::text AS email, a.project_role, a.valid_from, a.valid_until
@@ -104,7 +104,7 @@ async def list_project_members(project_id: UUID, conn: AsyncConnection = Depends
 @router.post("/projects/{project_id}/members", response_model=ProjectMember, status_code=201,
              summary="Priradiť používateľa k stavbe")
 async def add_project_member(project_id: UUID, body: ProjectMemberAdd,
-                             conn: AsyncConnection = Depends(user_db)) -> ProjectMember:
+                             conn: AsyncConnection = USER_DB) -> ProjectMember:
     project = await _get_project(conn, project_id)
     is_member = await (await conn.execute(
         """SELECT 1 FROM core.user_roles WHERE organization_id = %s AND user_id = %s
